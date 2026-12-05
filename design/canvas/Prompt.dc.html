@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Prompt, window and UI scenarios</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#15171C}
+a{color:#2557D6}a:hover{color:#1A3F9E}
+</style>
+</helmet>
+<div style="width: 1280px; height: 1800px; box-sizing: border-box; padding: 56px 64px; background: #F6F5F1; display: flex; flex-direction: column; gap: 28px">
+  <div style="display: flex; flex-direction: column; gap: 10px">
+    <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: #5A5F6B">UI and window behaviour</div>
+    <h1 style="margin: 0; font-size: 36px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em">Where the prompt appears, and what the user sees around it</h1>
+    <p style="margin: 0; font-size: 16px; line-height: 1.5; color: #3F434C; max-width: 940px">The Windows Hello dialog belongs to the OS. The package controls which window owns it and when it is shown; the app controls the screen around it.</p>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 12px">
+    <div style="font-size: 15px; font-weight: 700">Unlock screen states the app should design for</div>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px">
+      <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5A5F6B">1 · Ready</div>
+        <button style="height: 44px; border: 0; border-radius: 10px; background: #2557D6; color: #FFFFFF; font: 600 14px Inter, sans-serif">Unlock with Windows Hello</button>
+        <a href="#" style="font-size: 13px; text-align: center">Use password instead</a>
+        <div style="font-size: 12.5px; line-height: 1.45; color: #5A5F6B">Shown only when isAvailable() is true.</div>
+      </div>
+      <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5A5F6B">2 · Waiting</div>
+        <button disabled style="height: 44px; border: 1px solid #C9D5F5; border-radius: 10px; background: #EEF2FC; color: #1E46B4; font: 600 14px Inter, sans-serif">Waiting for Windows Hello…</button>
+        <a href="#" style="font-size: 13px; text-align: center">Cancel and use password</a>
+        <div style="font-size: 12.5px; line-height: 1.45; color: #5A5F6B">Button locked against double clicks. Cancel calls abort().</div>
+      </div>
+      <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5A5F6B">3 · Verified</div>
+        <div style="height: 44px; border-radius: 10px; background: #E5F3EA; color: #1C6B3A; font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center">Unlocked</div>
+        <div style="font-size: 13px; text-align: center; color: #5A5F6B">Continues straight on</div>
+        <div style="font-size: 12.5px; line-height: 1.45; color: #5A5F6B">No celebration needed; move to the app.</div>
+      </div>
+      <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5A5F6B">4 · Fallback</div>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; font-weight: 600">Password<input type="password" value="placeholder" style="height: 40px; border: 1px solid #C8C6BF; border-radius: 10px; padding: 0 12px; font: 14px Inter, sans-serif"></label>
+        <div style="font-size: 12.5px; line-height: 1.45; color: #9A4108">Too many attempts. Enter your password to continue.</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 12px">
+    <div style="font-size: 15px; font-weight: 700">Window and session scenarios</div>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px">
+      <sc-for list="{{cards}}" as="c" hint-placeholder-count="12">
+        <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px">
+            <span style="font-size: 15.5px; font-weight: 700; line-height: 1.3">{{c.title}}</span>
+            <span style="{{c.tagStyle}}">{{c.tag}}</span>
+          </div>
+          <div style="font-size: 13px; line-height: 1.45; color: #3F434C">{{c.when}}</div>
+          <div style="font-size: 13px; line-height: 1.45"><span style="font-weight: 600; color: #1E46B4">Package: </span>{{c.pkg}}</div>
+          <div style="font-size: 13px; line-height: 1.45"><span style="font-weight: 600; color: #9A4108">App: </span>{{c.app}}</div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const chip = 'flex: 0 0 auto; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; ';
+    const T = {
+      p: ['Package', chip + 'background: #E3EAFB; color: #1E46B4'],
+      a: ['App decides', chip + 'background: #FBEBDD; color: #9A4108'],
+      o: ['OS limit', chip + 'background: #E6E6E3; color: #43464E']
+    };
+    const c = (t, title, when, pkg, app) => ({ title, when, pkg, app, tag: T[t][0], tagStyle: T[t][1] });
+    return {
+      cards: [
+        c('p', 'Prompt owned by the app window', 'Normal case: user clicks Unlock in the main window.', 'Passes the window handle so the dialog sits on top of that window.', 'Pass the BrowserWindow; nothing else.'),
+        c('a', 'Window minimized or hidden', 'Auto-lock fires while the app sits minimized.', 'Option: restore first, fail with window_unavailable, or prompt unowned.', 'Pick a policy; restoring is usually best.'),
+        c('a', 'Tray-only app, no window', 'Background agent asks to approve an action.', 'Prompts without an owner and warns in the log.', 'Show a small window first so the dialog has a parent.'),
+        c('o', 'Dialog opens behind other windows', 'Known Windows focus bug, also hit by Bitwarden and 1Password.', 'Optional focus helper, off by default, every attempt logged.', 'Turn it on only if users report it.'),
+        c('p', 'Multiple monitors, mixed scaling', 'App window on a 4K external screen, laptop at 150%.', 'Dialog follows the owner window to its monitor.', 'Nothing.'),
+        c('a', 'Prompt on launch vs on click', 'App starts with Windows and auto-prompts behind the desktop.', 'Helper says whether the window is visible and in front.', 'Auto-prompt only when focused; else wait for a click.'),
+        c('p', 'Double click and parallel calls', 'User double-clicks Unlock; two windows ask at once.', 'One prompt at a time: share the pending result or return already_in_progress.', 'Disable the button while waiting.'),
+        c('p', 'Window closed or app quitting mid-prompt', 'User closes the app while the dialog is open.', 'Cancels the Windows request and resolves aborted; clean shutdown.', 'Nothing.'),
+        c('p', 'Sleep, resume and screen lock', 'Laptop lid closed with a prompt open; reopened an hour later.', 'Cancels open prompts on suspend or lock; emits an event.', 'Re-check availability on resume before prompting.'),
+        c('o', 'Remote Desktop and virtual desktops', 'Support staff connect to a customer machine over RDP.', 'Availability reports it as not usable, with the reason.', 'Hide the option in remote sessions.'),
+        c('a', 'Message text and translation', 'App ships in Arabic, French and English.', 'Accepts the reason string as given, warns if it is too long.', 'Pass a short, translated reason. Never put secrets in it.'),
+        c('p', 'Prompt requested from the renderer', 'React screen in the renderer needs to confirm a payment.', 'Ready-made IPC handler that only accepts trusted windows.', 'Expose one function through the preload script.')
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

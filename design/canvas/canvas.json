@@ -1,0 +1,68 @@
+{
+ "v": 3,
+ "attachments": {},
+ "boards": {
+  "Main.dc.html": {
+   "h": 1080,
+   "title": "Overview — the auth pipeline",
+   "w": 1280,
+   "x": 195,
+   "y": -95
+  },
+  "Results.dc.html": {
+   "x": 1555,
+   "y": -95,
+   "w": 1280,
+   "h": 1600,
+   "title": "Outcomes & error contract"
+  },
+  "Prompt.dc.html": {
+   "x": 195,
+   "y": 1625,
+   "w": 1280,
+   "h": 1800,
+   "title": "Prompt, window & UI scenarios"
+  },
+  "Runtime.dc.html": {
+   "x": 1555,
+   "y": 1625,
+   "w": 1280,
+   "h": 1440,
+   "title": "Install, build, ship, run"
+  },
+  "Developer.dc.html": {
+   "x": 195,
+   "y": 3545,
+   "w": 1280,
+   "h": 1240,
+   "title": "Developer experience & platforms"
+  }
+ },
+ "createdOnFiles": {
+  "at": "2026-12-05T13:36:40Z",
+  "v": 1
+ },
+ "designSystems": [],
+ "launch": {
+  "view": "canvas"
+ },
+ "notes": {
+  "maptitle": {
+   "kind": "title1",
+   "maxW": 2640,
+   "text": "Biometric auth package — every scenario we can own",
+   "w": 240,
+   "x": 195,
+   "y": -335
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Results.dc.html",
+  "Prompt.dc.html",
+  "Runtime.dc.html",
+  "Developer.dc.html"
+ ],
+ "pages": [],
+ "title": "Biometric Auth Package — Scenario Map"
+}

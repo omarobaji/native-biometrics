@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Overview — the auth pipeline</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#15171C}
+a{color:#2557D6}a:hover{color:#1A3F9E}
+</style>
+</helmet>
+<div style="width: 1280px; height: 1080px; box-sizing: border-box; padding: 56px 64px; background: #F6F5F1; display: flex; flex-direction: column; gap: 28px">
+  <div style="display: flex; flex-direction: column; gap: 12px">
+    <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: #5A5F6B">Scenario map · planning v0</div>
+    <h1 style="margin: 0; font-size: 44px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; max-width: 980px">Every way a biometric prompt can go, and who handles it</h1>
+    <p style="margin: 0; font-size: 17px; line-height: 1.5; color: #3F434C; max-width: 900px">Each request passes through five stages. Every scenario below is tagged by owner: the package fixes it, the app decides how to respond, or it is an OS limit we can only report clearly.</p>
+  </div>
+  <div style="display: flex; gap: 12px; flex-wrap: wrap">
+    <span style="display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: #E3EAFB; color: #1E46B4; font-size: 13px; font-weight: 600">Package handles</span>
+    <span style="display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: #FBEBDD; color: #9A4108; font-size: 13px; font-weight: 600">App decides</span>
+    <span style="display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: #E6E6E3; color: #43464E; font-size: 13px; font-weight: 600">OS limit — report clearly</span>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px">
+    <sc-for list="{{stages}}" as="stage" hint-placeholder-count="5">
+      <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; padding: 18px 16px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; align-items: baseline; gap: 8px">
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #2557D6">{{stage.n}}</span>
+          <span style="font-size: 17px; font-weight: 700">{{stage.title}}</span>
+        </div>
+        <div style="font-size: 13px; line-height: 1.4; color: #5A5F6B">{{stage.sub}}</div>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <sc-for list="{{stage.items}}" as="it" hint-placeholder-count="5">
+            <div style="display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.4">
+              <span style="{{it.dot}}"></span>
+              <span>{{it.t}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-for>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px">
+    <div style="background: #15171C; color: #FFFFFF; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+      <div style="font-size: 16px; font-weight: 700">Never throws on import</div>
+      <div style="font-size: 13px; line-height: 1.45; color: #C9CCD3">A missing or blocked binary becomes an "unavailable" answer with a reason, not a crash at startup.</div>
+    </div>
+    <div style="background: #15171C; color: #FFFFFF; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+      <div style="font-size: 16px; font-weight: 700">Never blocks the main thread</div>
+      <div style="font-size: 13px; line-height: 1.45; color: #C9CCD3">Every call is async with a timeout and AbortSignal. Optional out-of-process mode for full isolation.</div>
+    </div>
+    <div style="background: #15171C; color: #FFFFFF; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+      <div style="font-size: 16px; font-weight: 700">Never crashes the process</div>
+      <div style="font-size: 13px; line-height: 1.45; color: #C9CCD3">Rust panics and WinRT failures become JS errors. No unchecked V8 calls, no unobserved exceptions.</div>
+    </div>
+    <div style="background: #15171C; color: #FFFFFF; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+      <div style="font-size: 16px; font-weight: 700">Every outcome has a name</div>
+      <div style="font-size: 13px; line-height: 1.45; color: #C9CCD3">Typed result codes, the raw HRESULT kept, and an optional logger so support can read what happened.</div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const base = 'flex: 0 0 auto; width: 8px; height: 8px; border-radius: 999px; margin-top: 6px; background: ';
+    const D = { p: base + '#2557D6', a: base + '#C2570C', o: base + '#8A8D95' };
+    const s = (n, title, sub, items) => ({ n, title, sub, items: items.map(([k, t]) => ({ dot: D[k], t })) });
+    return {
+      stages: [
+        s('01', 'Load', 'The native binary is found and loaded', [
+          ['p', 'Prebuilt binary picked per OS and CPU (x64, arm64)'],
+          ['p', 'No C++ runtime DLLs needed (static CRT)'],
+          ['p', 'Missing optional dependency: clear install error'],
+          ['p', 'File inside the ASAR archive: detected, explained'],
+          ['o', 'Antivirus quarantines the .node file'],
+          ['p', 'Load hangs or fails: isolation mode + watchdog']
+        ]),
+        s('02', 'Check', 'Can this machine prompt right now?', [
+          ['p', 'Available'],
+          ['o', 'No Windows Hello PIN set up for this user'],
+          ['o', 'Biometrics disabled by company policy'],
+          ['o', 'No sensor (lid closed, reader unplugged)'],
+          ['o', 'Remote Desktop or locked session'],
+          ['p', 'Unsupported OS or platform: plain "no"']
+        ]),
+        s('03', 'Prompt', 'Windows Hello dialog is shown', [
+          ['p', 'Dialog owned by the app window (HWND)'],
+          ['a', 'Window minimized, hidden or tray-only'],
+          ['o', 'Dialog opens behind other windows'],
+          ['p', 'Second request while one is open'],
+          ['p', 'App quits or window closes mid-prompt'],
+          ['p', 'User walks away: timeout']
+        ]),
+        s('04', 'Result', 'One typed answer comes back', [
+          ['p', 'verified'],
+          ['p', 'canceled by the user'],
+          ['p', 'retries exhausted / locked out'],
+          ['p', 'device busy (another prompt holds it)'],
+          ['p', 'aborted or timed out by the app'],
+          ['p', 'unknown: code + HRESULT preserved']
+        ]),
+        s('05', 'Act', 'The app responds', [
+          ['a', 'Unlock or confirm the action'],
+          ['a', 'Fall back to password'],
+          ['a', 'Offer retry, with a limit'],
+          ['a', 'Point to Windows Settings to set up Hello'],
+          ['a', 'Log the outcome for support'],
+          ['a', 'Choose: prompt on launch or on click']
+        ])
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

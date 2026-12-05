@@ -1,0 +1,30 @@
+[package]
+name = "native-biometrics-node"
+description = "Node-API bindings for native-biometrics (napi-rs). Thin layer: no policy, no messages."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+# Shipped as a .node file inside the npm platform packages, never on crates.io.
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+native-biometrics-core.workspace = true
+napi.workspace = true
+napi-derive.workspace = true
+
+[features]
+# Test build: answers from a script set with mockConfigure() instead of the OS.
+# Never published (PLAN.md Phase 3).
+mock = ["native-biometrics-core/mock"]
+
+[build-dependencies]
+napi-build.workspace = true

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Install, build, ship, run</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#15171C}
+a{color:#2557D6}a:hover{color:#1A3F9E}
+</style>
+</helmet>
+<div style="width: 1280px; height: 1440px; box-sizing: border-box; padding: 56px 64px; background: #F6F5F1; display: flex; flex-direction: column; gap: 28px">
+  <div style="display: flex; flex-direction: column; gap: 10px">
+    <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: #5A5F6B">Delivery and runtime</div>
+    <h1 style="margin: 0; font-size: 36px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em">Install, build, ship, run: no node-gyp, no frozen app</h1>
+  </div>
+
+  <div style="background: #15171C; color: #FFFFFF; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap">
+      <div style="font-size: 18px; font-weight: 700">Known failure modes of compiled native modules, and what prevents each</div>
+      <div style="font-size: 13px; color: #B9BDC6">Each step that broke, and the layer that now stops it</div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px">
+      <sc-for list="{{failures}}" as="s" hint-placeholder-count="5">
+        <div style="background: #23262E; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+          <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #F3A56B">{{s.n}} · broke</div>
+          <div style="font-size: 13.5px; line-height: 1.4; color: #E6E8EC">{{s.broke}}</div>
+          <div style="height: 1px; background: #3A3E48"></div>
+          <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #8FB0FF">now</div>
+          <div style="font-size: 13.5px; line-height: 1.4; color: #FFFFFF">{{s.now}}</div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 12px">
+    <div style="font-size: 15px; font-weight: 700">Isolation modes: one option, three levels of safety</div>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px">
+      <sc-for list="{{modes}}" as="m" hint-placeholder-count="3">
+        <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px">
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 14px; color: #1E46B4">{{m.code}}</span>
+            <span style="font-size: 12px; font-weight: 600; color: #5A5F6B">{{m.badge}}</span>
+          </div>
+          <div style="font-size: 13.5px; line-height: 1.45; color: #2B2E35">{{m.what}}</div>
+          <div style="font-size: 13px; line-height: 1.45; color: #5A5F6B">{{m.cost}}</div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px">
+    <sc-for list="{{cols}}" as="col" hint-placeholder-count="4">
+      <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+        <div style="font-size: 16px; font-weight: 700">{{col.title}}</div>
+        <sc-for list="{{col.items}}" as="it" hint-placeholder-count="5">
+          <div style="display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.45">
+            <span style="{{it.dot}}"></span>
+            <span>{{it.t}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1440}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const base = 'flex: 0 0 auto; width: 8px; height: 8px; border-radius: 999px; margin-top: 6px; background: ';
+    const D = { p: base + '#2557D6', a: base + '#C2570C', o: base + '#8A8D95' };
+    const col = (title, items) => ({ title, items: items.map(([k, t]) => ({ dot: D[k], t })) });
+    return {
+      failures: [
+        { n: '1', broke: 'A CI image changes and prebuilt binaries hosted elsewhere are no longer downloadable.', now: 'Binaries live inside versioned npm packages on the registry.' },
+        { n: '2', broke: 'Compiling from source fails against newer Node headers.', now: 'Nothing compiles on install. Node-API binary works across versions.' },
+        { n: '3', broke: 'A build ships without its native files and nothing flags it.', now: 'Packaging check plus CI smoke test fail the build loudly.' },
+        { n: '4', broke: 'Machines without the VC++ runtime are missing vcruntime140 and friends.', now: 'Static CRT. A CI gate fails if any runtime DLL is linked.' },
+        { n: '5', broke: 'A synchronous native load on the main process freezes the whole app.', now: 'Lazy, guarded load; optional helper process with a watchdog.' }
+      ],
+      modes: [
+        { code: "isolation: 'none'", badge: 'Default', what: 'Native code loads lazily in the calling process on first use. All calls async, with timeout.', cost: 'Fastest. Load failures become native_load_failed; a hard OS hang would still affect this process.' },
+        { code: "isolation: 'worker'", badge: 'Node worker thread', what: 'Loads and runs on a worker thread. The main thread keeps running even if loading stalls.', cost: 'Small overhead. Same process, so a native crash still ends the app.' },
+        { code: "isolation: 'process'", badge: 'Strongest isolation', what: 'Runs in an Electron utilityProcess (or child process in plain Node), with a start-up watchdog and auto-restart.', cost: 'Most robust: a crash or hang kills only the helper. Adds about one IPC hop per call.' }
+      ],
+      cols: [
+        col('Install', [
+          ['p', 'npm, pnpm and Yarn pick the right binary automatically'],
+          ['p', 'Optional deps skipped (--omit=optional): clear error that names the fix'],
+          ['p', 'Works behind company registries and offline mirrors'],
+          ['p', 'No Python, Visual Studio or Windows SDK needed'],
+          ['a', 'Lockfile across macOS and Windows devs: documented setup']
+        ]),
+        col('Build and CI', [
+          ['p', 'Binaries for win x64 and arm64, mac x64 and arm64'],
+          ['p', 'CI gate on linked DLLs: no vcruntime, msvcp or vccorlib'],
+          ['p', 'Smoke test on a clean image without the VC++ runtime'],
+          ['p', 'Signed .node files so enterprise antivirus trusts them'],
+          ['p', 'Provenance attached to each npm release']
+        ]),
+        col('Package the app', [
+          ['p', 'Ready config for electron-builder and Electron Forge'],
+          ['p', '.node kept outside the ASAR; detected if it is not'],
+          ['p', 'Universal macOS build supported'],
+          ['a', 'Auto-updates replacing a locked .node file on Windows'],
+          ['p', 'Self-check command: run inside a packaged build to verify']
+        ]),
+        col('Run', [
+          ['p', 'Main process, worker or helper process'],
+          ['p', 'Renderer access only through a safe preload bridge'],
+          ['p', 'Survives sleep, resume, lock and user switch'],
+          ['p', 'Clean shutdown with a prompt open'],
+          ['a', 'Logger hook to pipe events into your own logs']
+        ])
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

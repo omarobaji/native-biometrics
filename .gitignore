@@ -1,0 +1,30 @@
+# Private working log: journal, decisions, feature notes (see local/README.md)
+/local/
+
+# Rust
+/target/
+**/*.rs.bk
+
+# Node
+node_modules/
+dist/
+*.tgz
+npm-debug.log*
+*.tsbuildinfo
+coverage/
+
+# Native build output (published from CI, never committed)
+*.node
+*.pdb
+# napi-rs writes index.d.ts next to the binary when --dts is not given
+npm/*/index.d.ts
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Mock test binding (npm run build:mock-native)
+packages/native-biometrics/test/.native/

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Outcomes and error contract</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#15171C}
+a{color:#2557D6}a:hover{color:#1A3F9E}
+</style>
+</helmet>
+<div style="width: 1280px; height: 1600px; box-sizing: border-box; padding: 56px 64px; background: #F6F5F1; display: flex; flex-direction: column; gap: 24px">
+  <div style="display: flex; flex-direction: column; gap: 10px">
+    <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: #5A5F6B">Error contract</div>
+    <h1 style="margin: 0; font-size: 36px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em">Every result the app can receive</h1>
+    <p style="margin: 0; font-size: 16px; line-height: 1.5; color: #3F434C; max-width: 920px">One promise, one typed result. Nothing is thrown for expected outcomes; the raw Windows HRESULT and message travel with every failure so logs stay readable.</p>
+  </div>
+  <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; overflow: hidden">
+    <div style="display: grid; grid-template-columns: 210px minmax(0, 1fr) 150px minmax(0, 1fr); gap: 20px; padding: 12px 20px; background: #15171C; color: #FFFFFF; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase">
+      <span>Result code</span><span>When it happens in production</span><span>Owner</span><span>Recommended app response</span>
+    </div>
+    <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+      <div style="padding: 10px 20px; background: #EEEDE8; font-size: 13px; font-weight: 700; color: #3F434C; border-top: 1px solid #E2E0DA">{{g.name}}</div>
+      <sc-for list="{{g.rows}}" as="r" hint-placeholder-count="5">
+        <div style="display: grid; grid-template-columns: 210px minmax(0, 1fr) 150px minmax(0, 1fr); gap: 20px; padding: 11px 20px; border-top: 1px solid #ECEAE4; font-size: 13.5px; line-height: 1.45; align-items: start">
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #1E46B4">{{r.code}}</span>
+          <span style="color: #2B2E35">{{r.when}}</span>
+          <span><span style="{{r.tagStyle}}">{{r.tag}}</span></span>
+          <span style="color: #2B2E35">{{r.ux}}</span>
+        </div>
+      </sc-for>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1600}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const chip = 'display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; ';
+    const T = {
+      p: ['Package', chip + 'background: #E3EAFB; color: #1E46B4'],
+      a: ['App decides', chip + 'background: #FBEBDD; color: #9A4108'],
+      o: ['OS limit', chip + 'background: #E6E6E3; color: #43464E']
+    };
+    const row = (code, when, t, ux) => ({ code, when, ux, tag: T[t][0], tagStyle: T[t][1] });
+    return {
+      groups: [
+        { name: 'Normal outcomes', rows: [
+          row('verified', 'Fingerprint, face or PIN accepted.', 'a', 'Unlock or confirm the action. No message needed.'),
+          row('canceled', 'User pressed Cancel or Esc, or chose "use password".', 'a', 'Show the password field quietly. Do not re-prompt automatically.'),
+          row('retries_exhausted', 'Too many failed scans; Windows locks biometrics until PIN is used.', 'o', 'Fall back to password and say why in one line.'),
+          row('device_busy', 'Another prompt holds the sensor, e.g. a sign-in or UAC dialog.', 'o', 'Offer "Try again" after a short delay.')
+        ]},
+        { name: 'Machine not ready', rows: [
+          row('not_configured', 'User never set up a Windows Hello PIN on this machine.', 'o', 'Hide the biometric button; link to Windows sign-in settings.'),
+          row('disabled_by_policy', 'IT disabled biometrics through Group Policy or Intune.', 'o', 'Hide the option; do not nag. Mention "managed by your organization".'),
+          row('device_not_present', 'No sensor: laptop docked with lid closed, USB reader unplugged.', 'o', 'Offer password; re-check availability when the window regains focus.'),
+          row('unsupported_platform', 'Linux without support, old Windows, or no window system.', 'p', 'isAvailable() is false; never show the option.')
+        ]},
+        { name: 'Raised by the package', rows: [
+          row('timeout', 'No answer within the limit; user walked away or prompt is hidden.', 'p', 'Cancel the prompt, fall back to password, log it.'),
+          row('aborted', 'App called abort(): window closed, logout, route change.', 'p', 'Nothing to show; the prompt is dismissed for you.'),
+          row('already_in_progress', 'Second call while a prompt is open (double-click on Unlock).', 'p', 'Ignore the extra click; or await the same pending result.'),
+          row('window_unavailable', 'Window handle stale, window destroyed or not yet shown.', 'p', 'Show the window first, or prompt without an owner.'),
+          row('native_load_failed', 'Binary missing, wrong CPU, quarantined, or inside the ASAR.', 'p', 'Treat as unavailable; log the detail field for support.'),
+          row('helper_failed', 'Isolation mode: helper process crashed or did not start in time.', 'p', 'Fall back to password; helper restarts on the next call.'),
+          row('unknown', 'Any other Windows failure. HRESULT and message are kept.', 'p', 'Fall back to password; send the code to telemetry.')
+        ]}
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

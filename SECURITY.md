@@ -1,0 +1,32 @@
+# Security policy
+
+## Reporting a vulnerability
+
+**Please do not open a public issue.** Use GitHub's private vulnerability reporting instead:
+[Report a vulnerability](https://github.com/omarobaji/native-biometrics/security/advisories/new) (repository → Security → Report a vulnerability).
+
+Include what you found, the versions involved (`npx native-biometrics self-check` output once available, or Node.js, Electron, Windows/macOS versions), and steps to reproduce. You will get a first answer within **72 hours**. Fixes are released as a patch version with a GitHub security advisory and credit, unless you prefer to stay anonymous.
+
+## Supported versions
+
+| Version | Supported |
+|---|---|
+| 0.x pre-releases | Not yet published. Nothing is supported before `0.1.0` |
+
+The support policy for released versions will be published with `0.1.0` (PLAN.md Phase 9).
+
+## Scope: what counts as a vulnerability
+
+In scope, for example:
+- The package reporting `verified` when the OS did not verify the user.
+- The `reason` text, user data or secrets appearing in errors or logs.
+- The Electron IPC helper accepting calls from a `webContents` the app did not mark as trusted.
+- A published binary or npm package that does not match the tagged source (supply chain).
+
+Known limits, **not** vulnerabilities (see [ARCHITECTURE.md §9](ARCHITECTURE.md#9-security-model)):
+- **Consent mode is a UI gate.** Code that can already modify your app (patched JavaScript, malware running as the user) can skip the prompt. Tying a secret to the biometric is the planned key-bound mode (v1.x).
+- Windows Hello or Touch ID behaviour that comes from the OS itself (for example the PIN fallback offered by Windows Hello).
+
+## How releases are protected
+
+Planned for the first release (PLAN.md Phase 7): binaries built only in CI from tagged commits, signed `.node` files, npm trusted publishing with provenance, no install scripts and a minimal dependency tree.

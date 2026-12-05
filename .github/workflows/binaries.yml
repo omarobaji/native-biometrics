@@ -1,0 +1,89 @@
+# Builds the release .node binaries for all Windows targets on GitHub's runners
+# (Visual Studio + Rust preinstalled), checks they import no C runtime DLLs
+# (decision 0004), loads them, and uploads them as downloadable artifacts.
+# Lets contributors test without installing Visual Studio locally.
+name: Binaries
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: binaries-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  build:
+    name: Release build · ${{ matrix.folder }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-pc-windows-msvc
+            folder: win32-x64-msvc
+            node-arch: x64
+            load-node: "26"
+          - target: i686-pc-windows-msvc
+            folder: win32-ia32-msvc
+            node-arch: x86
+            # Node 23+ ships no 32-bit Windows build; 22 is the last line with one.
+            # (32-bit Electron still bundles its own Node, which is what ia32 is for.)
+            load-node: "22"
+          - target: aarch64-pc-windows-msvc
+            folder: win32-arm64-msvc
+            node-arch: "" # the runner is x64: build only, no load test
+            load-node: ""
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - run: npm ci
+
+      - name: Release build
+        run: node scripts/build-native.mjs --release --target ${{ matrix.target }}
+
+      - name: DLL imports and size (decision 0004, budget 1.5 MB)
+        shell: pwsh
+        run: |
+          $file = "npm/${{ matrix.folder }}/native-biometrics.${{ matrix.folder }}.node"
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -Last 1
+          $deps = & $dumpbin.FullName /dependents $file | Out-String
+          Write-Host $deps
+          if ($deps -match '(?i)vcruntime|msvcp|vccorlib') { Write-Error "The binary imports a C runtime DLL: +crt-static is missing for ${{ matrix.target }}"; exit 1 }
+          $size = (Get-Item $file).Length
+          Write-Host "Size: $size bytes"
+          if ($size -gt 1.5MB) { Write-Error "Binary is $size bytes, over the 1.5 MB budget"; exit 1 }
+
+      - name: Use a ${{ matrix.node-arch }} Node for the load test
+        if: matrix.node-arch != ''
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.load-node }}
+          architecture: ${{ matrix.node-arch }}
+      - name: Load the binary and check crtStatic
+        if: matrix.node-arch != ''
+        run: node scripts/smoke-native.mjs
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: native-biometrics-${{ matrix.folder }}
+          path: npm/${{ matrix.folder }}/*.node
+          if-no-files-found: error

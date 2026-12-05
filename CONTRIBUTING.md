@@ -1,0 +1,85 @@
+# Contributing
+
+These rules apply to every change, from a typo fix to a new platform. A pull request that breaks one of them is not ready, however good the code is.
+
+## Rule 1 — Errors are VERY clear
+
+A developer reading an error from this package at 2 a.m., in a customer's log file, must be able to tell **what happened, why, and what to do**, without reading our source.
+
+Every failure the package produces is a `BiometricError` with:
+
+| Field | Required | Example |
+|---|---|---|
+| `code` | yes | `native_load_failed` |
+| `message` | yes — one sentence, what happened | `The native binary for win32-arm64 could not be found.` |
+| `why` | yes — the most likely cause, in plain words | `npm only installs the binary for the machine that ran npm install. This build machine is x64.` |
+| `fix` | yes — a concrete next step | `Run "npm install --os=win32 --cpu=arm64" before packaging. See docs/PACKAGING.md#cross-cpu-builds.` |
+| `docsUrl` | yes | link to the matching section of `docs/ERRORS.md` |
+| `details` | when available | `{ platform, arch, hresult, osMessage, pathsTried, durationMs, loadReason, helperReason }` |
+
+`error.toString()` prints all of it on separate lines. The format is fixed in [`docs/ERRORS.md`](docs/ERRORS.md#message-format).
+
+Checklist for any new error:
+- [ ] The code is added to `docs/ERRORS.md` with cause, owner and recommended UX.
+- [ ] `why` and `fix` are written for the app developer, not for us. No internal function names.
+- [ ] Raw OS information (HRESULT, OS message) is kept in `details`, never thrown away.
+- [ ] No secrets, user names or the `reason` text appear in the message or details.
+- [ ] A test asserts the code, and that `why` and `fix` are non-empty.
+
+## Rule 2 — Failures are handled gracefully
+
+The package must never take the host app down with it.
+
+- **Expected outcomes resolve, they do not throw.** Canceled, not set up, locked out, timed out, binary missing: all come back as `{ ok: false, code, error }` or `{ available: false, reason, error }`.
+- **The only thing that throws is a programming mistake**: invalid arguments or config, as `invalid_argument`. That surfaces in development, not in production.
+- **Importing never throws.** The native binary loads lazily on first use, inside a guard.
+- **Nothing blocks the JS thread.** Every native call is async and has a timeout.
+- **No panic or OS exception crosses into JS unhandled.** Rust panics are caught at the napi boundary; every WinRT async result handles success, error and cancellation.
+- **Shutdown is clean.** A prompt open during app quit is cancelled and resolves `aborted`.
+
+Checklist:
+- [ ] Every new code path that can fail returns a typed result or a `BiometricError`.
+- [ ] No `unwrap()` / `expect()` in non-test Rust code. Use `?` and map the error.
+- [ ] New async work is cancellable and covered by the timeout.
+- [ ] A test covers the failure path, not just the happy path.
+
+## Rule 3 — Document every step
+
+We keep two layers of documentation.
+
+### Public docs (committed)
+
+Markdown is the source of truth. If it is not in a `.md` file, it does not exist.
+
+| File | Update it when |
+|---|---|
+| `README.md` | The public API, options, platforms or install steps change |
+| `ARCHITECTURE.md` | A layer, process, thread, loading step or data flow changes |
+| `SETUP.md` | A prerequisite, script or build step changes |
+| `docs/ERRORS.md` | Any error code, message, cause or fix changes |
+| `docs/PACKAGING.md` | Anything affecting how apps package or ship the binary |
+| `examples/` | The API changes. Every example must keep working |
+
+### Local working log (`./local/`, gitignored)
+
+For every work session, decision and feature, write it down in `local/` **as you go**:
+
+- `local/journal/` — what was done, in order, and why. One file per session.
+- `local/decisions/` — one file per decision: context, options, choice, trade-offs, consequences.
+- `local/features/` — one file per feature: goal, design, scenarios covered, open questions, test plan.
+
+Templates live in `local/templates/`. Conventions in `local/README.md`.
+
+Because `local/` is never committed, **anything other contributors need must also land in the public docs.** Decisions that shape the public API or architecture get a summary in `ARCHITECTURE.md` (Decision summary section).
+
+## Pull request checklist
+
+- [ ] Rules 1–3 above are met.
+- [ ] `npm run check` passes (lint, types, Rust clippy, tests).
+- [ ] On Windows changes: `npm run check:deps` shows no `vcruntime*`, `msvcp*` or `vccorlib*`.
+- [ ] Docs updated in the same PR.
+- [ ] Examples still run.
+
+## Licensing of contributions
+
+This project is MIT. **Do not copy code from GPL projects** (including Bitwarden's `desktop_native`). Reading them to understand a problem is fine; the implementation must be written from Microsoft's and Apple's documentation.

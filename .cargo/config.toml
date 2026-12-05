@@ -1,0 +1,13 @@
+# Decision 0004: link the C runtime statically on Windows, so the .node binary
+# imports no vcruntime140.dll / msvcp140.dll / vccorlib140.dll and loads on a
+# machine without the Visual C++ redistributable.
+# Verify with `dumpbin /dependents` (SETUP.md §4); CI gates it from Phase 7.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+# 32-bit Windows (decision 0017): Electron apps that still ship ia32 builds.
+[target.i686-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

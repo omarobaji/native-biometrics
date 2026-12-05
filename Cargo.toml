@@ -1,0 +1,49 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/node"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+# Lowest Rust that napi-rs v3 supports. CI builds with the pinned toolchain in
+# rust-toolchain.toml; an MSRV job is planned for Phase 7.
+rust-version = "1.88"
+license = "MIT"
+repository = "https://github.com/omarobaji/native-biometrics"
+authors = ["native-biometrics contributors"]
+
+[workspace.dependencies]
+native-biometrics-core = { path = "crates/core", version = "0.0.0" }
+napi = { version = "3.16", default-features = false, features = ["napi8"] }
+napi-derive = "3.7"
+napi-build = "2.7"
+
+# CONTRIBUTING rule 2: no panic may reach JavaScript. These lints make the
+# usual panic sources a compile error outside tests (see clippy.toml for the
+# test exemptions). `pedantic` is a warning, and CI turns warnings into errors.
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+indexing_slicing = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+exit = "deny"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "warn"
+
+# ARCHITECTURE.md §12. `panic = "unwind"` is required: napi-rs turns a caught
+# panic into a JavaScript error only if the panic unwinds instead of aborting.
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = "s"
+strip = true
+panic = "unwind"

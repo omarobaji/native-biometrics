@@ -1,0 +1,175 @@
+# Error contract
+
+Every failure this package produces follows this document. If the code and this file disagree, this file wins and the code has a bug.
+
+## Principles
+
+1. **Expected outcomes resolve.** `verify()` resolves `{ ok: false, code, error }`; `isAvailable()` resolves `{ available: false, reason, error }`.
+2. **Only programming mistakes throw**: invalid arguments or config (`invalid_argument`), so they are caught during development.
+3. **Nothing is lost.** The raw OS code (Windows HRESULT, macOS `LAError` code) and OS message always travel in `error.details`.
+4. **Messages are for the app developer.** No internal function names, no stack-trace riddles.
+5. **No private data.** The `reason` text, user names and secrets never appear in errors or logs.
+
+## The `BiometricError` shape
+
+```ts
+class BiometricError extends Error {
+  code: ResultCode;          // e.g. "native_load_failed"
+  message: string;           // what happened, one sentence
+  why: string;               // most likely cause, plain words
+  fix: string;               // concrete next step for the developer
+  docsUrl: string;           // link to this file, at the code's section
+  details: {
+    platform: string;        // "win32", "darwin", ...
+    arch: string;            // "x64", "arm64"
+    hresult?: string;        // Windows, as hex: "0x80070005"
+    osCode?: number;         // macOS LAError code
+    osMessage?: string;      // raw OS text
+    loadReason?: "binary_not_found" | "binary_in_asar" | "wrong_arch" | "load_blocked" | "other";
+    helperReason?: "start_timeout" | "crashed" | "spawn_failed";
+    windowProblem?: "destroyed" | "minimized" | "hidden" | "not_shown";
+    pathsTried?: string[];
+    durationMs?: number;
+    isolation?: "none" | "worker" | "process";
+  };
+}
+```
+
+## Message format
+
+`error.toString()` always prints this layout, so logs look the same everywhere:
+
+```
+[native-biometrics] native_load_failed: The native binary for win32-arm64 could not be found.
+  Why:     npm only installs the binary for the machine that ran "npm install". This build ran on win32-x64.
+  Fix:     Run "npm install --os=win32 --cpu=arm64" before packaging. See docs/PACKAGING.md#cross-cpu-builds
+  Details: loadReason=binary_not_found platform=win32 arch=arm64 isolation=none
+           pathsTried=C:\app\resources\app.asar.unpacked\node_modules\@native-biometrics\binding-win32-arm64-msvc
+  Docs:    https://github.com/omarobaji/native-biometrics/blob/main/docs/ERRORS.md#native_load_failed
+```
+
+`error.toJSON()` returns the same fields for structured logging and telemetry.
+
+## Owners
+
+- **App decides**: a normal outcome; the app picks the UX.
+- **OS limit**: the machine or policy does not allow it; report clearly, offer another way in.
+- **Package**: raised by this package's own safety nets.
+
+---
+
+## Normal outcomes
+
+### `verified`
+Returned as `{ ok: true }`. Not an error. **UX:** continue. No success message needed.
+
+### `canceled`
+- **Message:** The user canceled the verification.
+- **Why:** The user pressed Cancel or Esc, or chose another sign-in option in the dialog.
+- **Fix:** None needed. Offer the password field; do not prompt again automatically.
+- **Owner:** App decides.
+
+### `retries_exhausted`
+- **Message:** Too many failed attempts; biometrics are temporarily locked.
+- **Why:** Windows or macOS locks biometric sign-in after repeated failed scans until the PIN or password is used.
+- **Fix:** Fall back to password and tell the user why in one line.
+- **Owner:** OS limit.
+
+### `device_busy`
+- **Message:** The biometric device is busy.
+- **Why:** Another prompt is using the sensor, for example a Windows sign-in or a UAC dialog.
+- **Fix:** Offer "Try again" after a short delay.
+- **Owner:** OS limit.
+
+## Machine not ready
+
+These come from `isAvailable()` as `reason`, and from `verify()` as `code` if the state changes between the two calls.
+
+### `not_configured`
+- **Message:** Biometric sign-in is not set up for this user.
+- **Why:** Windows: no Windows Hello PIN is set up. macOS: no fingerprints are enrolled.
+- **Fix:** Hide the biometric option. Optionally link to the OS sign-in settings.
+- **Owner:** OS limit.
+
+### `disabled_by_policy`
+- **Message:** Biometric sign-in is disabled by an organization policy.
+- **Why:** IT turned it off through Group Policy, Intune or an MDM profile.
+- **Fix:** Hide the option and do not nag. Say it is managed by the user's organization.
+- **Owner:** OS limit.
+
+### `device_not_present`
+- **Message:** No biometric device is available.
+- **Why:** No sensor right now: a laptop docked with the lid closed, an unplugged USB reader, or a Remote Desktop session.
+- **Fix:** Offer password. Call `isAvailable()` again when the window regains focus.
+- **Owner:** OS limit.
+
+### `unsupported_platform`
+- **Message:** Biometric verification is not supported on this platform.
+- **Why:** The OS or CPU has no implementation (for example Linux in v1, or Windows before 10).
+- **Fix:** Do not show the option. No load is attempted.
+- **Owner:** Package.
+
+## Raised by the package
+
+### `timeout`
+- **Message:** No answer within {timeoutMs} ms; the prompt was canceled.
+- **Why:** The user walked away, or the dialog is hidden behind another window.
+- **Fix:** Fall back to password. If this happens often, check that `window` is passed, and consider `focusAssist`.
+- **Owner:** Package.
+- Also returned by `isAvailable()` as `reason` when the OS does not answer within 10 s.
+
+### `aborted`
+- **Message:** The verification was aborted by the app.
+- **Why:** The `AbortSignal` fired (window closed, logout, navigation) or the app is quitting.
+- **Fix:** Nothing to show; the dialog was dismissed.
+- **Owner:** Package.
+
+### `already_in_progress`
+- **Message:** A verification is already in progress.
+- **Why:** `verify()` was called again before the previous prompt finished, often a double click.
+- **Fix:** Disable the button while waiting, or await the first call.
+- **Owner:** Package.
+
+### `window_unavailable`
+- **Message:** The owner window cannot show a prompt.
+- **Why:** The window was destroyed, is not shown yet, or is minimized with `ifWindowHidden: "fail"`.
+- **Fix:** Show or restore the window first, or use `ifWindowHidden: "restore"` (default) or `"unowned"`.
+- **Owner:** Package.
+
+### `native_load_failed`
+- **Message:** depends on `details.loadReason`:
+
+| `loadReason` | Message | Why | Fix |
+|---|---|---|---|
+| `binary_not_found` | The native binary for {platform}-{arch} could not be found. | The platform package was not installed: optional dependencies were skipped, or the build machine has a different CPU. | Reinstall without `--omit=optional`. For cross-CPU builds see [PACKAGING.md](PACKAGING.md#cross-cpu-builds). |
+| `binary_in_asar` | The native binary is packed inside app.asar and cannot be loaded from there. | Native files must be outside the ASAR archive. | Add `**/*.node` to `asarUnpack` (electron-builder) or use the auto-unpack-natives plugin (Forge). |
+| `wrong_arch` | The native binary was built for a different CPU. | An x64 binary was shipped in an arm64 app, or the reverse. | Install the binary for the target CPU before packaging. |
+| `load_blocked` | Windows refused to load the native binary (access denied). | Usually antivirus or application control quarantined or blocked the file. | Check the security product's log; make sure you ship the signed binary from npm. |
+| `other` | The native binary failed to load. | See `details.osMessage`. | Run `npx native-biometrics self-check` and open an issue with its output. |
+
+- **Owner:** Package.
+- **UX:** treat as unavailable; fall back to password; log `error.toString()`.
+
+### `helper_failed`
+Isolation `"process"` only.
+
+| `helperReason` | Message | Why | Fix |
+|---|---|---|---|
+| `start_timeout` | The biometrics helper process did not start within {helperStartupTimeoutMs} ms. | The machine is slow or busy, or antivirus delayed the new process. | Raise the timeout on slow machines; check antivirus logs. |
+| `crashed` | The biometrics helper process exited unexpectedly. | The native code or the OS crashed inside the helper; your app was protected by isolation. | The next call restarts it (at most 3 restarts per minute, then `reload()`). If it repeats, send `details` in a bug report. |
+| `spawn_failed` | The biometrics helper process could not be started. | The OS or a security policy refused to start the process, or the helper script is missing from the package. | Check that the app is allowed to start child processes. |
+
+- **Owner:** Package. **UX:** fall back to password.
+
+### `unknown`
+- **Message:** The OS reported an unexpected error: {osMessage}.
+- **Why:** An OS failure not mapped above. The raw HRESULT or OS code is in `details`.
+- **Fix:** Fall back to password; send `error.toJSON()` to telemetry and open an issue so it can be mapped.
+- **Owner:** Package.
+
+## Thrown
+
+### `invalid_argument`
+- **Message:** names the bad option, e.g. `"reason" must be a non-empty string.`
+- **Why:** The call itself is wrong. This is a bug in the calling code.
+- **Fix:** As stated in the message. Thrown synchronously from `verify()` / `createBiometrics()` so it shows up in development.

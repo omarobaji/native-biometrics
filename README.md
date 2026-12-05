@@ -1,0 +1,125 @@
+# native-biometrics
+
+> **Status: MVP (pre-v0.1), Windows only, not published yet.** The API below is implemented and tested with a mock driver and the real binding on Linux; the Windows Hello path still needs its first run on real hardware ([docs/DEVICE-TESTING.md](docs/DEVICE-TESTING.md)). Build from source with [SETUP.md](SETUP.md) until `0.1.0`.
+
+Biometric and device-owner verification for Node.js and Electron apps: **Windows Hello** and **Touch ID** behind one small, typed API.
+
+- **No node-gyp, ever.** Prebuilt binaries for each platform; nothing compiles on your machine or in CI.
+- **No Visual C++ runtime needed.** The Windows binary links the C runtime statically, so it runs on a clean machine.
+- **Never freezes or crashes your app.** Loading is lazy and guarded, every call is async with a timeout, and an optional helper process isolates the native code completely.
+- **Every outcome has a name.** Expected outcomes (canceled, not set up, locked out…) come back as typed results with a clear message, cause and fix, never as a crash.
+- **The prompt belongs to your window.** On Windows, the Windows Hello dialog is attached to the window you pass, not floating somewhere behind it.
+
+---
+
+## Why this exists
+
+Electron has `systemPreferences.promptTouchID()` on macOS, but **nothing for Windows Hello**. The usual replacement, NodeRT's `windows.security.credentials.ui`, is unmaintained (last release 2020), compiles with node-gyp on every install, needs the Visual C++ runtime DLLs, has no way to attach the prompt to your window, and can crash the process on unexpected errors. See [`docs/MIGRATING-FROM-NODERT.md`](docs/MIGRATING-FROM-NODERT.md).
+
+WebAuthn in the renderer can reach Windows Hello too, but only as a passkey ceremony on an `https://` origin. Most Electron apps load from `file://` or a custom scheme and just need "is this still the owner of the machine?".
+
+## Quick start (planned API)
+
+```bash
+npm install native-biometrics
+```
+
+```ts
+// main.ts — Electron main process: unlock the local vault
+import { app, BrowserWindow, ipcMain } from "electron";
+import { biometrics } from "native-biometrics";
+
+ipcMain.handle("vault:unlock-with-biometrics", async (event) => {
+  const availability = await biometrics.isAvailable();
+  if (!availability.available) {
+    // e.g. "not_configured": user never set up a Windows Hello PIN
+    return { method: "password", reason: availability.reason };
+  }
+
+  const result = await biometrics.verify({
+    reason: "Unlock your workspace",
+    window: BrowserWindow.fromWebContents(event.sender) ?? undefined,
+    timeoutMs: 60_000,
+  });
+
+  if (result.ok) return { method: "biometrics", unlocked: await vault.unlockWithDeviceKey() };
+
+  console.warn(result.error.toString()); // what happened, why, how to fix, details
+  return { method: "password", reason: result.code };
+});
+```
+
+More in [`examples/`](examples/).
+
+## API at a glance
+
+| Call | Returns | Throws? |
+|---|---|---|
+| `biometrics.isAvailable()` | `{ available: true, platform }` or `{ available: false, reason, error }` | Never |
+| `biometrics.verify(options)` | `{ ok: true }` or `{ ok: false, code, error }` | Only for invalid arguments (`invalid_argument`) |
+| `createBiometrics(config)` | A client with its own isolation mode and logger | Only for invalid config |
+| `client.shutdown()` | Stops the helper process (isolation `"process"`), e.g. before an auto-update | Never |
+| `client.reload()` | Retries loading the native binary after a `native_load_failed` | Never |
+| `selfCheck({ client? })` | Diagnostic report: platform, arch, binary path, load result, availability, isolation | Never |
+| `native-biometrics/testing` | `createMockBiometrics({ availability, next, delayMs })`: same client logic over a scripted driver, for your app's tests on any OS | Only for invalid arguments |
+| `native-biometrics/electron` | `registerBiometricsIpc({ client, isTrustedSender, onVerified?, onFailed? })`, a safe main-process IPC handler | Only for invalid config |
+| `native-biometrics/electron/preload` | `exposeBiometrics({ key })` → `window[key]` with `isAvailable()`, `verify({ reason, timeoutMs? })`, `cancel()` | — |
+
+`biometrics` is a default client created with `createBiometrics()`. Types exported: `VerifyResult`, `Availability`, `ResultCode`, `BiometricError`, `BiometricsBridge`.
+
+CLI: `npx native-biometrics self-check` prints the diagnostic report; `npx native-biometrics verify-package --platform win32 --arch arm64 <dir>` checks a packaged app contains the right binary outside the ASAR (see [docs/PACKAGING.md](docs/PACKAGING.md)); `npx native-biometrics verify` shows a real prompt (device testing).
+
+`isAvailable()` waits at most 10 s for the OS; after that it answers `{ available: false, reason: "timeout" }`.
+
+**Electron preload:** sandboxed preloads (Electron's default) can only `require("electron")`, so bundle your preload script (esbuild, webpack, Vite). `examples/electron-unlock` shows a minimal esbuild setup.
+
+`verify` options:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `reason` | required | Short text shown in the OS dialog. Translate it. Never put secrets in it. |
+| `window` | none | `BrowserWindow`, native handle `Buffer`, or `bigint` HWND. Owns the dialog on Windows. |
+| `timeoutMs` | `60000` | Cancels the prompt and resolves `timeout`. |
+| `signal` | none | `AbortSignal`; aborting dismisses the prompt and resolves `aborted`. |
+| `ifWindowHidden` | `"restore"` | `"restore"`, `"fail"` (`window_unavailable`) or `"unowned"`. |
+| `focusAssist` | `false` | Windows only. Opt-in workaround for the dialog opening behind other windows (v0.2; accepted and logged as unavailable until then). |
+
+Client config (`createBiometrics`):
+
+| Option | Default | Meaning |
+|---|---|---|
+| `isolation` | `"none"` | `"none"` or `"process"` (`"worker"` arrives in v0.2 and throws `invalid_argument` until then). See [ARCHITECTURE.md](ARCHITECTURE.md#7-isolation-modes). |
+| `logger` | none | `{ debug, info, warn, error }`. Receives structured events. |
+| `helperStartupTimeoutMs` | `5000` | Isolation `"process"` only: how long the helper may take to start. |
+
+## Result codes
+
+`verified` (as `ok: true`) · `canceled` · `retries_exhausted` · `device_busy` · `not_configured` · `disabled_by_policy` · `device_not_present` · `unsupported_platform` · `timeout` · `aborted` · `already_in_progress` · `window_unavailable` · `native_load_failed` · `helper_failed` · `unknown` · `invalid_argument` (thrown).
+
+Each one, with cause, owner and recommended UX: [`docs/ERRORS.md`](docs/ERRORS.md).
+
+## Platforms
+
+| | Windows 10/11 | macOS | Linux |
+|---|---|---|---|
+| Consent prompt | v1, Windows Hello | v1, Touch ID / password | later (polkit / fprintd) |
+| Dialog owned by your window | v1, Windows 11 (build 22000+); Windows 10 shows it unowned and logs `prompt.owner_ignored` | system places it | — |
+| Secret tied to the biometric | v1.x, TPM-backed key | v1.x, Keychain | later |
+| CPU | x64, arm64, ia32 (32-bit) | x64, arm64 | x64 (later) |
+
+## Documentation
+
+- [PLAN.md](PLAN.md): the phased plan from foundations to v1.x, with milestones, risks and timeline
+- [design/SCENARIOS.md](design/SCENARIOS.md): every scenario the package handles (Markdown version of the design canvas, plus static snapshots in `design/snapshots/`)
+- [ARCHITECTURE.md](ARCHITECTURE.md): layers, loading, threading, isolation, error model, security model
+- [SETUP.md](SETUP.md): local development setup, build, test, release
+- [CONTRIBUTING.md](CONTRIBUTING.md): the project rules, including documentation duties
+- [docs/ERRORS.md](docs/ERRORS.md): the error contract
+- [docs/PACKAGING.md](docs/PACKAGING.md): Electron packaging, ASAR, bundlers, cross-CPU builds
+- [docs/MIGRATING-FROM-NODERT.md](docs/MIGRATING-FROM-NODERT.md)
+- [docs/DEVICE-TESTING.md](docs/DEVICE-TESTING.md): manual checks on real Windows Hello hardware
+- [docs/INTEGRATION-TESTING.md](docs/INTEGRATION-TESTING.md): the Test Bench plan, from manual sessions to automated integration tests
+
+## License
+
+MIT. See [LICENSE](LICENSE).

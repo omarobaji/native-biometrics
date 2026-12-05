@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/omarobaji/native-biometrics/security/advisories/new
+    about: Private report; please do not open a public issue for security problems.
+  - name: Error codes explained
+    url: https://github.com/omarobaji/native-biometrics/blob/main/docs/ERRORS.md
+    about: What each result code means and what to do about it.

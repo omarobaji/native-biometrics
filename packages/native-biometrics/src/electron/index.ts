@@ -1,0 +1,207 @@
+/**
+ * native-biometrics/electron: the safe main-process IPC handler (W1, W2, W7–W9, W12, D17–D19).
+ *
+ * - Only `webContents` the app marks as trusted may call it.
+ * - The calling window owns the dialog; a minimized window is restored first.
+ * - A prompt is aborted when its window closes, the app quits, the system
+ *   suspends or the screen locks.
+ * - The renderer only receives `{ ok, code, message }`; full error details stay
+ *   in the main process (`onFailed`).
+ *
+ * Electron is required lazily inside the function, so importing this module in
+ * plain Node never fails.
+ */
+import { createRequire } from "node:module";
+import type { BiometricsClient, VerifyResult } from "../client.js";
+import type { FailureCode, UnavailableReason } from "../codes.js";
+import { invalidArgument } from "../make-error.js";
+import { CHANNEL_PREFIX, type RendererAvailability, type RendererVerifyResult } from "./shared.js";
+
+export type { RendererAvailability, RendererVerifyResult } from "./shared.js";
+
+// Minimal structural types, so this file compiles without Electron's typings.
+interface WebContentsLike {
+  id: number;
+  once(event: "destroyed", listener: () => void): void;
+}
+interface IpcMainInvokeEventLike {
+  sender: WebContentsLike;
+}
+interface BrowserWindowLike {
+  isDestroyed(): boolean;
+  isMinimized(): boolean;
+  isVisible(): boolean;
+  restore(): void;
+  show(): void;
+  once(event: "closed", listener: () => void): void;
+  getNativeWindowHandle(): Buffer;
+}
+interface ElectronMainLike {
+  ipcMain: {
+    handle(
+      channel: string,
+      listener: (event: IpcMainInvokeEventLike, ...args: unknown[]) => unknown,
+    ): void;
+    removeHandler(channel: string): void;
+  };
+  BrowserWindow: { fromWebContents(webContents: WebContentsLike): BrowserWindowLike | null };
+  app: {
+    on(event: "before-quit", listener: () => void): void;
+    removeListener(event: "before-quit", listener: () => void): void;
+  };
+  powerMonitor: {
+    on(event: "suspend" | "lock-screen", listener: () => void): void;
+    removeListener(event: "suspend" | "lock-screen", listener: () => void): void;
+  };
+}
+
+export interface RegisterBiometricsIpcOptions {
+  /** The client to use (e.g. `biometrics`, or one created with `createBiometrics({ isolation: "process" })`). */
+  client: BiometricsClient;
+  /** Return true only for your own windows' webContents. Calls from anything else are refused. */
+  isTrustedSender: (webContents: WebContentsLike) => boolean;
+  /** Runs in the main process after a successful verification, before the renderer is answered. */
+  onVerified?: (webContents: WebContentsLike) => void | Promise<void>;
+  /** Receives every non-ok result with the full error (for your logs). */
+  onFailed?: (result: Extract<VerifyResult, { ok: false }>, webContents: WebContentsLike) => void;
+  /** Channel name prefix; must match `exposeBiometrics({ channelPrefix })`. Default `"native-biometrics"`. */
+  channelPrefix?: string;
+  /** Inject Electron (tests). Default: `require("electron")`. */
+  electron?: ElectronMainLike;
+}
+
+/** Registers the IPC handlers. Returns a function that removes them. Throws only for invalid options. */
+export function registerBiometricsIpc(options: RegisterBiometricsIpcOptions): () => void {
+  if (typeof options !== "object" || options === null)
+    throw invalidArgument("registerBiometricsIpc() needs an options object.");
+  const { client, isTrustedSender, onVerified, onFailed } = options;
+  if (typeof client?.verify !== "function")
+    throw invalidArgument('"client" must be a native-biometrics client.');
+  if (typeof isTrustedSender !== "function") {
+    throw invalidArgument(
+      '"isTrustedSender" must be a function that returns true for your own webContents.',
+    );
+  }
+  const prefix = options.channelPrefix ?? CHANNEL_PREFIX;
+  const electron =
+    options.electron ?? (createRequire(import.meta.url)("electron") as ElectronMainLike);
+  const { ipcMain, BrowserWindow, app, powerMonitor } = electron;
+
+  // One controller per webContents with a prompt open.
+  const controllers = new Map<number, AbortController>();
+  const abortAll = () => {
+    for (const controller of controllers.values()) controller.abort();
+  };
+
+  ipcMain.handle(`${prefix}:is-available`, async (event): Promise<RendererAvailability> => {
+    if (!isTrustedSender(event.sender))
+      return { available: false, reason: "unknown", message: "Request refused." };
+    const result = await client.isAvailable();
+    return result.available
+      ? { available: true }
+      : { available: false, reason: result.reason, message: result.error.message };
+  });
+
+  ipcMain.handle(`${prefix}:verify`, async (event, request): Promise<RendererVerifyResult> => {
+    const sender = event.sender;
+    if (!isTrustedSender(sender)) {
+      return { ok: false, code: "invalid_argument", message: "Request refused." };
+    }
+    // Renderer input is untrusted: validate here and answer instead of throwing.
+    const input = (typeof request === "object" && request !== null ? request : {}) as Record<
+      string,
+      unknown
+    >;
+    const reason = input["reason"];
+    const timeoutMs = input["timeoutMs"];
+    if (typeof reason !== "string" || reason.trim() === "" || reason.length > 1_000) {
+      return {
+        ok: false,
+        code: "invalid_argument",
+        message: '"reason" must be a non-empty string.',
+      };
+    }
+    if (
+      timeoutMs !== undefined &&
+      (typeof timeoutMs !== "number" || !Number.isFinite(timeoutMs) || timeoutMs <= 0)
+    ) {
+      return {
+        ok: false,
+        code: "invalid_argument",
+        message: '"timeoutMs" must be a positive number.',
+      };
+    }
+    if (controllers.has(sender.id)) {
+      return {
+        ok: false,
+        code: "already_in_progress",
+        message: "A verification is already in progress.",
+      };
+    }
+
+    const window = BrowserWindow.fromWebContents(sender);
+    if (window !== null && !window.isDestroyed()) {
+      // Restore with Electron's own API so its window state stays consistent (W2).
+      if (window.isMinimized()) window.restore();
+      else if (!window.isVisible()) window.show();
+    }
+
+    const controller = new AbortController();
+    controllers.set(sender.id, controller);
+    window?.once("closed", () => controller.abort());
+    sender.once("destroyed", () => controller.abort());
+
+    let result: VerifyResult;
+    try {
+      result = await client.verify({
+        reason,
+        ...(window === null || window.isDestroyed() ? {} : { window }),
+        ...(typeof timeoutMs === "number" ? { timeoutMs } : {}),
+        signal: controller.signal,
+      });
+    } finally {
+      controllers.delete(sender.id);
+    }
+
+    if (result.ok) {
+      await onVerified?.(sender);
+      return { ok: true };
+    }
+    try {
+      onFailed?.(result, sender);
+    } catch {
+      // The app's handler failed; the renderer still gets an answer.
+    }
+    return { ok: false, code: result.code, message: result.error.message };
+  });
+
+  ipcMain.handle(`${prefix}:cancel`, async (event): Promise<void> => {
+    if (!isTrustedSender(event.sender)) return;
+    controllers.get(event.sender.id)?.abort();
+  });
+
+  app.on("before-quit", abortAll);
+  powerMonitor.on("suspend", abortAll);
+  powerMonitor.on("lock-screen", abortAll);
+
+  return () => {
+    abortAll();
+    for (const name of ["is-available", "verify", "cancel"])
+      ipcMain.removeHandler(`${prefix}:${name}`);
+    app.removeListener("before-quit", abortAll);
+    powerMonitor.removeListener("suspend", abortAll);
+    powerMonitor.removeListener("lock-screen", abortAll);
+  };
+}
+
+/** True when the window is shown, not minimized and focused: safe to auto-prompt on launch (W6). */
+export function isWindowReadyForPrompt(window: {
+  isDestroyed(): boolean;
+  isVisible(): boolean;
+  isMinimized(): boolean;
+  isFocused(): boolean;
+}): boolean {
+  return !window.isDestroyed() && window.isVisible() && !window.isMinimized() && window.isFocused();
+}
+
+export type { FailureCode, UnavailableReason };

@@ -1,0 +1,107 @@
+import type { HelperReason, Isolation, LoadReason, ResultCode } from "./codes.js";
+import {
+  BiometricError,
+  type BiometricErrorDetails,
+  type BiometricErrorJSON,
+  formatHresult,
+} from "./errors.js";
+import { fill, HELPER_MESSAGES, LOAD_MESSAGES, MESSAGES } from "./messages.js";
+
+type SimpleCode = keyof typeof MESSAGES;
+type Values = Record<string, string | number | undefined>;
+
+function baseDetails(isolation: Isolation | undefined): BiometricErrorDetails {
+  const details: BiometricErrorDetails = { platform: process.platform, arch: process.arch };
+  if (isolation !== undefined) details.isolation = isolation;
+  return details;
+}
+
+/** Builds the error for a code with a fixed message (everything but load/helper failures). */
+export function errorFor(
+  code: SimpleCode,
+  options: {
+    isolation?: Isolation;
+    values?: Values;
+    details?: Partial<BiometricErrorDetails>;
+  } = {},
+): BiometricError {
+  const entry = MESSAGES[code];
+  const values = options.values ?? {};
+  return new BiometricError({
+    code,
+    message: fill(entry.message, values),
+    why: fill(entry.why, values),
+    fix: fill(entry.fix, values),
+    details: { ...baseDetails(options.isolation), ...options.details },
+  });
+}
+
+/** `native_load_failed` with its `loadReason`. */
+export function loadError(
+  reason: LoadReason,
+  options: { values?: Values; details?: Partial<BiometricErrorDetails> } = {},
+): BiometricError {
+  const entry = LOAD_MESSAGES[reason];
+  const values = { platform: process.platform, arch: process.arch, ...options.values };
+  return new BiometricError({
+    code: "native_load_failed",
+    message: fill(entry.message, values),
+    why: fill(entry.why, values),
+    fix: fill(entry.fix, values),
+    details: { ...baseDetails(undefined), loadReason: reason, ...options.details },
+  });
+}
+
+/** `helper_failed` with its `helperReason`. */
+export function helperError(
+  reason: HelperReason,
+  options: { values?: Values; details?: Partial<BiometricErrorDetails> } = {},
+): BiometricError {
+  const entry = HELPER_MESSAGES[reason];
+  const values = options.values ?? {};
+  return new BiometricError({
+    code: "helper_failed",
+    message: fill(entry.message, values),
+    why: fill(entry.why, values),
+    fix: fill(entry.fix, values),
+    details: { ...baseDetails("process"), helperReason: reason, ...options.details },
+  });
+}
+
+/** `unknown` for an OS error, keeping the raw HRESULT and message (principle 3). */
+export function osError(
+  hresult: number | undefined,
+  osMessage: string | undefined,
+  isolation: Isolation | undefined,
+): BiometricError {
+  const message = osMessage?.trim() || "no message from the OS";
+  const details: Partial<BiometricErrorDetails> = { osMessage: message };
+  if (hresult !== undefined) details.hresult = formatHresult(hresult);
+  return errorFor("unknown", {
+    ...(isolation === undefined ? {} : { isolation }),
+    values: { osMessage: message },
+    details,
+  });
+}
+
+/** The thrown error for a programming mistake. Never returned. */
+export function invalidArgument(argumentMessage: string): BiometricError {
+  return errorFor("invalid_argument", { values: { argumentMessage } });
+}
+
+/** Rebuilds an error that crossed a process boundary as JSON (isolation `"process"`). */
+export function errorFromJSON(json: BiometricErrorJSON): BiometricError {
+  const error = new BiometricError({
+    code: json.code,
+    message: json.message,
+    why: json.why,
+    fix: json.fix,
+    details: json.details,
+  });
+  return error;
+}
+
+/** Type guard for codes with a fixed message. */
+export function isSimpleCode(code: ResultCode): code is SimpleCode {
+  return code in MESSAGES;
+}

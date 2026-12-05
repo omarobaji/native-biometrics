@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest a change or a new capability.
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: textarea
+    id: situation
+    attributes:
+      label: The real situation
+      description: Describe the production scenario that needs this, not just the API you want.
+      placeholder: "Our tray app approves deploys from a notification; there is no window to own the Windows Hello dialog."
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would help
+      description: API sketch, option, or behaviour change. Mention which result codes it could produce.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you do today instead

@@ -1,0 +1,32 @@
+[package]
+name = "native-biometrics-core"
+description = "Platform code for native-biometrics: Windows Hello (and later Touch ID) consent checks, with no Node.js dependency."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+readme = "README.md"
+keywords = ["windows-hello", "biometrics", "touch-id"]
+categories = ["authentication", "os::windows-apis"]
+# Not published before v0.1 (PLAN.md Phase 9). Remove when ready.
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.101", features = [
+  "Foundation",
+  "Security_Credentials_UI",
+  "Win32_Foundation",
+  "Win32_System_WinRT",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[features]
+# Phase 2: a scriptable MockAuthenticator for tests on any OS.
+mock = []

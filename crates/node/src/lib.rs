@@ -1,0 +1,411 @@
+//! Node-API bindings for `native-biometrics`.
+//!
+//! This layer is internal: the TypeScript package wraps it and owns every
+//! policy decision and message (ARCHITECTURE.md §2). Rules here:
+//! - every exported function uses `catch_unwind`, so a Rust panic becomes a
+//!   JavaScript error instead of aborting the host process (CONTRIBUTING rule 2);
+//! - expected outcomes and OS errors **resolve** as plain objects; nothing
+//!   rejects except a broken invariant;
+//! - a verification still pending when its JavaScript environment shuts down
+//!   (Electron reload, worker exit) is canceled, and its late result is dropped.
+
+// napi-rs converts JavaScript arguments into owned Rust values; borrowing is not offered.
+#![allow(clippy::needless_pass_by_value)]
+
+use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
+
+use napi::bindgen_prelude::{Env, JsObjectValue, Object, Result};
+use napi_derive::napi;
+use native_biometrics_core::{
+    Authenticator, Availability, CoreError, HiddenWindowPolicy, PendingVerification, Verification,
+    VerifyRequest, WindowHandle,
+};
+
+/// Build facts about the loaded binary, for `self-check` and support logs.
+#[napi(object)]
+#[derive(Debug)]
+pub struct NativeInfo {
+    /// Version of the Rust crates the binary was built from.
+    pub version: String,
+    /// Target OS the binary was compiled for (`windows`, `macos`, `linux`).
+    pub target_os: String,
+    /// Target CPU the binary was compiled for (`x86_64`, `aarch64`).
+    pub target_arch: String,
+    /// `true` when the C runtime is linked statically (decision 0004).
+    pub crt_static: bool,
+    /// `true` for the test build that answers from a script instead of the OS.
+    pub mock: bool,
+}
+
+/// A failure that is not an OS answer. `kind` decides which fields are set.
+#[napi(object)]
+#[derive(Debug, Clone)]
+pub struct NativeError {
+    /// `os` | `window_unavailable` | `unsupported` | `canceled` | `internal`.
+    pub kind: String,
+    /// `os`: the HRESULT (Windows) or `LAError` code (macOS).
+    pub hresult: Option<i32>,
+    /// `os`: the OS's message for `hresult`.
+    pub os_message: Option<String>,
+    /// `window_unavailable`: `destroyed` | `minimized` | `hidden`.
+    pub window_problem: Option<String>,
+    /// `internal`: what broke.
+    pub detail: Option<String>,
+}
+
+/// Result of `availability()`. Exactly one of `availability` / `error` is set.
+#[napi(object)]
+#[derive(Debug)]
+pub struct NativeAvailabilityResult {
+    pub ok: bool,
+    /// `available` | `not_configured` | `disabled_by_policy` | `device_not_present` | `device_busy` | `unsupported_platform`.
+    pub availability: Option<String>,
+    pub error: Option<NativeError>,
+}
+
+/// Result of a verification. `ok: true` means the OS answered (`outcome`), not that it verified.
+#[napi(object)]
+#[derive(Debug)]
+pub struct NativeVerifyResult {
+    pub ok: bool,
+    /// `verified` | `canceled` | `retries_exhausted` | `device_busy` | `not_configured` | `disabled_by_policy` | `device_not_present`.
+    pub outcome: Option<String>,
+    /// The dialog was owned by the given window.
+    pub owned: Option<bool>,
+    /// The owner window was restored or shown first (`ifWindowHidden: "restore"`).
+    pub window_restored: Option<bool>,
+    pub error: Option<NativeError>,
+}
+
+/// Returns build facts about this binary. Never fails and never prompts.
+#[napi(catch_unwind)]
+#[must_use]
+pub fn native_info() -> NativeInfo {
+    let info = native_biometrics_core::build_info();
+    NativeInfo {
+        version: info.version.to_owned(),
+        target_os: info.target_os.to_owned(),
+        target_arch: info.target_arch.to_owned(),
+        crt_static: info.crt_static,
+        mock: cfg!(feature = "mock"),
+    }
+}
+
+/// Asks the OS whether a prompt can be shown. Resolves; never rejects for OS errors.
+///
+/// # Errors
+/// Only if Node-API itself fails to create the promise.
+#[napi(catch_unwind, ts_return_type = "Promise<NativeAvailabilityResult>")]
+pub fn availability(env: &Env) -> Result<Object<'_>> {
+    let (deferred, promise) = env.create_deferred()?;
+    authenticator().availability(Box::new(move |result| {
+        let value = match result {
+            Ok(availability) => availability_ok(availability),
+            Err(error) => NativeAvailabilityResult {
+                ok: false,
+                availability: None,
+                error: Some(to_native_error(&error)),
+            },
+        };
+        deferred.resolve(move |_| Ok(value));
+    }));
+    Ok(promise)
+}
+
+/// Starts a verification and returns `{ id, result }`: `id` for `cancel(id)`,
+/// `result` a promise that always resolves with a `NativeVerifyResult`.
+///
+/// `owner` is the window handle as a decimal string (the TS layer converts
+/// `BrowserWindow.getNativeWindowHandle()` / `bigint`), or `null` for unowned.
+/// `ifHidden` is `restore` | `fail` | `unowned`. Invalid arguments throw:
+/// the TS layer validates first, so reaching that is a bug.
+///
+/// # Errors
+/// Invalid `owner` or `ifHidden`, or a Node-API failure creating the result.
+#[napi(
+    catch_unwind,
+    ts_return_type = "{ id: number; result: Promise<NativeVerifyResult> }"
+)]
+pub fn start_verify(
+    env: &Env,
+    owner: Option<String>,
+    message: String,
+    if_hidden: String,
+) -> Result<Object<'_>> {
+    let owner = match owner {
+        None => None,
+        Some(text) => Some(parse_window_handle(&text)?),
+    };
+    let if_hidden = parse_hidden_policy(&if_hidden)?;
+    let request = VerifyRequest {
+        owner,
+        message,
+        if_hidden,
+    };
+
+    let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+    let env_key = env.raw().addr();
+    ensure_cleanup_hook(*env, env_key)?;
+
+    let (deferred, promise) = env.create_deferred()?;
+    let pending = authenticator().verify(
+        request,
+        Box::new(move |result| {
+            PENDING
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .remove(&id);
+            let value = verify_result(result);
+            deferred.resolve(move |_| Ok(value));
+        }),
+    );
+    // If the callback already ran (an immediate error), this entry is stale but
+    // harmless: cancel() on a finished verification is a no-op returning false,
+    // and the entry is dropped by cancel() or at environment cleanup.
+    {
+        let mut map = PENDING.lock().unwrap_or_else(PoisonError::into_inner);
+        map.insert(id, (env_key, pending));
+    }
+
+    let mut handle = Object::new(env)?;
+    handle.set_named_property("id", id)?;
+    handle.set_named_property("result", promise)?;
+    Ok(handle)
+}
+
+/// Cancels a pending verification. Returns `true` if it was still pending (its
+/// promise then resolves with `{ ok: false, error: { kind: "canceled" } }`).
+#[napi(catch_unwind)]
+#[must_use]
+pub fn cancel(id: u32) -> bool {
+    let entry = PENDING
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .remove(&id);
+    entry.is_some_and(|(_, pending)| pending.cancel())
+}
+
+/// Test build only: sets what the mock answers next.
+///
+/// `availability`: an availability name or `os_error`. `outcome`: an outcome
+/// name, `os_error`, `window_destroyed`, `window_minimized`, `window_hidden`,
+/// `internal`. `delayMs`: simulated time at the sensor.
+///
+/// # Errors
+/// Unknown `availability` or `outcome` name.
+#[cfg(feature = "mock")]
+#[napi(catch_unwind)]
+pub fn mock_configure(
+    availability: String,
+    outcome: String,
+    delay_ms: u32,
+    hresult: Option<i32>,
+    os_message: Option<String>,
+) -> Result<()> {
+    mock::configure(&availability, &outcome, delay_ms, hresult, os_message)
+}
+
+// ---------------------------------------------------------------------------
+
+static NEXT_ID: AtomicU32 = AtomicU32::new(1);
+
+type PendingMap = HashMap<u32, (usize, PendingVerification)>;
+static PENDING: LazyLock<Mutex<PendingMap>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static HOOKED_ENVS: LazyLock<Mutex<HashSet<usize>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
+
+#[cfg(not(feature = "mock"))]
+fn authenticator() -> Arc<dyn Authenticator> {
+    static SYSTEM: LazyLock<Arc<dyn Authenticator>> =
+        LazyLock::new(native_biometrics_core::system_authenticator);
+    Arc::clone(&SYSTEM)
+}
+
+#[cfg(feature = "mock")]
+fn authenticator() -> Arc<dyn Authenticator> {
+    mock::authenticator()
+}
+
+/// Cancels this environment's pending verifications when it shuts down, so no
+/// result is ever delivered into a destroyed environment.
+fn ensure_cleanup_hook(env: Env, env_key: usize) -> Result<()> {
+    let first_time = HOOKED_ENVS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(env_key);
+    if first_time {
+        env.add_env_cleanup_hook(env_key, |key| {
+            HOOKED_ENVS
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .remove(&key);
+            let mine: Vec<PendingVerification> = {
+                let mut map = PENDING.lock().unwrap_or_else(PoisonError::into_inner);
+                let ids: Vec<u32> = map
+                    .iter()
+                    .filter(|(_, (owner, _))| *owner == key)
+                    .map(|(id, _)| *id)
+                    .collect();
+                ids.into_iter()
+                    .filter_map(|id| map.remove(&id).map(|(_, p)| p))
+                    .collect()
+            };
+            for pending in mine {
+                let _ = pending.cancel();
+            }
+        })?;
+    }
+    Ok(())
+}
+
+fn parse_window_handle(text: &str) -> Result<WindowHandle> {
+    text.trim()
+        .parse::<isize>()
+        .ok()
+        .and_then(WindowHandle::new)
+        .ok_or_else(|| {
+            napi::Error::new(
+                napi::Status::InvalidArg,
+                format!("owner window handle must be a non-zero integer string, got {text:?}"),
+            )
+        })
+}
+
+fn parse_hidden_policy(text: &str) -> Result<HiddenWindowPolicy> {
+    match text {
+        "restore" => Ok(HiddenWindowPolicy::Restore),
+        "fail" => Ok(HiddenWindowPolicy::Fail),
+        "unowned" => Ok(HiddenWindowPolicy::Unowned),
+        other => Err(napi::Error::new(
+            napi::Status::InvalidArg,
+            format!("ifHidden must be \"restore\", \"fail\" or \"unowned\", got {other:?}"),
+        )),
+    }
+}
+
+fn availability_ok(availability: Availability) -> NativeAvailabilityResult {
+    NativeAvailabilityResult {
+        ok: true,
+        availability: Some(availability.as_str().to_owned()),
+        error: None,
+    }
+}
+
+fn verify_result(result: std::result::Result<Verification, CoreError>) -> NativeVerifyResult {
+    match result {
+        Ok(v) => NativeVerifyResult {
+            ok: true,
+            outcome: Some(v.outcome.as_str().to_owned()),
+            owned: Some(v.owned),
+            window_restored: Some(v.window_restored),
+            error: None,
+        },
+        Err(e) => NativeVerifyResult {
+            ok: false,
+            outcome: None,
+            owned: None,
+            window_restored: None,
+            error: Some(to_native_error(&e)),
+        },
+    }
+}
+
+fn to_native_error(error: &CoreError) -> NativeError {
+    let mut native = NativeError {
+        kind: String::new(),
+        hresult: None,
+        os_message: None,
+        window_problem: None,
+        detail: None,
+    };
+    match error {
+        CoreError::Os(os) => {
+            "os".clone_into(&mut native.kind);
+            native.hresult = Some(os.code);
+            native.os_message = Some(os.message.clone());
+        }
+        CoreError::WindowUnavailable(problem) => {
+            "window_unavailable".clone_into(&mut native.kind);
+            native.window_problem = Some(problem.as_str().to_owned());
+        }
+        CoreError::Unsupported => "unsupported".clone_into(&mut native.kind),
+        CoreError::Canceled => "canceled".clone_into(&mut native.kind),
+        CoreError::Internal(detail) => {
+            "internal".clone_into(&mut native.kind);
+            native.detail = Some(detail.clone());
+        }
+    }
+    native
+}
+
+#[cfg(feature = "mock")]
+mod mock {
+    use std::sync::{Arc, LazyLock};
+    use std::time::Duration;
+
+    use native_biometrics_core::{
+        Authenticator, Availability, CoreError, MockAuthenticator, MockScript, OsError, Outcome,
+        WindowProblem,
+    };
+
+    static MOCK: LazyLock<MockAuthenticator> = LazyLock::new(MockAuthenticator::new);
+
+    pub(crate) fn authenticator() -> Arc<dyn Authenticator> {
+        Arc::new(MOCK.clone())
+    }
+
+    pub(crate) fn configure(
+        availability: &str,
+        outcome: &str,
+        delay_ms: u32,
+        hresult: Option<i32>,
+        os_message: Option<String>,
+    ) -> napi::Result<()> {
+        let os = || {
+            CoreError::Os(OsError {
+                code: hresult.unwrap_or(-2_147_467_259), // 0x80004005 E_FAIL
+                message: os_message.clone().unwrap_or_default(),
+            })
+        };
+        let availability = match availability {
+            "available" => Ok(Availability::Available),
+            "not_configured" => Ok(Availability::NotConfigured),
+            "disabled_by_policy" => Ok(Availability::DisabledByPolicy),
+            "device_not_present" => Ok(Availability::DeviceNotPresent),
+            "device_busy" => Ok(Availability::DeviceBusy),
+            "unsupported_platform" => Ok(Availability::Unsupported),
+            "os_error" => Err(os()),
+            other => return Err(invalid("availability", other)),
+        };
+        let verify = match outcome {
+            "verified" => Ok(Outcome::Verified),
+            "canceled" => Ok(Outcome::Canceled),
+            "retries_exhausted" => Ok(Outcome::RetriesExhausted),
+            "device_busy" => Ok(Outcome::DeviceBusy),
+            "not_configured" => Ok(Outcome::NotConfigured),
+            "disabled_by_policy" => Ok(Outcome::DisabledByPolicy),
+            "device_not_present" => Ok(Outcome::DeviceNotPresent),
+            "os_error" => Err(os()),
+            "window_destroyed" => Err(CoreError::WindowUnavailable(WindowProblem::Destroyed)),
+            "window_minimized" => Err(CoreError::WindowUnavailable(WindowProblem::Minimized)),
+            "window_hidden" => Err(CoreError::WindowUnavailable(WindowProblem::Hidden)),
+            "unsupported" => Err(CoreError::Unsupported),
+            "internal" => Err(CoreError::Internal("scripted internal error".to_owned())),
+            other => return Err(invalid("outcome", other)),
+        };
+        MOCK.set_script(MockScript {
+            availability,
+            verify,
+            delay: Duration::from_millis(u64::from(delay_ms)),
+        });
+        Ok(())
+    }
+
+    fn invalid(what: &str, value: &str) -> napi::Error {
+        napi::Error::new(
+            napi::Status::InvalidArg,
+            format!("unknown mock {what}: {value:?}"),
+        )
+    }
+}

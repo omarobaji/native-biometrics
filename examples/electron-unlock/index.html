@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+  <title>Unlock</title>
+</head>
+<body>
+  <main>
+    <h1>Unlock your workspace</h1>
+    <button id="unlock-biometric" type="button" hidden>Unlock with Windows Hello</button>
+    <button id="cancel" type="button" hidden>Cancel and use password</button>
+    <form id="password-form" hidden>
+      <label>Password <input type="password" autocomplete="current-password" required></label>
+      <button type="submit">Unlock</button>
+    </form>
+    <p id="hint" role="status" aria-live="polite"></p>
+  </main>
+  <script src="dist/renderer.js"></script>
+</body>
+</html>

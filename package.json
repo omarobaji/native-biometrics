@@ -1,0 +1,54 @@
+{
+  "name": "native-biometrics-repo",
+  "private": true,
+  "description": "Monorepo for native-biometrics. The published package lives in packages/native-biometrics.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/omarobaji/native-biometrics.git"
+  },
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": "^22.18.0 || ^24.11.0 || >=26.0.0",
+    "npm": ">=11"
+  },
+  "scripts": {
+    "build": "npm run build:native -- --release && npm run build:ts",
+    "build:debug": "npm run build:native && npm run build:ts",
+    "build:arm64": "npm run build:native -- --release --target aarch64-pc-windows-msvc",
+    "build:ia32": "npm run build:native -- --release --target i686-pc-windows-msvc",
+    "build:native": "node scripts/build-native.mjs",
+    "build:ts": "npm run build --workspace native-biometrics",
+    "build:mock-native": "node scripts/build-native.mjs --mock",
+    "test": "npm run test:rust && npm run test:ts",
+    "test:rust": "cargo test --package native-biometrics-core",
+    "test:ts": "npm run build:ts && npm run test --workspace native-biometrics",
+    "test:native-mock": "npm run build:mock-native && npm run test:ts",
+    "lint": "biome ci .",
+    "format": "biome check --write .",
+    "typecheck": "npm run typecheck --workspace native-biometrics",
+    "check": "npm run lint && npm run typecheck && npm run check:rust && npm test",
+    "check:rust": "cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings",
+    "check:package": "npm run check:package --workspace native-biometrics",
+    "smoke:native": "node scripts/smoke-native.mjs",
+    "changeset": "changeset",
+    "test:device": "npm run build && node packages/native-biometrics/bin/native-biometrics.cjs verify --reason \"native-biometrics device test\"",
+    "test:device:process": "npm run build && node packages/native-biometrics/bin/native-biometrics.cjs verify --isolation process --reason \"native-biometrics device test (helper process)\"",
+    "self-check": "node packages/native-biometrics/bin/native-biometrics.cjs self-check",
+    "example:electron": "npm install --prefix examples/electron-unlock && npm start --prefix examples/electron-unlock"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@biomejs/biome": "2.6.10",
+    "@changesets/cli": "^3.1.0",
+    "@napi-rs/cli": "^3.11.1",
+    "@types/node": "^22.19.0",
+    "publint": "^0.3.25",
+    "tsdown": "^0.23.8",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

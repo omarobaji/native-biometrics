@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Developer experience and platforms</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#15171C}
+a{color:#2557D6}a:hover{color:#1A3F9E}
+</style>
+</helmet>
+<div style="width: 1280px; height: 1240px; box-sizing: border-box; padding: 56px 64px; background: #F6F5F1; display: flex; flex-direction: column; gap: 28px">
+  <div style="display: flex; flex-direction: column; gap: 10px">
+    <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: #5A5F6B">Usability</div>
+    <h1 style="margin: 0; font-size: 36px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em">What using it feels like, on every platform</h1>
+  </div>
+
+  <div style="display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start">
+    <div style="background: #15171C; border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; gap: 12px">
+        <span style="font-size: 15px; font-weight: 700; color: #FFFFFF">Unlock a local vault from the Electron main process</span>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9EA3AD">main.ts</span>
+      </div>
+      <pre style="margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 12.5px; line-height: 1.6; color: #E6E8EC; white-space: pre-wrap">import { createBiometrics } from "native-biometrics";
+
+// One client for the app; your child_process fix, built in
+const biometrics = createBiometrics({ isolation: "process" });
+
+ipcMain.handle("vault:unlock", async (event) =&gt; {
+  const win = BrowserWindow.fromWebContents(event.sender);
+
+  const avail = await biometrics.isAvailable();
+  if (!avail.available) {
+    return { method: "password", reason: avail.reason };
+  }
+
+  const res = await biometrics.verify({
+    reason: t("unlock.reason"),   // translated, short
+    window: win,                  // owner for the dialog
+    timeoutMs: 60_000,
+  });
+
+  if (res.ok) return vault.unlockWithDeviceKey();
+
+  log.info("biometric fallback", res.code, res.hresult);
+  return { method: "password", reason: res.code };
+});</pre>
+    </div>
+
+    <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 16px; overflow: hidden">
+      <div style="padding: 16px 18px; font-size: 15px; font-weight: 700">Platform plan</div>
+      <div style="display: grid; grid-template-columns: 1.15fr 1fr 1fr 1fr; padding: 10px 18px; background: #EEEDE8; font-size: 12px; font-weight: 700; color: #3F434C; gap: 10px">
+        <span>Capability</span><span>Windows</span><span>macOS</span><span>Linux</span>
+      </div>
+      <sc-for list="{{matrix}}" as="r" hint-placeholder-count="7">
+        <div style="display: grid; grid-template-columns: 1.15fr 1fr 1fr 1fr; padding: 10px 18px; border-top: 1px solid #ECEAE4; font-size: 12.5px; line-height: 1.4; gap: 10px">
+          <span style="font-weight: 600">{{r.cap}}</span>
+          <span>{{r.win}}</span>
+          <span>{{r.mac}}</span>
+          <span style="color: #5A5F6B">{{r.lin}}</span>
+        </div>
+      </sc-for>
+      <div style="padding: 12px 18px; border-top: 1px solid #ECEAE4; font-size: 12px; line-height: 1.45; color: #5A5F6B">v1 = first release · v1.x = soon after · later = once Windows and macOS are solid</div>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px">
+    <sc-for list="{{cards}}" as="c" hint-placeholder-count="3">
+      <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+        <div style="font-size: 16px; font-weight: 700">{{c.title}}</div>
+        <sc-for list="{{c.items}}" as="it" hint-placeholder-count="4">
+          <div style="display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.45">
+            <span style="flex: 0 0 auto; width: 6px; height: 6px; border-radius: 999px; margin-top: 7px; background: #2557D6"></span>
+            <span>{{it}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const r = (cap, win, mac, lin) => ({ cap, win, mac, lin });
+    return {
+      matrix: [
+        r('Consent prompt', 'v1 · Windows Hello', 'v1 · Touch ID', 'later · polkit / fprintd'),
+        r('Owner window', 'v1 · window handle', 'System places it', '—'),
+        r('Detailed availability', 'v1', 'v1', 'later'),
+        r('Lockout detected', 'v1', 'v1', 'later'),
+        r('Device password fallback', 'PIN, part of Hello', 'Mac password option', 'System password'),
+        r('Secret tied to biometric', 'v1.x · TPM-backed key', 'v1.x · Keychain', 'later'),
+        r('CPU builds', 'x64, arm64', 'x64, arm64', 'x64')
+      ],
+      cards: [
+        { title: 'Testing without a fingerprint', items: [
+          'Mock driver forces any result code, so app tests run on Linux CI',
+          'Simulate slow prompts, timeouts and helper crashes',
+          'Self-check command to run inside a packaged build on a real machine',
+          'Each scenario on this canvas becomes a test case'
+        ]},
+        { title: 'Migrating from NodeRT', items: [
+          'Old numeric results map to names: 0 verified … 6 canceled',
+          'Callbacks become promises; types match the real import path',
+          'No VC++ runtime DLLs to ship next to the binary',
+          'Out-of-process isolation is one option: isolation "process"'
+        ]},
+        { title: 'Logs your support team can read', items: [
+          'Events for load, prompt start and prompt end, with duration',
+          'Every failure carries code, HRESULT and the Windows message',
+          'No personal data or reason text in logs by default',
+          'Plug in your own logger; debug mode via an environment variable'
+        ]}
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

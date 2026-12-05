@@ -1,0 +1,137 @@
+// The message catalogue. Mirrors docs/ERRORS.md: test/messages.test.ts fails if a
+// code or a message differs from the docs. Change both in the same commit.
+// `why` and `fix` are written for the app developer (CONTRIBUTING rule 1).
+import type { HelperReason, LoadReason, ResultCode } from "./codes.js";
+
+export interface MessageEntry {
+  message: string;
+  why: string;
+  fix: string;
+}
+
+type Simple = Exclude<ResultCode, "verified" | "native_load_failed" | "helper_failed">;
+
+export const MESSAGES: Record<Simple, MessageEntry> = {
+  canceled: {
+    message: "The user canceled the verification.",
+    why: "The user pressed Cancel or Esc, or chose another sign-in option in the dialog.",
+    fix: "None needed. Offer the password field; do not prompt again automatically.",
+  },
+  retries_exhausted: {
+    message: "Too many failed attempts; biometrics are temporarily locked.",
+    why: "Windows or macOS locks biometric sign-in after repeated failed scans until the PIN or password is used.",
+    fix: "Fall back to password and tell the user why in one line.",
+  },
+  device_busy: {
+    message: "The biometric device is busy.",
+    why: "Another prompt is using the sensor, for example a Windows sign-in or a UAC dialog.",
+    fix: 'Offer "Try again" after a short delay.',
+  },
+  not_configured: {
+    message: "Biometric sign-in is not set up for this user.",
+    why: "Windows: no Windows Hello PIN is set up. macOS: no fingerprints are enrolled.",
+    fix: "Hide the biometric option. Optionally link to the OS sign-in settings (ms-settings:signinoptions on Windows).",
+  },
+  disabled_by_policy: {
+    message: "Biometric sign-in is disabled by an organization policy.",
+    why: "IT turned it off through Group Policy, Intune or an MDM profile.",
+    fix: "Hide the option and do not nag. Say it is managed by the user's organization.",
+  },
+  device_not_present: {
+    message: "No biometric device is available.",
+    why: "No sensor right now: a laptop docked with the lid closed, an unplugged USB reader, or a Remote Desktop session.",
+    fix: "Offer password. Call isAvailable() again when the window regains focus.",
+  },
+  unsupported_platform: {
+    message: "Biometric verification is not supported on this platform.",
+    why: "The OS or CPU has no implementation (for example Linux in v1, or Windows before 10).",
+    fix: "Do not show the option. No load is attempted.",
+  },
+  timeout: {
+    message: "No answer within {timeoutMs} ms; the prompt was canceled.",
+    why: "The user walked away, or the dialog is hidden behind another window.",
+    fix: "Fall back to password. If this happens often, check that `window` is passed, and consider `focusAssist`.",
+  },
+  aborted: {
+    message: "The verification was aborted by the app.",
+    why: "The AbortSignal fired (window closed, logout, navigation) or the app is quitting.",
+    fix: "Nothing to show; the dialog was dismissed.",
+  },
+  already_in_progress: {
+    message: "A verification is already in progress.",
+    why: "verify() was called again before the previous prompt finished, often a double click.",
+    fix: "Disable the button while waiting, or await the first call.",
+  },
+  window_unavailable: {
+    message: "The owner window cannot show a prompt.",
+    why: 'The window was destroyed, is not shown yet, or is minimized with ifWindowHidden: "fail".',
+    fix: 'Show or restore the window first, or use ifWindowHidden: "restore" (default) or "unowned".',
+  },
+  unknown: {
+    message: "The OS reported an unexpected error: {osMessage}.",
+    why: "An OS failure not mapped above. The raw HRESULT or OS code is in details.",
+    fix: "Fall back to password; send error.toJSON() to telemetry and open an issue so it can be mapped.",
+  },
+  invalid_argument: {
+    message: "{argumentMessage}",
+    why: "The call itself is wrong. This is a bug in the calling code.",
+    fix: "As stated in the message. Thrown synchronously so it shows up in development.",
+  },
+};
+
+export const LOAD_MESSAGES: Record<LoadReason, MessageEntry> = {
+  binary_not_found: {
+    message: "The native binary for {platform}-{arch} could not be found.",
+    why: "The platform package was not installed: optional dependencies were skipped, or the build machine has a different CPU.",
+    fix: "Reinstall without --omit=optional ({installCommand}). For cross-CPU builds see docs/PACKAGING.md#cross-cpu-builds.",
+  },
+  binary_in_asar: {
+    message: "The native binary is packed inside app.asar and cannot be loaded from there.",
+    why: "Native files must be outside the ASAR archive.",
+    fix: 'Add "**/*.node" to asarUnpack (electron-builder) or use the auto-unpack-natives plugin (Forge). See docs/PACKAGING.md.',
+  },
+  wrong_arch: {
+    message: "The native binary was built for a different CPU.",
+    why: "An x64 binary was shipped in an arm64 app, or the reverse.",
+    fix: "Install the binary for the target CPU before packaging (npm install --os={platform} --cpu={arch}).",
+  },
+  load_blocked: {
+    message: "Windows refused to load the native binary (access denied).",
+    why: "Usually antivirus or application control quarantined or blocked the file.",
+    fix: "Check the security product's log; make sure you ship the signed binary from npm.",
+  },
+  other: {
+    message: "The native binary failed to load.",
+    why: "See details.osMessage.",
+    fix: "Run `npx native-biometrics self-check` and open an issue with its output.",
+  },
+};
+
+export const HELPER_MESSAGES: Record<HelperReason, MessageEntry> = {
+  start_timeout: {
+    message: "The biometrics helper process did not start within {helperStartupTimeoutMs} ms.",
+    why: "The machine is slow or busy, or antivirus delayed the new process.",
+    fix: "Raise the timeout on slow machines; check antivirus logs.",
+  },
+  crashed: {
+    message: "The biometrics helper process exited unexpectedly.",
+    why: "The native code or the OS crashed inside the helper; your app was protected by isolation.",
+    fix: "The next call restarts it. If it repeats, send details in a bug report.",
+  },
+  spawn_failed: {
+    message: "The biometrics helper process could not be started.",
+    why: "The OS or a security policy refused to start the process, or the helper script is missing from the package.",
+    fix: "Check that the app is allowed to start child processes.",
+  },
+};
+
+/** Replaces `{name}` placeholders. Unknown placeholders are left visible on purpose. */
+export function fill(
+  template: string,
+  values: Record<string, string | number | undefined>,
+): string {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) => {
+    const value = values[key];
+    return value === undefined ? match : String(value);
+  });
+}

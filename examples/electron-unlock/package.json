@@ -1,0 +1,22 @@
+{
+  "name": "example-electron-unlock",
+  "private": true,
+  "version": "0.0.0",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "npm run build:main && npm run build:preload && npm run build:renderer",
+    "build:main": "esbuild main.ts --bundle --platform=node --format=cjs --external:electron --external:native-biometrics --outfile=dist/main.js",
+    "build:preload": "esbuild preload.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist/preload.js",
+    "build:renderer": "esbuild renderer.ts --bundle --format=iife --outfile=dist/renderer.js",
+    "typecheck": "tsc --noEmit",
+    "start": "npm run build && electron ."
+  },
+  "dependencies": {
+    "native-biometrics": "file:../../packages/native-biometrics"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}

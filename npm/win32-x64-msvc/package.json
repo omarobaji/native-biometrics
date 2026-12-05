@@ -1,0 +1,35 @@
+{
+  "name": "@native-biometrics/binding-win32-x64-msvc",
+  "version": "0.0.0",
+  "cpu": [
+    "x64"
+  ],
+  "main": "native-biometrics.win32-x64-msvc.node",
+  "files": [
+    "native-biometrics.win32-x64-msvc.node"
+  ],
+  "description": "Windows Hello and Touch ID for Node.js and Electron: prebuilt, typed results, never freezes or crashes your app.",
+  "keywords": [
+    "electron",
+    "windows-hello",
+    "biometrics",
+    "touch-id",
+    "napi-rs",
+    "nodert"
+  ],
+  "author": "native-biometrics contributors",
+  "homepage": "https://github.com/omarobaji/native-biometrics#readme",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/omarobaji/native-biometrics.git",
+    "directory": "packages/native-biometrics"
+  },
+  "bugs": "https://github.com/omarobaji/native-biometrics/issues",
+  "os": [
+    "win32"
+  ]
+}

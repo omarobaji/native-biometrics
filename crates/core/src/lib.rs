@@ -1,0 +1,97 @@
+//! Platform code for `native-biometrics`, with no Node.js dependency.
+//!
+//! [`system_authenticator`] returns the implementation for this OS: Windows
+//! Hello on Windows, [`UnsupportedAuthenticator`] elsewhere (macOS in v1).
+//! Every call is non-blocking and delivers exactly one result to its callback.
+
+mod authenticator;
+#[cfg(any(windows, test, feature = "mock"))]
+mod completion;
+#[cfg(any(test, feature = "mock"))]
+mod mock;
+mod types;
+mod unsupported;
+#[cfg(windows)]
+mod windows_hello;
+
+use std::sync::Arc;
+
+pub use authenticator::{Authenticator, AvailabilityCallback, PendingVerification, VerifyCallback};
+#[cfg(any(test, feature = "mock"))]
+pub use mock::{MockAuthenticator, MockScript};
+pub use types::{
+    Availability, CoreError, HiddenWindowPolicy, OsError, Outcome, Verification, VerifyRequest,
+    WindowHandle, WindowProblem,
+};
+pub use unsupported::UnsupportedAuthenticator;
+#[cfg(windows)]
+pub use windows_hello::WindowsAuthenticator;
+
+/// How this copy of the crate was built.
+///
+/// Surfaced by `self-check` so a support engineer can see, from a customer's
+/// log, which binary was loaded and whether its C runtime is static.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BuildInfo {
+    /// Crate version, e.g. `"0.0.0"`.
+    pub version: &'static str,
+    /// Target OS, e.g. `"windows"`, `"macos"`, `"linux"`.
+    pub target_os: &'static str,
+    /// Target CPU, e.g. `"x86_64"`, `"aarch64"`.
+    pub target_arch: &'static str,
+    /// `true` when the C runtime is linked statically (decision 0004).
+    /// Always `true` for the Windows binaries we publish.
+    pub crt_static: bool,
+}
+
+/// Returns how this binary was built. Never fails.
+#[must_use]
+pub const fn build_info() -> BuildInfo {
+    BuildInfo {
+        version: env!("CARGO_PKG_VERSION"),
+        target_os: std::env::consts::OS,
+        target_arch: std::env::consts::ARCH,
+        crt_static: cfg!(target_feature = "crt-static"),
+    }
+}
+
+/// The authenticator for this OS.
+#[must_use]
+pub fn system_authenticator() -> Arc<dyn Authenticator> {
+    #[cfg(windows)]
+    {
+        Arc::new(WindowsAuthenticator::new())
+    }
+    #[cfg(not(windows))]
+    {
+        Arc::new(UnsupportedAuthenticator)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn build_info_matches_the_compilation_target() {
+        let info = build_info();
+        assert_eq!(info.version, env!("CARGO_PKG_VERSION"));
+        assert_eq!(info.target_os, std::env::consts::OS);
+        assert_eq!(info.target_arch, std::env::consts::ARCH);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_builds_link_the_c_runtime_statically() {
+        // Fails if .cargo/config.toml loses `+crt-static` (decision 0004).
+        assert!(build_info().crt_static);
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn other_platforms_are_unsupported() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        system_authenticator().availability(Box::new(move |r| tx.send(r).unwrap()));
+        assert_eq!(rx.recv().unwrap(), Ok(Availability::Unsupported));
+    }
+}
