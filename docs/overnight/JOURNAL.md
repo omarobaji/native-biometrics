@@ -8,3 +8,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: docs only under `docs/overnight/`.
 - Needs owner: yes, see BLOCKED.md (B-0).
 - Next: SC1.
+
+## 2026-12-06 (Beirut) · run 1
+- Tasks: SC6 ✅ (b7ca7e1), SC2 ✅ (47b08cb), SC3 ✅ (e420218), SC1 ⚠ blocked (see BLOCKED.md B-1)
+- CI: green on e420218 (TypeScript Node 22/24/26, Rust, cargo-deny, Windows)
+- Changed: CODEOWNERS; workflows now `permissions: {}` with per-job `contents: read` and a `check:workflows` gate (scripts/check-workflows.mjs); `deny.toml` + cargo-deny CI job (validated locally with cargo-deny 0.22.3, all four checks ok).
+- Needs owner: yes (SHAs for SC1, B-1)
+- Next: SC4
