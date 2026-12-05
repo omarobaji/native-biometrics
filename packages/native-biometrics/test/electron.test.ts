@@ -145,6 +145,17 @@ describe("registerBiometricsIpc", () => {
     await expect(pending).resolves.toMatchObject({ ok: false, code: "aborted" });
   });
 
+  it("app quit shuts the client down: ends prompts the main process started itself", async () => {
+    const f = fakeElectron();
+    const client = createMockBiometrics({ delayMs: 5_000 });
+    registerBiometricsIpc({ client, isTrustedSender: () => true, electron: f.electron as never });
+    // An auto-lock timer in main, not through IPC.
+    const fromMain = client.verify({ reason: "Unlock" });
+    await new Promise((r) => setTimeout(r, 10));
+    f.app.emit("will-quit");
+    await expect(fromMain).resolves.toMatchObject({ ok: false, code: "aborted" });
+  });
+
   it("a second request from the same window answers already_in_progress", async () => {
     const f = fakeElectron();
     registerBiometricsIpc({
@@ -169,6 +180,7 @@ describe("registerBiometricsIpc", () => {
     dispose();
     expect(f.handlers.size).toBe(0);
     expect(f.app.listenerCount("before-quit")).toBe(0);
+    expect(f.app.listenerCount("will-quit")).toBe(0);
   });
 });
 

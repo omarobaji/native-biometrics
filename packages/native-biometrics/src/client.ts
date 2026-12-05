@@ -45,7 +45,7 @@ export interface BiometricsClient {
 
 /** How long `isAvailable()` waits for the OS before answering `timeout`. */
 export const AVAILABILITY_TIMEOUT_MS = 10_000;
-/** `reason` longer than this is logged as a warning: the dialog may truncate it (W11, PLAN.md E13). */
+/** `reason` longer than this is logged as a warning: Windows does not truncate it, the dialog grows instead (≈780 px tall at 500 characters on a 1080p screen; DEVICE-TESTING E13). */
 export const LONG_REASON_WARNING = 200;
 
 export type DriverFactory = (config: NormalizedConfig, logger: SafeLogger) => Driver;
@@ -367,6 +367,13 @@ export function mapNativeVerify(
       });
     }
     if (answer.windowRestored === true) logger.info({ event: "window.restored" });
+    if (answer.ownerInBackground === true) {
+      logger.warn({
+        event: "prompt.behind",
+        message:
+          "Your window was not in the foreground, and Windows does not let a background app take focus: the dialog opened behind the active window and the taskbar button is highlighted. Prompt while the user is in your app (isWindowReadyForPrompt).",
+      });
+    }
     if (answer.outcome === "verified") return { ok: true };
     const code = OUTCOME_CODES.get(answer.outcome ?? "");
     if (code !== undefined) {

@@ -5,6 +5,8 @@
  * - The calling window owns the dialog; a minimized window is restored first.
  * - A prompt is aborted when its window closes, the app quits, the system
  *   suspends or the screen locks.
+ * - When the app quits, the client is shut down, which also ends prompts the
+ *   main process started itself (auto-lock timers) and stops the helper cleanly.
  * - The renderer only receives `{ ok, code, message }`; full error details stay
  *   in the main process (`onFailed`).
  *
@@ -46,8 +48,8 @@ interface ElectronMainLike {
   };
   BrowserWindow: { fromWebContents(webContents: WebContentsLike): BrowserWindowLike | null };
   app: {
-    on(event: "before-quit", listener: () => void): void;
-    removeListener(event: "before-quit", listener: () => void): void;
+    on(event: "before-quit" | "will-quit", listener: () => void): void;
+    removeListener(event: "before-quit" | "will-quit", listener: () => void): void;
   };
   powerMonitor: {
     on(event: "suspend" | "lock-screen", listener: () => void): void;
@@ -180,7 +182,14 @@ export function registerBiometricsIpc(options: RegisterBiometricsIpcOptions): ()
     controllers.get(event.sender.id)?.abort();
   });
 
+  // "will-quit" comes after every window closed and after the app had its
+  // chance to cancel the quit in "before-quit": now it is really quitting.
+  const shutdownClient = () => {
+    abortAll();
+    void client.shutdown();
+  };
   app.on("before-quit", abortAll);
+  app.on("will-quit", shutdownClient);
   powerMonitor.on("suspend", abortAll);
   powerMonitor.on("lock-screen", abortAll);
 
@@ -189,6 +198,7 @@ export function registerBiometricsIpc(options: RegisterBiometricsIpcOptions): ()
     for (const name of ["is-available", "verify", "cancel"])
       ipcMain.removeHandler(`${prefix}:${name}`);
     app.removeListener("before-quit", abortAll);
+    app.removeListener("will-quit", shutdownClient);
     powerMonitor.removeListener("suspend", abortAll);
     powerMonitor.removeListener("lock-screen", abortAll);
   };

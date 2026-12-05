@@ -195,4 +195,8 @@ pub struct Verification {
     pub owned: bool,
     /// `true` if the owner window was restored or shown before prompting.
     pub window_restored: bool,
+    /// `true` if the owner window was not the foreground window when the prompt
+    /// started: Windows keeps a background app from taking the foreground, so the
+    /// owned dialog opens behind the active window (DEVICE-TESTING E3).
+    pub owner_in_background: bool,
 }

@@ -89,6 +89,7 @@ async function promptFromMain() {
   if (!result.ok) process.stderr.write(`${result.error.toString()}\n`);
 }
 
-// A prompt open while the user quits is cancelled and resolves "aborted".
-// Nothing else to do here: the package cleans up on "before-quit".
+// Quitting with a prompt open: registerBiometricsIpc aborts it and shuts the
+// client down on "will-quit" (prompts from promptFromMain included). Windows
+// keeps its dialog on screen anyway until the user closes it (decision 0018).
 app.on("window-all-closed", () => app.quit());

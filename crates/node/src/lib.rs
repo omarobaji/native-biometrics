@@ -70,12 +70,14 @@ pub struct NativeAvailabilityResult {
 #[derive(Debug)]
 pub struct NativeVerifyResult {
     pub ok: bool,
-    /// `verified` | `canceled` | `retries_exhausted` | `device_busy` | `not_configured` | `disabled_by_policy` | `device_not_present`.
+    /// `verified` | `canceled` | `retries_exhausted` | `device_busy` | `not_configured` | `disabled_by_policy` | `device_not_present` | `prompt_still_open`.
     pub outcome: Option<String>,
     /// The dialog was owned by the given window.
     pub owned: Option<bool>,
     /// The owner window was restored or shown first (`ifWindowHidden: "restore"`).
     pub window_restored: Option<bool>,
+    /// The owner window was not in the foreground: the dialog opened behind the active window.
+    pub owner_in_background: Option<bool>,
     pub error: Option<NativeError>,
 }
 
@@ -299,6 +301,7 @@ fn verify_result(result: std::result::Result<Verification, CoreError>) -> Native
             outcome: Some(v.outcome.as_str().to_owned()),
             owned: Some(v.owned),
             window_restored: Some(v.window_restored),
+            owner_in_background: Some(v.owner_in_background),
             error: None,
         },
         Err(e) => NativeVerifyResult {
@@ -306,6 +309,7 @@ fn verify_result(result: std::result::Result<Verification, CoreError>) -> Native
             outcome: None,
             owned: None,
             window_restored: None,
+            owner_in_background: None,
             error: Some(to_native_error(&e)),
         },
     }

@@ -28,8 +28,8 @@ use windows::Win32::System::WinRT::{
     IUserConsentVerifierInterop, RO_INIT_MULTITHREADED, RoInitialize,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GW_ENABLEDPOPUP, GetClassNameW, GetWindow, IsIconic, IsWindow, IsWindowVisible, SW_RESTORE,
-    SW_SHOW, SetForegroundWindow, ShowWindow,
+    GW_ENABLEDPOPUP, GetClassNameW, GetForegroundWindow, GetWindow, IsIconic, IsWindow,
+    IsWindowVisible, SW_RESTORE, SW_SHOW, SetForegroundWindow, ShowWindow,
 };
 use windows::core::{HSTRING, factory};
 
@@ -105,62 +105,15 @@ impl Authenticator for WindowsAuthenticator {
         let canceled = Arc::new(AtomicBool::new(false));
         let running: Arc<Mutex<Option<VerifyOperation>>> = Arc::new(Mutex::new(None));
 
-        let job = {
-            let completion = completion.clone();
-            let canceled = Arc::clone(&canceled);
-            let running = Arc::clone(&running);
-            let message = request.message;
-            let owner_raw = owner_window.map(WindowHandle::raw);
-            Box::new(move || {
-                // Canceled before the job ran: never show the dialog.
-                if canceled.load(Ordering::SeqCst) {
-                    return;
-                }
-                if earlier_dialog_open(owner_raw) {
-                    completion.complete(Ok(Verification {
-                        outcome: Outcome::PromptStillOpen,
-                        owned: owner_raw.is_some(),
-                        window_restored,
-                    }));
-                    return;
-                }
-                let (op, owned) = match start_verification(owner_raw, &message) {
-                    Ok(started) => started,
-                    Err(e) => {
-                        completion.complete(Err(os_error(e)));
-                        return;
-                    }
-                };
-                OS_PROMPTS_OPEN.fetch_add(1, Ordering::SeqCst);
-                *running.lock().unwrap_or_else(PoisonError::into_inner) = Some(op.clone());
-                // cancel() may have run between the check above and storing `op`.
-                if canceled.load(Ordering::SeqCst) {
-                    // Best effort: the caller already received `Canceled`.
-                    let _ = op.Cancel();
-                }
-                let on_done = completion.clone();
-                let registered = op.when(move |result| {
-                    os_prompt_closed();
-                    running
-                        .lock()
-                        .unwrap_or_else(PoisonError::into_inner)
-                        .take();
-                    on_done.complete(verification_result(
-                        result,
-                        &canceled,
-                        owned,
-                        window_restored,
-                    ));
-                });
-                if let Err(e) = registered {
-                    // The handler will never run, so it cannot count this one as closed.
-                    os_prompt_closed();
-                    completion.complete(Err(os_error(e)));
-                }
-            }) as Job
+        let job = VerifyJob {
+            completion: completion.clone(),
+            canceled: Arc::clone(&canceled),
+            running: Arc::clone(&running),
+            message: request.message,
+            owner: owner_window.map(WindowHandle::raw),
+            window_restored,
         };
-
-        if let Err(e) = run_on_winrt_thread(job) {
+        if let Err(e) = run_on_winrt_thread(Box::new(move || run_verify_job(job))) {
             completion.complete(Err(e));
             return PendingVerification::finished();
         }
@@ -170,11 +123,12 @@ impl Authenticator for WindowsAuthenticator {
                 return false;
             }
             canceled.store(true, Ordering::SeqCst);
-            // Answer the caller now instead of waiting for the OS to report the
-            // cancellation (PLAN.md E4/E5 will show how Windows reports it).
+            // Answer the caller now: Windows ignores the cancel below and keeps
+            // its dialog until the user closes it (decision 0018).
             let delivered = completion.complete(Err(CoreError::Canceled));
             let running = Arc::clone(&running);
-            // Dismiss the dialog. Runs on the WinRT thread like every WinRT call.
+            // Ask Windows to cancel anyway (documented contract; ignored today).
+            // Runs on the WinRT thread like every WinRT call.
             let _ = run_on_winrt_thread(Box::new(move || {
                 if let Some(op) = running
                     .lock()
@@ -187,6 +141,90 @@ impl Authenticator for WindowsAuthenticator {
             delivered
         })
     }
+}
+
+/// Everything the WinRT thread needs to run one verification.
+struct VerifyJob {
+    completion: Completion<Result<Verification, CoreError>>,
+    canceled: Arc<AtomicBool>,
+    running: Arc<Mutex<Option<VerifyOperation>>>,
+    message: String,
+    owner: Option<isize>,
+    window_restored: bool,
+}
+
+/// Runs on the WinRT thread: refuses to stack a second dialog, starts the
+/// prompt and delivers its result once.
+fn run_verify_job(job: VerifyJob) {
+    let VerifyJob {
+        completion,
+        canceled,
+        running,
+        message,
+        owner,
+        window_restored,
+    } = job;
+    // Canceled before the job ran: never show the dialog.
+    if canceled.load(Ordering::SeqCst) {
+        return;
+    }
+    // Windows does not let a background app take the foreground; the owned
+    // dialog then opens behind the active window (DEVICE-TESTING E3).
+    let owner_in_background = owner.is_some_and(|raw| !is_foreground(raw));
+    let answer = move |outcome: Outcome, owned: bool| Verification {
+        outcome,
+        owned,
+        window_restored,
+        owner_in_background,
+    };
+    if earlier_dialog_open(owner) {
+        completion.complete(Ok(answer(Outcome::PromptStillOpen, owner.is_some())));
+        return;
+    }
+    let (op, owned) = match start_verification(owner, &message) {
+        Ok(started) => started,
+        Err(e) => {
+            completion.complete(Err(os_error(e)));
+            return;
+        }
+    };
+    OS_PROMPTS_OPEN.fetch_add(1, Ordering::SeqCst);
+    *running.lock().unwrap_or_else(PoisonError::into_inner) = Some(op.clone());
+    // cancel() may have run between the check above and storing `op`.
+    if canceled.load(Ordering::SeqCst) {
+        // Best effort: the caller already received `Canceled`.
+        let _ = op.Cancel();
+    }
+    let on_done = completion.clone();
+    let registered = op.when(move |result| {
+        os_prompt_closed();
+        running
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        // After our own cancel the caller already has `Canceled` (delivered once).
+        let delivered = if canceled.load(Ordering::SeqCst) {
+            Err(CoreError::Canceled)
+        } else {
+            result
+                .map_err(os_error)
+                .and_then(map_outcome)
+                .map(|outcome| answer(outcome, owned))
+        };
+        on_done.complete(delivered);
+    });
+    if let Err(e) = registered {
+        // The handler will never run, so it cannot count this one as closed.
+        os_prompt_closed();
+        completion.complete(Err(os_error(e)));
+    }
+}
+
+/// Is this window the one the user is working in right now?
+fn is_foreground(raw: isize) -> bool {
+    // SAFETY: GetForegroundWindow takes no arguments and only reads state.
+    let foreground = unsafe { GetForegroundWindow() };
+    foreground == to_hwnd(raw)
 }
 
 /// Starts the owned (interop) or unowned prompt; returns the operation and
@@ -230,31 +268,23 @@ fn earlier_dialog_open(owner: Option<isize>) -> bool {
     OS_PROMPTS_OPEN.load(Ordering::SeqCst) > 0 || owner.is_some_and(owner_has_hello_dialog)
 }
 
-/// The caller's answer from what Windows reported. After our own cancel the
-/// caller already has `Canceled` (Completion delivers once); stay consistent.
-fn verification_result(
-    result: windows::core::Result<UserConsentVerificationResult>,
-    canceled: &AtomicBool,
-    owned: bool,
-    window_restored: bool,
-) -> Result<Verification, CoreError> {
-    if canceled.load(Ordering::SeqCst) {
-        return Err(CoreError::Canceled);
-    }
-    result
-        .map_err(os_error)
-        .and_then(map_outcome)
-        .map(|outcome| Verification {
-            outcome,
-            owned,
-            window_restored,
-        })
-}
-
 /// Windows completed (or will never complete) one verification.
 fn os_prompt_closed() {
-    // Saturating: a stray extra call must not wrap the count.
-    let _ = OS_PROMPTS_OPEN.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1));
+    // Saturating: a stray extra call must not wrap the count. A plain
+    // compare-exchange loop (`fetch_update` is deprecated from Rust 1.100 and
+    // its replacement `try_update` is newer than our minimum Rust, 1.88).
+    let mut current = OS_PROMPTS_OPEN.load(Ordering::SeqCst);
+    while current > 0 {
+        match OS_PROMPTS_OPEN.compare_exchange_weak(
+            current,
+            current - 1,
+            Ordering::SeqCst,
+            Ordering::SeqCst,
+        ) {
+            Ok(_) => return,
+            Err(actual) => current = actual,
+        }
+    }
 }
 
 /// Is a Windows Hello dialog owned by this window on screen? Covers dialogs

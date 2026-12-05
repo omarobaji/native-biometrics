@@ -69,6 +69,7 @@ impl Authenticator for MockAuthenticator {
             outcome,
             owned,
             window_restored: false,
+            owner_in_background: false,
         });
 
         if script.delay.is_zero() {

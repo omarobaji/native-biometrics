@@ -1,8 +1,9 @@
 // The public API through the mock driver: every result code, timeout, abort,
 // single flight, validation, logging rules. Runs on any OS (PLAN.md §19).
 import { describe, expect, it, vi } from "vitest";
-import { createBiometrics } from "../src/client.js";
+import { createBiometrics, mapNativeVerify } from "../src/client.js";
 import { BiometricError } from "../src/errors.js";
+import { SafeLogger } from "../src/logger.js";
 import { createMockBiometrics, type MockOutcome } from "../src/testing.js";
 import type { BiometricsLogEvent } from "../src/validate.js";
 
@@ -254,5 +255,26 @@ describe("logging", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("native answer warnings", () => {
+  it("warns prompt.behind when the owner window was in the background (E3)", () => {
+    const events: Array<[string, BiometricsLogEvent]> = [];
+    const logger = new SafeLogger({
+      debug: (e) => events.push(["debug", e]),
+      info: (e) => events.push(["info", e]),
+      warn: (e) => events.push(["warn", e]),
+      error: (e) => events.push(["error", e]),
+    });
+    const result = mapNativeVerify(
+      { ok: true, outcome: "verified", owned: true, ownerInBackground: true },
+      "none",
+      10,
+      logger,
+      true,
+    );
+    expect(result).toEqual({ ok: true });
+    expect(events).toContainEqual(["warn", expect.objectContaining({ event: "prompt.behind" })]);
   });
 });

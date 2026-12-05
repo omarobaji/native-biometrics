@@ -306,7 +306,10 @@ export class ProcessDriver implements Driver {
           this.#ready = undefined;
         }
         if (this.#stopping) return;
-        this.#logger.error({ event: "helper.exit", code });
+        // Exit code 0 is a clean exit we did not ask for (typically the app is
+        // quitting); open calls still fail below, but it is not a crash.
+        if (code === 0) this.#logger.warn({ event: "helper.exit", code });
+        else this.#logger.error({ event: "helper.exit", code });
         const failure = helperError("crashed", {
           details: {
             osMessage: `helper exited with code ${code === null ? "null (killed)" : String(code)}`,

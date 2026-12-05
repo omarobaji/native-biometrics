@@ -57,12 +57,14 @@ export interface NativeInfo {
 /** Result of a verification. `ok: true` means the OS answered (`outcome`), not that it verified. */
 export interface NativeVerifyResult {
   ok: boolean
-  /** `verified` | `canceled` | `retries_exhausted` | `device_busy` | `not_configured` | `disabled_by_policy` | `device_not_present`. */
+  /** `verified` | `canceled` | `retries_exhausted` | `device_busy` | `not_configured` | `disabled_by_policy` | `device_not_present` | `prompt_still_open`. */
   outcome?: string
   /** The dialog was owned by the given window. */
   owned?: boolean
   /** The owner window was restored or shown first (`ifWindowHidden: "restore"`). */
   windowRestored?: boolean
+  /** The owner window was not in the foreground: the dialog opened behind the active window. */
+  ownerInBackground?: boolean
   error?: NativeError
 }
 

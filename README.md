@@ -61,7 +61,7 @@ More in [`examples/`](examples/).
 | `client.reload()` | Retries loading the native binary after a `native_load_failed` | Never |
 | `selfCheck({ client? })` | Diagnostic report: platform, arch, binary path, load result, availability, isolation | Never |
 | `native-biometrics/testing` | `createMockBiometrics({ availability, next, delayMs })`: same client logic over a scripted driver, for your app's tests on any OS | Only for invalid arguments |
-| `native-biometrics/electron` | `registerBiometricsIpc({ client, isTrustedSender, onVerified?, onFailed? })`, a safe main-process IPC handler | Only for invalid config |
+| `native-biometrics/electron` | `registerBiometricsIpc({ client, isTrustedSender, onVerified?, onFailed? })`, a safe main-process IPC handler. Aborts prompts when their window closes, the system suspends or the screen locks, and shuts the client down when the app quits (also ending prompts the main process started itself). `isWindowReadyForPrompt(win)` tells you whether an automatic prompt will be in front | Only for invalid config |
 | `native-biometrics/electron/preload` | `exposeBiometrics({ key })` → `window[key]` with `isAvailable()`, `verify({ reason, timeoutMs? })`, `cancel()` | — |
 
 `biometrics` is a default client created with `createBiometrics()`. Types exported: `VerifyResult`, `Availability`, `ResultCode`, `BiometricError`, `BiometricsBridge`.
@@ -102,7 +102,7 @@ Each one, with cause, owner and recommended UX: [`docs/ERRORS.md`](docs/ERRORS.m
 | | Windows 10/11 | macOS | Linux |
 |---|---|---|---|
 | Consent prompt | v1, Windows Hello | v1, Touch ID / password | later (polkit / fprintd) |
-| Dialog owned by your window | v1, Windows 11 (build 22000+); Windows 10 shows it unowned and logs `prompt.owner_ignored` | system places it | — |
+| Dialog owned by your window | v1, Windows 11 (build 22000+); Windows 10 shows it unowned and logs `prompt.owner_ignored`. The owned dialog is modal, and if your app is in the background Windows opens it behind the active window (logs `prompt.behind`) | system places it | — |
 | Secret tied to the biometric | v1.x, TPM-backed key | v1.x, Keychain | later |
 | CPU | x64, arm64, ia32 (32-bit) | x64, arm64 | x64 (later) |
 
