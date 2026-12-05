@@ -95,7 +95,7 @@ Later sessions (need extra setup; optional, and never by changing your own accou
 ### 3.3 Stage 2 exit criteria
 
 - Rows 1–16 pass, or every difference has an issue, a fix or a decision record.
-- The MVP gate holds: owned dialog (row 3), cancel dismisses (rows 5–6), no runtime DLLs (`docs/DEVICE-TESTING.md` §0).
+- The MVP gate holds: owned dialog (row 3), user cancel and timeout answer correctly without stacking dialogs (rows 5–6), no runtime DLLs (`docs/DEVICE-TESTING.md` §0).
 - `docs/DEVICE-TESTING.md` results table filled in for this machine.
 
 ## 4. Stage 3: automation, in layers
@@ -107,7 +107,7 @@ Not everything can run in GitHub's cloud: its Windows runners have no Windows He
 | **L0** (exists) | Ubuntu + Windows CI | mock / real binding with mock authenticator | Client logic, errors, isolation protocol | Anything Electron or OS |
 | **L1** | Ubuntu (xvfb) + `windows-latest` | Test Bench `--driver=mock`, Playwright `_electron` | Renderer → preload → IPC → main wiring; trusted senders; abort on close/quit; UI states; double click; every result code shown correctly | The real binary and dialog |
 | **L2** | `windows-latest` | Real binary, Playwright | `pack`-mode install; binary loads inside Electron (main and `utilityProcess`); availability as reported on the runner (record what it says: likely `not_configured`); packaged build self-check; ASAR negative fixture; `verify-package`; DLL gate; clean-container smoke | Completing a prompt |
-| **L3** | A machine **with** Windows Hello: your PC locally, or a dedicated VM | Real binary, Playwright + a "dialog driver" | Owned dialog position (E1), cancel/timeout/abort/close/quit dismiss the dialog (E4–E6), minimized/hidden restore (E2/E3), helper-owned prompt (E12); `verified` if PIN entry can be automated | Biometric-only paths (lockout) unless the machine has a sensor |
+| **L3** | A machine **with** Windows Hello: your PC locally, or a dedicated VM | Real binary, Playwright + a "dialog driver" | Owned dialog position (E1), cancel/timeout/abort/close/quit answer on time and never stack a second dialog (E4–E6; Windows keeps the dialog open, decision 0018), minimized/hidden restore (E2/E3), helper-owned prompt (E12); `verified` if PIN entry can be automated | Biometric-only paths (lockout) unless the machine has a sensor |
 
 ### 4.1 L1: Playwright with the mock driver (no spike needed)
 

@@ -37,6 +37,7 @@ describe("verify() outcomes", () => {
     "not_configured",
     "disabled_by_policy",
     "device_not_present",
+    "prompt_still_open",
     "window_unavailable",
     "unsupported_platform",
     "native_load_failed",
@@ -72,8 +73,25 @@ describe("timeouts, abort and single flight", () => {
     const result = await client.verify({ reason: "Unlock", timeoutMs: 50 });
     expect(Date.now() - started).toBeLessThan(2_000);
     expect(result).toMatchObject({ ok: false, code: "timeout" });
-    if (!result.ok)
-      expect(result.error.message).toBe("No answer within 50 ms; the prompt was canceled.");
+    if (!result.ok) expect(result.error.message).toBe("No answer within 50 ms; stopped waiting.");
+  });
+
+  it("no timeout by default: waits for the user (decision 0018)", async () => {
+    vi.useFakeTimers();
+    try {
+      const client = createMockBiometrics({ delayMs: 24 * 60 * 60 * 1000 });
+      const controller = new AbortController();
+      let settled = false;
+      const pending = client.verify({ reason: "Unlock", signal: controller.signal }).finally(() => {
+        settled = true;
+      });
+      await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+      expect(settled).toBe(false);
+      controller.abort();
+      await expect(pending).resolves.toMatchObject({ ok: false, code: "aborted" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("abort before start: resolves aborted without prompting", async () => {

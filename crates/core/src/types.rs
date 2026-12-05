@@ -51,6 +51,10 @@ pub enum Outcome {
     DisabledByPolicy,
     /// No usable device (state changed after the availability check).
     DeviceNotPresent,
+    /// Not shown: a Windows Hello dialog from an earlier, timed-out or aborted
+    /// verification is still on screen. Windows ignores cancellation, so a new
+    /// prompt would stack a second dialog (decision 0018).
+    PromptStillOpen,
 }
 
 impl Outcome {
@@ -65,6 +69,7 @@ impl Outcome {
             Self::NotConfigured => "not_configured",
             Self::DisabledByPolicy => "disabled_by_policy",
             Self::DeviceNotPresent => "device_not_present",
+            Self::PromptStillOpen => "prompt_still_open",
         }
     }
 }

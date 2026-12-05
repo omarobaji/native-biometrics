@@ -197,15 +197,20 @@ export class Client implements BiometricsClient {
       const inFlight: InFlight = { driverId: id, settle };
       this.#inFlight = inFlight;
 
-      const timer = setTimeout(() => {
-        driver.cancel(id);
-        settle(
-          this.#failure("timeout", {
-            values: { timeoutMs: options.timeoutMs },
-            details: { durationMs: Date.now() - started },
-          }),
-        );
-      }, options.timeoutMs);
+      // No timeout unless asked for: Windows cannot close its dialog for us (decision 0018).
+      const { timeoutMs } = options;
+      const timer =
+        timeoutMs === undefined
+          ? undefined
+          : setTimeout(() => {
+              driver.cancel(id);
+              settle(
+                this.#failure("timeout", {
+                  values: { timeoutMs },
+                  details: { durationMs: Date.now() - started },
+                }),
+              );
+            }, timeoutMs);
       const onAbort = () => {
         driver.cancel(id);
         settle(this.#failure("aborted", { details: { durationMs: Date.now() - started } }));
@@ -418,6 +423,7 @@ const OUTCOME_CODES: ReadonlyMap<
   ["not_configured", "not_configured"],
   ["disabled_by_policy", "disabled_by_policy"],
   ["device_not_present", "device_not_present"],
+  ["prompt_still_open", "prompt_still_open"],
 ] as const);
 
 const UNAVAILABLE_REASONS: ReadonlySet<string> = new Set<UnavailableReason>([

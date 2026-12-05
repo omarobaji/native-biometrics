@@ -15,9 +15,12 @@ export interface VerifyOptions {
   reason: string;
   /** Owns the dialog on Windows. */
   window?: WindowLike | undefined;
-  /** Cancels the prompt and resolves `timeout`. Default 60 000. */
+  /**
+   * Stop waiting after this many ms and resolve `timeout`. Default: no timeout.
+   * Windows keeps its dialog open until the user closes it; that answer is ignored (decision 0018).
+   */
   timeoutMs?: number | undefined;
-  /** Aborting dismisses the prompt and resolves `aborted`. */
+  /** Aborting resolves `aborted` at once. Windows may keep its dialog open until the user closes it. */
   signal?: AbortSignal | undefined;
   /** What to do when the window is minimized or hidden. Default `"restore"`. */
   ifWindowHidden?: IfWindowHidden | undefined;
@@ -28,7 +31,7 @@ export interface VerifyOptions {
 export interface NormalizedVerifyOptions {
   reason: string;
   window: WindowLike | undefined;
-  timeoutMs: number;
+  timeoutMs: number | undefined;
   signal: AbortSignal | undefined;
   ifWindowHidden: IfWindowHidden;
   focusAssist: boolean;
@@ -62,7 +65,6 @@ export interface NormalizedConfig {
   helperStartupTimeoutMs: number;
 }
 
-export const DEFAULT_TIMEOUT_MS = 60_000;
 export const DEFAULT_HELPER_STARTUP_TIMEOUT_MS = 5_000;
 /** setTimeout's upper bound; larger values fire immediately. */
 const MAX_TIMER_MS = 2_147_483_647;
@@ -136,7 +138,7 @@ export function normalizeVerifyOptions(options: unknown): NormalizedVerifyOption
   return {
     reason,
     window: window === null ? undefined : (window as WindowLike | undefined),
-    timeoutMs: timeoutMs === undefined ? DEFAULT_TIMEOUT_MS : checkTimeout("timeoutMs", timeoutMs),
+    timeoutMs: timeoutMs === undefined ? undefined : checkTimeout("timeoutMs", timeoutMs),
     signal: signal as AbortSignal | undefined,
     ifWindowHidden: (ifWindowHidden as IfWindowHidden | undefined) ?? "restore",
     focusAssist: focusAssist === true,

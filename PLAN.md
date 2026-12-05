@@ -156,7 +156,7 @@ Versioning: semver. During `0.x`, a minor version may contain breaking changes, 
 | E1 | Owned vs unowned dialog | Does passing the HWND reliably put the dialog on top of the app? | |
 | E2 | Minimized owner window | Does the call fail, restore the window, or show unowned? | |
 | E3 | Hidden owner window (`show: false`, tray app) | Same question | |
-| E4 | Cancel | Does `IAsyncInfo::Cancel()` dismiss the dialog? What does the operation report? | |
+| E4 | Cancel | Does `IAsyncInfo::Cancel()` dismiss the dialog? What does the operation report? | No: the dialog stays (2026-12-05, decision 0018) |
 | E5 | Timeout race | Cancel fires as the user verifies: which result wins? Any late callback? | |
 | E6 | App quits mid-prompt | Does the dialog close? Any crash, zombie process or late callback? | |
 | E7 | Sleep / lock during prompt | What does the operation return after resume or unlock? | |
@@ -583,7 +583,7 @@ Back up `local/` (private repo or synced folder) since git ignores it.
 | # | Question | Answered by |
 |---|---|---|
 | Q1 | Exact behaviour with minimized vs hidden owner windows | Phase 1 E2–E3 |
-| Q2 | Does `IAsyncInfo::Cancel` dismiss the dialog every time? | Phase 1 E4 |
+| Q2 | Does `IAsyncInfo::Cancel` dismiss the dialog every time? | Answered 2026-12-05: **no**, never (build 26300, owned and unowned). Decision 0018 |
 | Q3 | What Remote Desktop returns | Phase 1 E8 |
 | Q4 | Reason text length limit | Phase 1 E13 |
 | Q5 | Do helper-process prompts keep ownership and focus? | Phase 1 E12 |

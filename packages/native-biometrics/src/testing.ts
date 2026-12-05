@@ -126,6 +126,7 @@ function toAnswer(outcome: MockOutcome, owned: boolean): DriverVerify {
     case "not_configured":
     case "disabled_by_policy":
     case "device_not_present":
+    case "prompt_still_open":
       return { ok: true, outcome, owned, windowRestored: false };
     case "window_unavailable":
       return { ok: false, error: { kind: "window_unavailable", windowProblem: "minimized" } };

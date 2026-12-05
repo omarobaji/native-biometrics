@@ -2,9 +2,23 @@
 
 import path from "node:path";
 import { app, BrowserWindow } from "electron";
-import { biometrics } from "native-biometrics";
+import { createBiometrics } from "native-biometrics";
 import { registerBiometricsIpc } from "native-biometrics/electron";
 import { vault } from "./vault"; // your encrypted store; not part of this example
+
+// Every package event goes to the terminal that started the app (prompt.start,
+// prompt.end with the result code, ...). In a real app, send these to your
+// log file; they never contain the reason text or any secret.
+const write = (level: string) => (event: object) =>
+  process.stderr.write(`[biometrics] ${level.padEnd(5)} ${JSON.stringify(event)}\n`);
+const biometrics = createBiometrics({
+  logger: {
+    debug: write("debug"),
+    info: write("info"),
+    warn: write("warn"),
+    error: write("error"),
+  },
+});
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -19,7 +33,11 @@ function createWindow() {
     },
   });
   // dist/main.js → ../index.html
-  void mainWindow.loadFile(path.join(__dirname, "..", "index.html"));
+  // Optional prompt timeout for testing, e.g. `$env:EXAMPLE_TIMEOUT_MS=5000`.
+  const timeoutMs = process.env["EXAMPLE_TIMEOUT_MS"];
+  void mainWindow.loadFile(path.join(__dirname, "..", "index.html"), {
+    query: timeoutMs ? { timeoutMs } : {},
+  });
 }
 
 app.whenReady().then(() => {

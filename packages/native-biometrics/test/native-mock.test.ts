@@ -71,6 +71,7 @@ describe.skipIf(!built)("real binding, mock authenticator", () => {
     "not_configured",
     "disabled_by_policy",
     "device_not_present",
+    "prompt_still_open",
   ])("OS outcome %s maps to the same code", async (outcome) => {
     const { client, binding } = clientWithMockBinding();
     binding.mockConfigure("available", outcome, 0);

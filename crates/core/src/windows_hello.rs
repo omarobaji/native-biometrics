@@ -8,12 +8,15 @@
 //!   ignored the failure. We never touch the caller's thread apartment.
 //! - Completion arrives on a WinRT thread-pool thread through `IAsyncOperation::when`
 //!   and is delivered exactly once (`Completion`), whatever races with it.
+//! - Windows ignores `Cancel()` on this operation: after a timeout or abort the
+//!   dialog stays until the user closes it. A new prompt in that time resolves
+//!   `PromptStillOpen` instead of stacking a second dialog (decision 0018).
 //!
 //! Written from Microsoft's documentation and the `windows` crate API only (decision 0009).
 
 use std::ffi::c_void;
 use std::ptr;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, mpsc};
 
 use windows::Foundation::IAsyncOperation;
@@ -25,7 +28,8 @@ use windows::Win32::System::WinRT::{
     IUserConsentVerifierInterop, RO_INIT_MULTITHREADED, RoInitialize,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    IsIconic, IsWindow, IsWindowVisible, SW_RESTORE, SW_SHOW, SetForegroundWindow, ShowWindow,
+    GW_ENABLEDPOPUP, GetClassNameW, GetWindow, IsIconic, IsWindow, IsWindowVisible, SW_RESTORE,
+    SW_SHOW, SetForegroundWindow, ShowWindow,
 };
 use windows::core::{HSTRING, factory};
 
@@ -40,6 +44,17 @@ use crate::types::{
 
 type Job = Box<dyn FnOnce() + Send + 'static>;
 type VerifyOperation = IAsyncOperation<UserConsentVerificationResult>;
+
+/// Verifications started with Windows that Windows has not completed yet.
+/// The caller can already have its answer (timeout, abort): Windows ignores
+/// `Cancel()` and keeps the dialog open until the user closes it (decision 0018).
+static OS_PROMPTS_OPEN: AtomicUsize = AtomicUsize::new(0);
+
+/// Window class of the Windows Hello dialog (process `CredentialUIBroker`), seen
+/// on Windows 11 build 26300 (decision 0018, spike S5). Not a documented
+/// contract: if Windows renames it, `owner_has_hello_dialog` finds nothing and
+/// `OS_PROMPTS_OPEN` is the only guard.
+const HELLO_DIALOG_CLASS: &str = "Credential Dialog Xaml Host";
 
 /// The Windows Hello authenticator. Cheap to create; the WinRT thread starts on first use.
 #[derive(Debug, Default, Clone, Copy)]
@@ -101,6 +116,17 @@ impl Authenticator for WindowsAuthenticator {
                 if canceled.load(Ordering::SeqCst) {
                     return;
                 }
+                // A dialog from an earlier verification is still on screen.
+                if OS_PROMPTS_OPEN.load(Ordering::SeqCst) > 0
+                    || owner_raw.is_some_and(owner_has_hello_dialog)
+                {
+                    completion.complete(Ok(Verification {
+                        outcome: Outcome::PromptStillOpen,
+                        owned: owner_raw.is_some(),
+                        window_restored,
+                    }));
+                    return;
+                }
                 let (op, owned) = match start_verification(owner_raw, &message) {
                     Ok(started) => started,
                     Err(e) => {
@@ -108,6 +134,7 @@ impl Authenticator for WindowsAuthenticator {
                         return;
                     }
                 };
+                OS_PROMPTS_OPEN.fetch_add(1, Ordering::SeqCst);
                 *running.lock().unwrap_or_else(PoisonError::into_inner) = Some(op.clone());
                 // cancel() may have run between the check above and storing `op`.
                 if canceled.load(Ordering::SeqCst) {
@@ -116,6 +143,7 @@ impl Authenticator for WindowsAuthenticator {
                 }
                 let on_done = completion.clone();
                 let registered = op.when(move |result| {
+                    os_prompt_closed();
                     running
                         .lock()
                         .unwrap_or_else(PoisonError::into_inner)
@@ -135,6 +163,8 @@ impl Authenticator for WindowsAuthenticator {
                     on_done.complete(outcome);
                 });
                 if let Err(e) = registered {
+                    // The handler will never run, so it cannot count this one as closed.
+                    os_prompt_closed();
                     completion.complete(Err(os_error(e)));
                 }
             }) as Job
@@ -202,6 +232,37 @@ fn start_verification(
         }
     }
     UserConsentVerifier::RequestVerificationAsync(&message).map(|op| (op, false))
+}
+
+/// Windows completed (or will never complete) one verification.
+fn os_prompt_closed() {
+    // Saturating: a stray extra call must not wrap the count.
+    let _ = OS_PROMPTS_OPEN.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1));
+}
+
+/// Is a Windows Hello dialog owned by this window on screen? Covers dialogs
+/// Windows has already reported as done (or that another client started) while
+/// they are still visible. Safe on any thread.
+fn owner_has_hello_dialog(raw: isize) -> bool {
+    let hwnd = to_hwnd(raw);
+    // SAFETY: GetWindow accepts any handle value and reports invalid ones as an
+    // error. With no popup it returns `hwnd` itself.
+    let Ok(popup) = (unsafe { GetWindow(hwnd, GW_ENABLEDPOPUP) }) else {
+        return false;
+    };
+    // SAFETY: `popup` came from GetWindow; both calls accept any handle value.
+    let (visible, class_len, class) = unsafe {
+        let mut class = [0_u16; 64];
+        let len = GetClassNameW(popup, &mut class);
+        (IsWindowVisible(popup).as_bool(), len, class)
+    };
+    if popup == hwnd || !visible {
+        return false;
+    }
+    usize::try_from(class_len)
+        .ok()
+        .and_then(|len| class.get(..len))
+        .is_some_and(|name| String::from_utf16_lossy(name) == HELLO_DIALOG_CLASS)
 }
 
 /// HRESULTs meaning "this Windows build has no interop API", as opposed to a real failure.
@@ -402,6 +463,17 @@ mod tests {
             prepare_owner_window(handle, HiddenWindowPolicy::Restore),
             Err(WindowProblem::Destroyed)
         ));
+    }
+
+    #[test]
+    fn invalid_owner_has_no_hello_dialog() {
+        assert!(!owner_has_hello_dialog(1));
+    }
+
+    #[test]
+    fn closing_more_prompts_than_opened_does_not_wrap() {
+        os_prompt_closed();
+        assert_eq!(OS_PROMPTS_OPEN.load(Ordering::SeqCst), 0);
     }
 
     /// Real Windows Hello. Run by hand: `cargo test -p native-biometrics-core -- --ignored`.

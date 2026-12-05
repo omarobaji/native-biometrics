@@ -35,7 +35,13 @@ A Windows Hello dialog appears (PIN on a PIN-only machine). Expected output: `ve
 node packages\native-biometrics\bin\native-biometrics.cjs verify --timeout 5000
 ```
 
-Do nothing for 5 s. Expected: `timeout`, **and the dialog disappears** (E4/E5). If the dialog stays open, record it: cancellation does not dismiss it on this build.
+Do nothing for 5 s. Expected: `timeout` after 5 s. The dialog **stays open**: Windows ignores cancellation (decision 0018). Close it by hand before the next test.
+
+```powershell
+node scripts\probe-cancel.mjs                      # and again with --isolation process
+```
+
+Step 1 times out and keeps the process alive; step 2 prompts again while the old dialog is still open. Expected for step 2: `prompt_still_open`, **no second dialog**. If a second dialog opens, record it: Windows completed the old operation at cancel time, and only owned prompts are protected (by the window check).
 
 ```powershell
 npm run test:device:process
@@ -54,9 +60,9 @@ npm run example:electron
 | E1 | Owned dialog | Click "Unlock with Windows Hello" | Dialog centred on the app window, in front of it |
 | E2 | Minimized owner | Minimize the window, trigger unlock from a tray/menu or a timer | Window restores, dialog in front |
 | E3 | Hidden owner | `show: false` window (edit example) | Window shown, dialog in front; or `window_unavailable` with `ifWindowHidden: "fail"` |
-| E4 | Cancel | Click "Cancel and use password" while the dialog is open | Dialog disappears; password field |
-| E5 | Timeout race | `timeoutMs: 3000`, enter the PIN right at 3 s | One answer only; no crash; `prompt.late_reply` in the log is fine |
-| E6 | Quit mid-prompt | Close the app while the dialog is open | Dialog disappears; no crash, no zombie process (Task Manager) |
+| E4 | Cancel | Press Cancel **in the Windows Hello dialog** | Dialog disappears; password field, no message. The app's own "Cancel and use password" button cannot be clicked here: an owned dialog is modal and Windows disables the app window until it closes (seen 2026-12-05). Programmatic cancel of an owned dialog is covered by E5 (timeout, `$env:EXAMPLE_TIMEOUT_MS`) and E6 (quit) |
+| E5 | Timeout | `$env:EXAMPLE_TIMEOUT_MS=5000`, click Unlock, leave the dialog | `timeout` after 5 s and the password field. The dialog stays (decision 0018); a PIN entered there closes it and is ignored. Then `Ctrl+R` + Unlock while it is still open → `prompt_still_open`, no second dialog |
+| E6 | Quit mid-prompt | Close the app while the dialog is open | App exits cleanly; no zombie Electron process (Task Manager). Record whether the dialog disappears with its owner window |
 | E7 | Sleep / lock | Open the dialog, press Win+L, unlock | `aborted` (lock-screen); app usable |
 | E8 | Remote Desktop | Connect over RDP, run `npm run self-check` | Record `availability` (expect `device_not_present`) |
 | E9 | Lockout | Biometric machines only: fail the scan repeatedly | `retries_exhausted`. **Not testable on a PIN-only machine** |
@@ -75,6 +81,8 @@ npm run example:electron
 
 | Date | Windows build | Hardware | E1 | E2 | E3 | E4 | E5 | E6 | E7 | E8 | E10 | E11 | E12 | E13 | E14 | E15 | E16 | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| | | | | | | | | | | | | | | | | | | |
+| 2026-12-05 | 26300 (Windows 11 Home) | x64, PIN only | pending | | | ✓ user Cancel → `canceled` (CLI, unowned) | ✗ see notes | | | | | ✓ | | | ✓ | | ✓ 533 KB | CLI/unowned only so far. Timeout answers `timeout` on time, but the dialog **stays open**: `IAsyncOperation.Cancel()` does not dismiss it, even with the process kept alive (`scripts/probe-cancel.mjs`, both isolations). A new prompt while it is open stacks a second dialog; the new one returns `verified`, the old one stays until closed by hand. Unowned dialog opens top-left. Owned (Electron) still to test. |
 
-**Acceptance gate for the MVP (Phase 1 gate):** E1 (owned), E4 (cancel dismisses) and E14 (no runtime DLLs) behave as expected. If one fails, stop and record a decision before building on it.
+**Acceptance gate for the MVP (Phase 1 gate):** E1 (owned), E4 (user cancel), E5 (timeout answers on time, never stacks a second dialog) and E14 (no runtime DLLs) behave as expected. If one fails, stop and record a decision before building on it.
+
+The original gate was "cancel dismisses the dialog". The first run showed Windows cannot do that (decision 0018), so the gate now checks what the package controls.

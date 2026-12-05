@@ -386,6 +386,7 @@ mod mock {
             "not_configured" => Ok(Outcome::NotConfigured),
             "disabled_by_policy" => Ok(Outcome::DisabledByPolicy),
             "device_not_present" => Ok(Outcome::DeviceNotPresent),
+            "prompt_still_open" => Ok(Outcome::PromptStillOpen),
             "os_error" => Err(os()),
             "window_destroyed" => Err(CoreError::WindowUnavailable(WindowProblem::Destroyed)),
             "window_minimized" => Err(CoreError::WindowUnavailable(WindowProblem::Minimized)),

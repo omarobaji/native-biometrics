@@ -112,16 +112,17 @@ These come from `isAvailable()` as `reason`, and from `verify()` as `code` if th
 ## Raised by the package
 
 ### `timeout`
-- **Message:** No answer within {timeoutMs} ms; the prompt was canceled.
-- **Why:** The user walked away, or the dialog is hidden behind another window.
-- **Fix:** Fall back to password. If this happens often, check that `window` is passed, and consider `focusAssist`.
+- **Message:** No answer within {timeoutMs} ms; stopped waiting.
+- **Why:** The user did not finish the dialog in time. Windows keeps its dialog open until the user closes it; an answer given there now is ignored.
+- **Fix:** Fall back to password. Prefer no timeout: with `window` passed, the dialog sits in front of your app and waits for the user.
 - **Owner:** Package.
+- Only when you pass `timeoutMs`; there is no default timeout ([decision 0018](#windows-keeps-the-dialog-open)).
 - Also returned by `isAvailable()` as `reason` when the OS does not answer within 10 s.
 
 ### `aborted`
 - **Message:** The verification was aborted by the app.
 - **Why:** The `AbortSignal` fired (window closed, logout, navigation) or the app is quitting.
-- **Fix:** Nothing to show; the dialog was dismissed.
+- **Fix:** Nothing to show. Windows may keep its dialog open until the user closes it; that answer is ignored.
 - **Owner:** Package.
 
 ### `already_in_progress`
@@ -129,6 +130,13 @@ These come from `isAvailable()` as `reason`, and from `verify()` as `code` if th
 - **Why:** `verify()` was called again before the previous prompt finished, often a double click.
 - **Fix:** Disable the button while waiting, or await the first call.
 - **Owner:** Package.
+
+### `prompt_still_open`
+- **Message:** A Windows Hello dialog from an earlier verification is still open.
+- **Why:** An earlier prompt timed out or was aborted. Windows does not close its dialog when an app cancels, so a new prompt would open a second one.
+- **Fix:** Show the password field, or ask the user to finish or cancel the open Windows Hello dialog and try again.
+- **Owner:** Package.
+- Windows only. Ends when the user closes the old dialog; its answer is ignored. See [below](#windows-keeps-the-dialog-open).
 
 ### `window_unavailable`
 - **Message:** The owner window cannot show a prompt.
@@ -173,3 +181,15 @@ Isolation `"process"` only.
 - **Message:** names the bad option, e.g. `"reason" must be a non-empty string.`
 - **Why:** The call itself is wrong. This is a bug in the calling code.
 - **Fix:** As stated in the message. Thrown synchronously from `verify()` / `createBiometrics()` so it shows up in development.
+
+## Windows keeps the dialog open
+
+Windows does not close the Windows Hello dialog when an app cancels the verification. Measured on Windows 11 (build 26300) for owned and unowned prompts; the dialog belongs to a separate system process (`CredentialUIBroker`) that apps cannot close.
+
+What the package does about it:
+
+- **No default timeout.** With `window` passed, the dialog sits in front of your app and waits for the user, like any system dialog; the user's own Cancel always works. Pass `timeoutMs` only if your flow really needs to give up.
+- **`timeout` and `aborted` mean "stopped waiting".** Your app gets its answer on time and can show the password field. The dialog stays until the user closes it, and whatever they answer there is ignored: a late `verified` never unlocks anything.
+- **No stacked dialogs.** While that old dialog is on screen, `verify()` resolves `prompt_still_open` instead of opening a second one.
+
+Production example: a password manager auto-locks while the user is at lunch, and the app called `verify()` with `timeoutMs: 60_000`. After a minute the app shows the password field. When the user comes back, the Windows Hello dialog is still in front; entering the PIN there closes it without unlocking. Clicking "Unlock with Windows Hello" before that answers `prompt_still_open`: tell the user to close the open Windows Hello dialog first. Without `timeoutMs`, the user simply finds the dialog waiting and unlocks.

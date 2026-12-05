@@ -113,7 +113,7 @@ describe("BiometricError", () => {
 
   it("fills the timeout placeholder", () => {
     expect(errorFor("timeout", { values: { timeoutMs: 30000 } }).message).toBe(
-      "No answer within 30000 ms; the prompt was canceled.",
+      "No answer within 30000 ms; stopped waiting.",
     );
   });
 });

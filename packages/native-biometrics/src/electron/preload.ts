@@ -16,7 +16,7 @@ export type { RendererAvailability, RendererVerifyResult } from "./shared.js";
 export interface BiometricsBridge {
   isAvailable(): Promise<RendererAvailability>;
   verify(options: { reason: string; timeoutMs?: number }): Promise<RendererVerifyResult>;
-  /** Dismisses an open prompt; the pending `verify()` resolves `aborted`. */
+  /** Stops waiting for an open prompt; the pending `verify()` resolves `aborted`. Windows may keep its dialog open. */
   cancel(): Promise<void>;
 }
 
@@ -34,15 +34,22 @@ export interface ExposeBiometricsOptions {
   electron?: ElectronPreloadLike;
 }
 
-export function exposeBiometrics(options: ExposeBiometricsOptions = {}): BiometricsBridge {
-  const prefix = options.channelPrefix ?? CHANNEL_PREFIX;
-  // No node:module here: a sandboxed preload can only require("electron").
-  if (options.electron === undefined && typeof require !== "function") {
+// No node:module and no import.meta here: a sandboxed preload gets only the
+// `require` Electron passes in, and it can load only "electron".
+function loadElectron(): ElectronPreloadLike {
+  try {
+    return require("electron") as ElectronPreloadLike;
+  } catch (cause) {
     throw new Error(
-      '[native-biometrics] exposeBiometrics(): "require" is not available. Use the CommonJS build in your preload (bundle it), or pass { electron }.',
+      '[native-biometrics] exposeBiometrics(): could not require("electron"). Call it from an Electron preload script and bundle that script (esbuild, Vite, webpack), or pass { electron }.',
+      { cause },
     );
   }
-  const electron = options.electron ?? (require("electron") as ElectronPreloadLike);
+}
+
+export function exposeBiometrics(options: ExposeBiometricsOptions = {}): BiometricsBridge {
+  const prefix = options.channelPrefix ?? CHANNEL_PREFIX;
+  const electron = options.electron ?? loadElectron();
   const { contextBridge, ipcRenderer } = electron;
   const bridge: BiometricsBridge = {
     isAvailable: () =>

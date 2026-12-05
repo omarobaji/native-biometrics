@@ -38,7 +38,7 @@ export interface Driver {
     message: string,
     ifHidden: IfWindowHidden,
   ): { id: number; result: Promise<DriverVerify> };
-  /** Asks to dismiss prompt `id`. The prompt's result then resolves (canceled). */
+  /** Answers prompt `id` as canceled and asks the OS to cancel it (Windows ignores that; decision 0018). */
   cancel(id: number): void;
   info(): Promise<DriverInfo>;
   /** Releases resources (helper process). Pending prompts are canceled first. */

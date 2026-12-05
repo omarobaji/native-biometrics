@@ -104,7 +104,7 @@ The binary loads **on the first call**, never at import.
 - **Windows:** every WinRT call (start, cancel) runs on one dedicated thread initialised with `RoInitialize(RO_INIT_MULTITHREADED)`, never on the caller's thread (Electron's main thread is a Chromium-owned single-threaded apartment). Completion arrives on a WinRT thread-pool thread through `IAsyncOperation::when` and is delivered **exactly once** (`Completion` in `crates/core`), whatever races with it (OS answer, cancel, environment shutdown).
 - **Environment shutdown:** each Node-API environment that starts a prompt registers a cleanup hook; on Electron reload or worker exit its pending prompts are canceled, so no result is delivered into a dead environment.
 - **macOS:** `LAContext.evaluatePolicy` replies on a background queue; same promise path.
-- **Timeout and abort** live in TypeScript. On either, TS calls the native `cancel(id)`, which delivers `canceled` immediately and asks the WinRT thread to call `IAsyncInfo::Cancel` (macOS: `LAContext.invalidate()`, v1); TS resolves `timeout` / `aborted`. A late OS reply after that is ignored and logged at debug (`prompt.late_reply`).
+- **Timeout and abort** live in TypeScript. On either, TS calls the native `cancel(id)`, which delivers `canceled` immediately and asks the WinRT thread to call `IAsyncInfo::Cancel` (macOS: `LAContext.invalidate()`, v1); TS resolves `timeout` / `aborted`. A late OS reply after that is ignored and logged at debug (`prompt.late_reply`). There is no default timeout: Windows ignores the cancel and keeps its dialog open (decision 0018, §10).
 - **Drivers:** the client (policy: validation, single flight, timeout, abort, messages, logging) sits on a small `Driver` interface. `InProcessDriver` (isolation `"none"`), `ProcessDriver` (`"process"`) and the test mock implement it, so every mode behaves identically.
 - **Single flight:** one prompt per client at a time. A second `verify()` while one is open resolves `already_in_progress`.
 
@@ -126,7 +126,7 @@ Set per client: `createBiometrics({ isolation })`.
 
 ## 8. Error model
 
-- Native layer returns `Outcome` (`Verified`, `Canceled`, `RetriesExhausted`, `DeviceBusy`, `NotConfigured`, `DisabledByPolicy`, `DeviceNotPresent`) or `OsError { hresult/os_status, os_message }`.
+- Native layer returns `Outcome` (`Verified`, `Canceled`, `RetriesExhausted`, `DeviceBusy`, `NotConfigured`, `DisabledByPolicy`, `DeviceNotPresent`, `PromptStillOpen`) or `OsError { hresult/os_status, os_message }`.
 - TypeScript maps these to result codes and builds a `BiometricError` (code, message, why, fix, docsUrl, details).
 - **Only invalid arguments throw.** Everything else resolves. Rationale and the full code list: [docs/ERRORS.md](docs/ERRORS.md).
 
@@ -142,6 +142,7 @@ Set per client: `createBiometrics({ isolation })`.
 - Uses `IUserConsentVerifierInterop::RequestVerificationForWindowAsync` with the app's HWND, as Microsoft documents for desktop (non-UWP) apps. Without an HWND it falls back to `UserConsentVerifier::RequestVerificationAsync` and logs a warning.
 - Microsoft documents the interop API from Windows build 22000 (Windows 11); `UserConsentVerifier` itself exists since Windows 10 build 10240. Where the interop API is missing (`E_NOINTERFACE`, `E_NOTIMPL`, `REGDB_E_CLASSNOTREG`), the core prompts unowned instead of failing and reports `owned: false`; TS logs `prompt.owner_ignored`.
 - Before prompting, the core checks the window (`IsWindow`, `IsIconic`, `IsWindowVisible`). `ifWindowHidden`: `"restore"` calls `ShowWindow(SW_RESTORE | SW_SHOW)` + `SetForegroundWindow`; `"fail"` returns `window_unavailable` with `minimized` / `hidden`; `"unowned"` prompts without the window. A destroyed window is always `window_unavailable` / `destroyed`. The Electron helper restores through Electron's own `BrowserWindow.restore()` first.
+- **Windows ignores `IAsyncInfo::Cancel`** for this operation (owned and unowned, build 26300): after a timeout or abort the dialog stays until the user closes it, and the app cannot close it either (`WM_CLOSE` to the `CredentialUIBroker` window is refused by UI isolation). So: no default timeout, and while an old dialog is on screen a new prompt resolves `prompt_still_open` instead of stacking a second dialog. The core knows a dialog is open from (a) Windows operations not yet completed and (b) for owned prompts, a visible window of class `Credential Dialog Xaml Host` returned by `GetWindow(hwnd, GW_ENABLEDPOPUP)` — an observed, undocumented class name; if it changes, (a) still applies (decision 0018).
 - `UserConsentVerifierAvailability` / `UserConsentVerificationResult` values map 1:1 to result codes; any other value or HRESULT passes through as `unknown` with the raw HRESULT (the mapping table grows from device testing, E18).
 - **Focus assist** (opt-in): Windows sometimes opens the Hello dialog behind other windows. The helper finds the credential dialog window and brings it forward. It is fragile by nature, so it is off by default and every attempt is logged.
 - C runtime linked statically (`+crt-static`). CI fails if the binary imports `vcruntime*`, `msvcp*` or `vccorlib*`.
@@ -182,3 +183,4 @@ Full reasoning lives in the private log (`local/decisions/`). Public one-liners:
 | 0015 | Dev tooling: Biome, TypeScript 7, tsdown, Vitest, Changesets, npm ≥ 11 | Biome's floating-promise check covers less than typescript-eslint |
 | 0016 | MVP (Phases 2–6) built before the Phase 1 hardware results; experiments become docs/DEVICE-TESTING.md | First Windows compile and run happen after the code exists |
 | 0017 | Also ship a 32-bit Windows binary (win32-ia32) | One more binary per release |
+| 0018 | Windows cannot close its Hello dialog: no default timeout, `prompt_still_open` instead of stacked dialogs | Timeouts and aborts only stop waiting; one undocumented window-class check |

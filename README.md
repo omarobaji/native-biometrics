@@ -39,7 +39,6 @@ ipcMain.handle("vault:unlock-with-biometrics", async (event) => {
   const result = await biometrics.verify({
     reason: "Unlock your workspace",
     window: BrowserWindow.fromWebContents(event.sender) ?? undefined,
-    timeoutMs: 60_000,
   });
 
   if (result.ok) return { method: "biometrics", unlocked: await vault.unlockWithDeviceKey() };
@@ -79,8 +78,8 @@ CLI: `npx native-biometrics self-check` prints the diagnostic report; `npx nativ
 |---|---|---|
 | `reason` | required | Short text shown in the OS dialog. Translate it. Never put secrets in it. |
 | `window` | none | `BrowserWindow`, native handle `Buffer`, or `bigint` HWND. Owns the dialog on Windows. |
-| `timeoutMs` | `60000` | Cancels the prompt and resolves `timeout`. |
-| `signal` | none | `AbortSignal`; aborting dismisses the prompt and resolves `aborted`. |
+| `timeoutMs` | none | Stop waiting after this many ms and resolve `timeout`. Windows keeps its dialog open until the user closes it (that answer is ignored), so prefer no timeout. See [docs/ERRORS.md](docs/ERRORS.md#windows-keeps-the-dialog-open). |
+| `signal` | none | `AbortSignal`; aborting resolves `aborted` at once. Same caveat: the Windows dialog may stay until the user closes it. |
 | `ifWindowHidden` | `"restore"` | `"restore"`, `"fail"` (`window_unavailable`) or `"unowned"`. |
 | `focusAssist` | `false` | Windows only. Opt-in workaround for the dialog opening behind other windows (v0.2; accepted and logged as unavailable until then). |
 

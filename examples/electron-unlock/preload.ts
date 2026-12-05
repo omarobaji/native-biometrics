@@ -8,4 +8,4 @@ exposeBiometrics({ key: "biometrics" });
 // window.biometrics now has:
 //   isAvailable(): Promise<Availability>
 //   verify({ reason, timeoutMs? }): Promise<VerifyResult>
-//   cancel(): Promise<void>   // dismisses an open prompt, resolves "aborted"
+//   cancel(): Promise<void>   // stops waiting, resolves "aborted" (the Windows dialog may stay)

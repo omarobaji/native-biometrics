@@ -11,6 +11,7 @@ export const RESULT_CODES = [
   "timeout",
   "aborted",
   "already_in_progress",
+  "prompt_still_open",
   "window_unavailable",
   "native_load_failed",
   "helper_failed",

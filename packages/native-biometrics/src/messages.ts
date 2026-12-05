@@ -48,19 +48,24 @@ export const MESSAGES: Record<Simple, MessageEntry> = {
     fix: "Do not show the option. No load is attempted.",
   },
   timeout: {
-    message: "No answer within {timeoutMs} ms; the prompt was canceled.",
-    why: "The user walked away, or the dialog is hidden behind another window.",
-    fix: "Fall back to password. If this happens often, check that `window` is passed, and consider `focusAssist`.",
+    message: "No answer within {timeoutMs} ms; stopped waiting.",
+    why: "The user did not finish the dialog in time. Windows keeps its dialog open until the user closes it; an answer given there now is ignored.",
+    fix: "Fall back to password. Prefer no timeout: with `window` passed, the dialog sits in front of your app and waits for the user.",
   },
   aborted: {
     message: "The verification was aborted by the app.",
     why: "The AbortSignal fired (window closed, logout, navigation) or the app is quitting.",
-    fix: "Nothing to show; the dialog was dismissed.",
+    fix: "Nothing to show. Windows may keep its dialog open until the user closes it; that answer is ignored.",
   },
   already_in_progress: {
     message: "A verification is already in progress.",
     why: "verify() was called again before the previous prompt finished, often a double click.",
     fix: "Disable the button while waiting, or await the first call.",
+  },
+  prompt_still_open: {
+    message: "A Windows Hello dialog from an earlier verification is still open.",
+    why: "An earlier prompt timed out or was aborted. Windows does not close its dialog when an app cancels, so a new prompt would open a second one.",
+    fix: "Show the password field, or ask the user to finish or cancel the open Windows Hello dialog and try again.",
   },
   window_unavailable: {
     message: "The owner window cannot show a prompt.",

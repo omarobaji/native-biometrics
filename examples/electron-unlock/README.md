@@ -18,13 +18,21 @@
 1. Renderer calls `window.biometrics.isAvailable()`. If not available, the biometric button is never shown.
 2. User clicks **Unlock with Windows Hello**. Button switches to "Waiting…" and is disabled (no double prompts).
 3. Main process receives the IPC call, checks the sender is our own window, and calls `verify()` with that window as owner, so the dialog sits on top of the app.
-4. `ok: true` → main unlocks the vault. Anything else → renderer shows the password field with a one-line explanation.
+4. `ok: true` → main unlocks the vault and the renderer shows "Unlocked". Anything else → renderer shows the password field with a one-line explanation.
+5. **Lock again** returns to the unlock screen, like auto-lock would. `Ctrl+R` reloads the window from any state.
+
+Every package event (`prompt.start`, `prompt.end` with its result code, warnings) is printed to the terminal that started the app.
 
 ## What to try
 
 | Action | Expected |
 |---|---|
+| Enter your PIN | "Unlocked"; terminal shows `prompt.end` with `verified` and `owned: true` on `prompt.start` |
+| Enter a wrong PIN | Windows shows its own error and asks again; nothing reaches the app yet |
 | Press Cancel in the Windows Hello dialog | Password field, no message |
+| Try to click the app while the dialog is open | Not possible: an owned dialog is modal, so Windows disables the app window until the dialog closes (like a Save As dialog). The in-app "Cancel and use password" button is only clickable when the dialog is unowned (Windows 10, or no window) |
+| Start with `$env:EXAMPLE_TIMEOUT_MS=5000` and leave the dialog alone | After 5 s: password field with the timeout hint; terminal shows `timeout`. The Windows dialog stays (Windows can't be made to close it); a PIN entered there is ignored |
+| After that timeout, press `Ctrl+R` and click Unlock while the old dialog is still open | Password field with "Close the open Windows Hello window first"; terminal shows `prompt_still_open`, no second dialog |
 | Fail the fingerprint 5 times | "Too many attempts" message, password field |
 | Minimize the window, then trigger auto-lock | Window restores, dialog appears on top |
 | Close the app while the dialog is open | Dialog disappears, app exits cleanly |
