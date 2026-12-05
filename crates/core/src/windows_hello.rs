@@ -116,10 +116,7 @@ impl Authenticator for WindowsAuthenticator {
                 if canceled.load(Ordering::SeqCst) {
                     return;
                 }
-                // A dialog from an earlier verification is still on screen.
-                if OS_PROMPTS_OPEN.load(Ordering::SeqCst) > 0
-                    || owner_raw.is_some_and(owner_has_hello_dialog)
-                {
+                if earlier_dialog_open(owner_raw) {
                     completion.complete(Ok(Verification {
                         outcome: Outcome::PromptStillOpen,
                         owned: owner_raw.is_some(),
@@ -148,19 +145,12 @@ impl Authenticator for WindowsAuthenticator {
                         .lock()
                         .unwrap_or_else(PoisonError::into_inner)
                         .take();
-                    let outcome = if canceled.load(Ordering::SeqCst) {
-                        Err(CoreError::Canceled)
-                    } else {
-                        result
-                            .map_err(os_error)
-                            .and_then(map_outcome)
-                            .map(|outcome| Verification {
-                                outcome,
-                                owned,
-                                window_restored,
-                            })
-                    };
-                    on_done.complete(outcome);
+                    on_done.complete(verification_result(
+                        result,
+                        &canceled,
+                        owned,
+                        window_restored,
+                    ));
                 });
                 if let Err(e) = registered {
                     // The handler will never run, so it cannot count this one as closed.
@@ -232,6 +222,33 @@ fn start_verification(
         }
     }
     UserConsentVerifier::RequestVerificationAsync(&message).map(|op| (op, false))
+}
+
+/// A Windows Hello dialog from an earlier verification is still on screen
+/// (decision 0018). Must run on the WinRT thread, before starting a prompt.
+fn earlier_dialog_open(owner: Option<isize>) -> bool {
+    OS_PROMPTS_OPEN.load(Ordering::SeqCst) > 0 || owner.is_some_and(owner_has_hello_dialog)
+}
+
+/// The caller's answer from what Windows reported. After our own cancel the
+/// caller already has `Canceled` (Completion delivers once); stay consistent.
+fn verification_result(
+    result: windows::core::Result<UserConsentVerificationResult>,
+    canceled: &AtomicBool,
+    owned: bool,
+    window_restored: bool,
+) -> Result<Verification, CoreError> {
+    if canceled.load(Ordering::SeqCst) {
+        return Err(CoreError::Canceled);
+    }
+    result
+        .map_err(os_error)
+        .and_then(map_outcome)
+        .map(|outcome| Verification {
+            outcome,
+            owned,
+            window_restored,
+        })
 }
 
 /// Windows completed (or will never complete) one verification.

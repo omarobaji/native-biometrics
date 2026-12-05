@@ -2,7 +2,7 @@
 
 import path from "node:path";
 import { app, BrowserWindow } from "electron";
-import { createBiometrics } from "native-biometrics";
+import { createBiometrics, type IfWindowHidden } from "native-biometrics";
 import { registerBiometricsIpc } from "native-biometrics/electron";
 import { vault } from "./vault"; // your encrypted store; not part of this example
 
@@ -11,7 +11,15 @@ import { vault } from "./vault"; // your encrypted store; not part of this examp
 // log file; they never contain the reason text or any secret.
 const write = (level: string) => (event: object) =>
   process.stderr.write(`[biometrics] ${level.padEnd(5)} ${JSON.stringify(event)}\n`);
+// Device-test switches (docs/DEVICE-TESTING.md §2). All optional; unset = normal app.
+//   EXAMPLE_ISOLATION=process      run Windows Hello in the helper process (E12)
+//   EXAMPLE_PROMPT_AFTER_MS=8000   main prompts by itself after N ms, like an auto-lock
+//                                  timer; minimize or cover the window meanwhile (E2)
+//   EXAMPLE_HIDDEN=1               start with the window hidden (E3; use with PROMPT_AFTER)
+//   EXAMPLE_IF_HIDDEN=fail         ifWindowHidden for that prompt: restore | fail | unowned
+const env = process.env;
 const biometrics = createBiometrics({
+  isolation: env["EXAMPLE_ISOLATION"] === "process" ? "process" : "none",
   logger: {
     debug: write("debug"),
     info: write("info"),
@@ -26,6 +34,7 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 480,
     height: 640,
+    show: env["EXAMPLE_HIDDEN"] !== "1",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
@@ -54,7 +63,31 @@ app.whenReady().then(() => {
       await vault.unlockWithDeviceKey();
     },
   });
+
+  const promptAfterMs = Number(env["EXAMPLE_PROMPT_AFTER_MS"]);
+  if (promptAfterMs > 0) {
+    setTimeout(() => void promptFromMain(), promptAfterMs);
+  }
 });
+
+// What an auto-lock timer does: the main process asks, whatever state the window is in.
+async function promptFromMain() {
+  const window = mainWindow;
+  if (!window) return;
+  const before = { minimized: window.isMinimized(), visible: window.isVisible() };
+  const ifWindowHidden = (env["EXAMPLE_IF_HIDDEN"] ?? "restore") as IfWindowHidden;
+  const result = await biometrics.verify({
+    reason: "Unlock your workspace",
+    window,
+    ifWindowHidden,
+  });
+  process.stderr.write(
+    `[example] prompt from main: window before=${JSON.stringify(before)} ifWindowHidden=${ifWindowHidden} → ${
+      result.ok ? "verified" : result.code
+    }\n`,
+  );
+  if (!result.ok) process.stderr.write(`${result.error.toString()}\n`);
+}
 
 // A prompt open while the user quits is cancelled and resolves "aborted".
 // Nothing else to do here: the package cleans up on "before-quit".

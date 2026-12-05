@@ -55,11 +55,13 @@ Same through the helper process (isolation `"process"`).
 npm run example:electron
 ```
 
+Test switches (environment variables, see `examples/electron-unlock/main.ts`): `EXAMPLE_TIMEOUT_MS`, `EXAMPLE_PROMPT_AFTER_MS`, `EXAMPLE_HIDDEN`, `EXAMPLE_IF_HIDDEN`, `EXAMPLE_ISOLATION`. Clear them between tests: `Get-ChildItem Env:EXAMPLE_* | Remove-Item`.
+
 | # | Experiment | Steps | Expected |
 |---|---|---|---|
 | E1 | Owned dialog | Click "Unlock with Windows Hello" | Dialog centred on the app window, in front of it |
-| E2 | Minimized owner | Minimize the window, trigger unlock from a tray/menu or a timer | Window restores, dialog in front |
-| E3 | Hidden owner | `show: false` window (edit example) | Window shown, dialog in front; or `window_unavailable` with `ifWindowHidden: "fail"` |
+| E2 | Minimized owner | `$env:EXAMPLE_PROMPT_AFTER_MS=8000`, start, minimize the window within 8 s | Window restores, dialog in front; terminal: `window before={"minimized":true,...}` |
+| E3 | Hidden owner | `$env:EXAMPLE_HIDDEN=1` + `EXAMPLE_PROMPT_AFTER_MS=3000`; then again with `$env:EXAMPLE_IF_HIDDEN="fail"` | Window shown, dialog in front; with `fail`: `window_unavailable` (`hidden`), no dialog |
 | E4 | Cancel | Press Cancel **in the Windows Hello dialog** | Dialog disappears; password field, no message. The app's own "Cancel and use password" button cannot be clicked here: an owned dialog is modal and Windows disables the app window until it closes (seen 2026-12-05). Programmatic cancel of an owned dialog is covered by E5 (timeout, `$env:EXAMPLE_TIMEOUT_MS`) and E6 (quit) |
 | E5 | Timeout | `$env:EXAMPLE_TIMEOUT_MS=5000`, click Unlock, leave the dialog | `timeout` after 5 s and the password field. The dialog stays (decision 0018); a PIN entered there closes it and is ignored. Then `Ctrl+R` + Unlock while it is still open → `prompt_still_open`, no second dialog |
 | E6 | Quit mid-prompt | Close the app while the dialog is open | App exits cleanly; no zombie Electron process (Task Manager). Record whether the dialog disappears with its owner window |
@@ -68,7 +70,7 @@ npm run example:electron
 | E9 | Lockout | Biometric machines only: fail the scan repeatedly | `retries_exhausted`. **Not testable on a PIN-only machine** |
 | E10 | Device busy | Open Settings → Accounts → Sign-in options, then prompt | Record the result (`device_busy`?) |
 | E11 | PIN-only machine | Whole flow on a machine without a sensor | `available: true`; PIN dialog; `verified` |
-| E12 | Helper-owned prompt | Switch the example to `createBiometrics({ isolation: "process" })` | Dialog still owned and in front |
+| E12 | Helper-owned prompt | `$env:EXAMPLE_ISOLATION="process"`, click Unlock | Terminal shows `helper.ready` and `isolation":"process"`; dialog still owned (modal, centred) and in front |
 | E13 | Message length | `--reason` with 60, 120, 250, 500 characters | Record where Windows truncates |
 | E15 | Clean machine | Windows Sandbox without the VC++ redistributable: copy the `.node` + portable Node, run `node -e "console.log(require('./native-biometrics.win32-x64-msvc.node').nativeInfo())"` | Loads; `crtStatic: true` |
 | E16 | Size | `dir npm\win32-*-msvc\*.node` | Release binary < 1.5 MB |

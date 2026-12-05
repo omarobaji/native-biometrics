@@ -34,7 +34,8 @@ Every package event (`prompt.start`, `prompt.end` with its result code, warnings
 | Start with `$env:EXAMPLE_TIMEOUT_MS=5000` and leave the dialog alone | After 5 s: password field with the timeout hint; terminal shows `timeout`. The Windows dialog stays (Windows can't be made to close it); a PIN entered there is ignored |
 | After that timeout, press `Ctrl+R` and click Unlock while the old dialog is still open | Password field with "Close the open Windows Hello window first"; terminal shows `prompt_still_open`, no second dialog |
 | Fail the fingerprint 5 times | "Too many attempts" message, password field |
-| Minimize the window, then trigger auto-lock | Window restores, dialog appears on top |
+| `$env:EXAMPLE_PROMPT_AFTER_MS=8000`, start, minimize the window (simulated auto-lock) | Window restores, dialog appears on top |
+| `$env:EXAMPLE_ISOLATION="process"`, click Unlock | Same behaviour, prompt runs in the helper process (`helper.ready` in the terminal) |
 | Close the app while the dialog is open | Dialog disappears, app exits cleanly |
 | Remove `asarUnpack` and package the app | Password field; log shows `native_load_failed` / `binary_in_asar` |
 
