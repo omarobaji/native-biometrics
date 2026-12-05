@@ -8,8 +8,8 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
+# Least privilege: nothing by default; each job asks for what it needs.
+permissions: {}
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -24,6 +24,8 @@ jobs:
   typescript:
     name: TypeScript · Node ${{ matrix.node }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -49,6 +51,9 @@ jobs:
         run: npm run build:debug
       - name: Tests (mock driver, built package)
         run: npm run test:ts
+      - name: Workflow permissions (least privilege)
+        if: matrix.node == 26
+        run: npm run check:workflows
       - name: Package shape (publint, are-the-types-wrong)
         if: matrix.node == 26
         run: npm run check:package
@@ -56,6 +61,8 @@ jobs:
   rust:
     name: Rust · fmt, clippy, core tests, Windows compile check
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -83,6 +90,8 @@ jobs:
   windows:
     name: Windows · debug build and load
     runs-on: windows-latest
+    permissions:
+      contents: read
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7

@@ -32,6 +32,7 @@
     "typecheck": "npm run typecheck --workspace native-biometrics",
     "check": "npm run lint && npm run typecheck && npm run check:rust && npm test",
     "check:rust": "cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings",
+    "check:workflows": "node scripts/check-workflows.mjs",
     "check:package": "npm run check:package --workspace native-biometrics",
     "smoke:native": "node scripts/smoke-native.mjs",
     "changeset": "changeset",
