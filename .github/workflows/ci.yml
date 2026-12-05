@@ -117,3 +117,19 @@ jobs:
         run: cargo check --workspace --target aarch64-pc-windows-msvc
       - name: cargo check (i686-pc-windows-msvc, 32-bit)
         run: cargo check --workspace --target i686-pc-windows-msvc
+
+  deny:
+    name: Rust · cargo-deny (advisories, licenses, bans, sources)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      # Built from source at a pinned version instead of a third-party action.
+      - name: Install cargo-deny
+        run: cargo install cargo-deny --version 0.22.3 --locked
+      - run: cargo deny check
