@@ -17,3 +17,8 @@ Format is in [RUNBOOK.md](RUNBOOK.md).
 - What I tried: `gh api repos/omarobaji/native-biometrics/code-scanning/alerts`.
 - What failed: HTTP 403 "Resource not accessible by integration".
 - What I need from the owner: glance at Security > Code scanning on the PR; both CodeQL jobs ran green. If the repo has CodeQL "default setup" enabled, disable it, since the advanced workflow `codeql.yml` conflicts with it.
+
+### B-3 · RC2 assumes an HRESULT → result-code mapping that does not exist · 2026-12-06
+- What I tried: searched `crates/` and `packages/` for a mapping; found only `interop_unavailable` (fallback decision) and the generic `unknown` path carrying the raw HRESULT.
+- What failed: RC2's Check asks for table-driven tests for every code in `docs/ERRORS.md` and a doc/code table agreement test, but no such table is defined. Inventing one would assert Windows behaviour I cannot verify (RUNBOOK rule 7).
+- What I need from the owner: decide whether specific HRESULTs (for example E_ACCESSDENIED, device-removed codes) should map to named codes. If yes, list them after checking on a real device (add to MANUAL-WINDOWS-CHECKLIST.md); if no, reword RC2 as done.

@@ -22,3 +22,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: new `Audit` workflow (cargo-audit 0.23.0 pinned, `npm audit --omit=dev --audit-level=high`, `npm audit signatures`; PR on dependency files, weekly, manual); new `CodeQL` workflow (JS/TS + Rust, security-extended); CONTRIBUTING "Triaging an audit failure"; `clippy::undocumented_unsafe_blocks = "deny"` (all 7 blocks already documented).
 - Needs owner: yes (B-2: confirm code-scanning alerts; make sure CodeQL default setup is off; B-1 still open)
 - Next: RC2
+
+## 2026-12-06 (Beirut) · run 3
+- Tasks: RC2 ⚠ partial (47c397c, see BLOCKED.md B-3), RC3 ✅ (b8e5cce)
+- CI: green on 47c397c and b8e5cce (TypeScript 22/24/26, Rust, cargo-deny, cargo-audit, npm audit, CodeQL, Windows)
+- Changed: HRESULT classification now lives in a platform-independent `hresult` module with Linux tests; proptest (1024 cases) checks the completion primitive delivers at most once under random complete/cancel/drop interleavings.
+- Needs owner: yes (B-3 decision; B-1, B-2 still open)
+- Next: RC4
