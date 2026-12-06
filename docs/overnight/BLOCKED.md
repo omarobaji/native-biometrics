@@ -22,3 +22,8 @@ Format is in [RUNBOOK.md](RUNBOOK.md).
 - What I tried: searched `crates/` and `packages/` for a mapping; found only `interop_unavailable` (fallback decision) and the generic `unknown` path carrying the raw HRESULT.
 - What failed: RC2's Check asks for table-driven tests for every code in `docs/ERRORS.md` and a doc/code table agreement test, but no such table is defined. Inventing one would assert Windows behaviour I cannot verify (RUNBOOK rule 7).
 - What I need from the owner: decide whether specific HRESULTs (for example E_ACCESSDENIED, device-removed codes) should map to named codes. If yes, list them after checking on a real device (add to MANUAL-WINDOWS-CHECKLIST.md); if no, reword RC2 as done.
+
+### B-4 · RC5 needs a deliberate panic in non-test code · 2026-12-06
+- What I tried: read `crates/node/src/lib.rs` and `crates/core/src/mock.rs`. A panic caught by `#[napi(catch_unwind)]` has to happen synchronously inside `availability`/`start_verify`, i.e. in the mock authenticator, which is feature-gated (`mock`) but not `#[cfg(test)]`. A panic on the mock's worker thread would not be caught and the promise would never settle.
+- What failed: nothing was built. It needs a `panic!` (denied by `[workspace.lints.clippy]`) in non-test code, which RUNBOOK hard limit 6 forbids, and working around the lint another way would weaken it.
+- What I need from the owner: a decision. Option A: allow one narrowly scoped `#[allow(clippy::panic)]` on a `mock`-feature-only hook (e.g. a `panic` mock outcome), documented as test infrastructure. Option B: reword RC5 to a Rust-level `catch_unwind` test in `crates/node` instead. Once decided, RC5 is about 30 lines plus a TS test in `native-mock.test.ts`.

@@ -36,3 +36,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: mock authenticator now exposes `active_workers()` and wakes its worker on cancel, so tests prove no thread is left after result, cancel or drop; CI runs `cargo doc` with `-D warnings` and core has `#![warn(missing_docs)]`.
 - Needs owner: yes (B-1, B-2, B-3 still open)
 - Next: RC5 (needs a scripted panic path through napi; larger, left for its own run)
+
+## 2026-12-06 (Beirut) · run 5
+- Tasks: RC7 ✅ (8951fc5), RC8 ✅ (8951fc5), RC5 ⚠ blocked (see BLOCKED.md B-4)
+- CI: green on 8951fc5 (TypeScript 22/24/26, Rust, MSRV, cargo-machete, cargo-deny, cargo-audit, npm audit, CodeQL, Windows)
+- Changed: new CI jobs `msrv` (`cargo +1.88 check --workspace --all-features --locked`, passes: the declared MSRV is real) and `machete` (cargo-machete 0.9.1, no unused dependencies).
+- Needs owner: yes (B-4 decision; B-1, B-2, B-3 still open)
+- Next: RC9 (needs the text of decision 0018, which is in the gitignored `local/` folder; the code comments only cite it), then TS1
