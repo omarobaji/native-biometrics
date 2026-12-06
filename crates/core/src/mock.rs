@@ -229,10 +229,13 @@ mod tests {
     }
 
     #[test]
-    fn dropping_the_authenticator_mid_flight_delivers_one_result_and_releases_the_thread() {
+    fn dropping_the_authenticator_handle_mid_flight_still_delivers_one_result_and_releases_the_thread()
+     {
+        // The mock has no `Drop` of its own: this proves a dropped handle neither
+        // loses nor duplicates the in-flight result, and the worker ends.
         let mock = MockAuthenticator::new();
         let probe = mock.clone();
-        slow(&mock, 50);
+        slow(&mock, 500);
         let (pending, rx) = verify_blocking(&mock, request(None));
         assert_eq!(probe.active_workers(), 1);
         drop(mock);
@@ -260,7 +263,7 @@ mod tests {
     #[test]
     fn many_in_flight_requests_each_deliver_once_and_leave_no_threads() {
         let mock = MockAuthenticator::new();
-        slow(&mock, 400);
+        slow(&mock, 2_000);
         let runs: Vec<_> = (0..8)
             .map(|_| verify_blocking(&mock, request(None)))
             .collect();

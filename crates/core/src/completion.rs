@@ -93,21 +93,27 @@ mod tests {
     mod properties {
         use super::*;
         use proptest::prelude::*;
+        use std::sync::mpsc;
+        use std::time::Duration;
+
+        /// Value the "cancel" party delivers; `Complete` values stay below it, so
+        /// a delivered value says which party won.
+        const CANCELED: u32 = u32::MAX;
 
         /// One step a racing party can take against a completion.
         #[derive(Debug, Clone, Copy)]
         enum Step {
-            /// The OS finished.
+            /// The OS finished with this value (always below `CANCELED`).
             Complete(u32),
-            /// The caller canceled (also delivers a terminal value).
+            /// The caller canceled: delivers `CANCELED` if nothing was delivered yet.
             Cancel,
-            /// A handle was dropped without delivering.
+            /// This party drops its handle now and takes no further steps.
             Drop,
         }
 
         fn step() -> impl Strategy<Value = Step> {
             prop_oneof![
-                any::<u32>().prop_map(Step::Complete),
+                (0..CANCELED).prop_map(Step::Complete),
                 Just(Step::Cancel),
                 Just(Step::Drop),
             ]
@@ -116,9 +122,12 @@ mod tests {
         proptest! {
             #![proptest_config(ProptestConfig::with_cases(1024))]
 
-            /// Whatever the interleaving of complete / cancel / drop across
-            /// handles and threads, the callback runs at most once, with the
-            /// value of the first delivery, and exactly once if any party delivers.
+            /// Whatever the interleaving of complete / cancel / early-drop across
+            /// handles and threads: the callback runs at most once, exactly once
+            /// if some party tries to deliver, with the value of the one party
+            /// that was told it delivered, and every thread finishes (no deadlock).
+            /// This models the primitive only; real cancel and shutdown are tested
+            /// at the authenticator level in `mock.rs`.
             #[test]
             fn callback_runs_at_most_once_under_random_interleavings(
                 plan in proptest::collection::vec(proptest::collection::vec(step(), 0..6), 1..6),
@@ -128,40 +137,55 @@ mod tests {
                 let completion = Completion::new(move |v: u32| {
                     sink.lock().unwrap_or_else(PoisonError::into_inner).push(v);
                 });
-                let any_delivery = plan
-                    .iter()
-                    .flatten()
-                    .any(|s| matches!(s, Step::Complete(_) | Step::Cancel));
+                // A party reaches its first Complete/Cancel unless it drops before it.
+                let any_delivery = plan.iter().any(|steps| {
+                    steps
+                        .iter()
+                        .take_while(|s| !matches!(s, Step::Drop))
+                        .any(|s| matches!(s, Step::Complete(_) | Step::Cancel))
+                });
 
-                let handles: Vec<_> = plan
-                    .into_iter()
-                    .map(|steps| {
-                        let handle = completion.clone();
-                        std::thread::spawn(move || {
-                            let mut delivered = 0_usize;
-                            for s in steps {
-                                match s {
-                                    Step::Complete(v) => delivered += usize::from(handle.complete(v)),
-                                    Step::Cancel => delivered += usize::from(handle.complete(u32::MAX)),
-                                    Step::Drop => {}
-                                }
+                let (tx, rx) = mpsc::channel();
+                let parties = plan.len();
+                for steps in plan {
+                    let handle = completion.clone();
+                    let tx = tx.clone();
+                    std::thread::spawn(move || {
+                        let mut won: Vec<u32> = Vec::new();
+                        for s in steps {
+                            let (value, delivered) = match s {
+                                Step::Complete(v) => (v, handle.complete(v)),
+                                Step::Cancel => (CANCELED, handle.complete(CANCELED)),
+                                Step::Drop => break,
+                            };
+                            if delivered {
+                                won.push(value);
                             }
-                            drop(handle);
-                            delivered
-                        })
-                    })
-                    .collect();
-                let delivered: usize = handles.into_iter().map(|h| h.join().unwrap_or(0)).sum();
+                        }
+                        drop(handle);
+                        // The receiver may be gone if the test already failed.
+                        let _ = tx.send(won);
+                    });
+                }
+                drop(tx);
+
+                let mut winners: Vec<u32> = Vec::new();
+                for _ in 0..parties {
+                    // A deadlock shows up as a timeout instead of a hung test run.
+                    let won = rx.recv_timeout(Duration::from_secs(10));
+                    prop_assert!(won.is_ok(), "a party did not finish (deadlock?)");
+                    winners.extend(won.unwrap_or_default());
+                }
 
                 let seen = seen.lock().unwrap_or_else(PoisonError::into_inner);
                 prop_assert!(seen.len() <= 1, "callback ran {} times", seen.len());
-                prop_assert_eq!(seen.len(), delivered);
                 prop_assert_eq!(seen.len() == 1, any_delivery);
+                prop_assert_eq!(&winners, &*seen, "the delivered value is the winner's");
                 prop_assert_eq!(completion.is_pending(), !any_delivery);
             }
 
             /// A completion that is never delivered never runs its callback,
-            /// and dropping the last handle does not deadlock.
+            /// however many handles are dropped.
             #[test]
             fn dropped_without_delivery_never_calls_back(handles in 1_usize..8) {
                 let calls = Arc::new(AtomicUsize::new(0));

@@ -8,17 +8,51 @@
 //   3. no `pull_request_target` trigger
 //   4. no `secrets.` reference in a workflow triggered by `pull_request`
 //      (GITHUB_TOKEN is not a secret reference and is allowed)
+//   5. no `write-all`, no `secrets: inherit`, and no `<scope>: write` permission
+//      except the allow-list below (CodeQL uploads results with security-events)
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const dir = fileURLToPath(new URL("../.github/workflows/", import.meta.url));
 
+/** Write scopes a workflow may ask for; anything else needs a deliberate edit here. */
+export const ALLOWED_WRITE_SCOPES = new Set(["security-events"]);
+
+/** Removes a trailing YAML comment, leaving `#` inside quotes alone. */
+export function stripComment(line) {
+  let quote = null;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (quote) {
+      if (c === quote) quote = null;
+    } else if (c === '"' || c === "'") {
+      quote = c;
+    } else if (c === "#" && (i === 0 || /\s/.test(line[i - 1]))) {
+      return line.slice(0, i);
+    }
+  }
+  return line;
+}
+
 /** @param {string} name @param {string} text @returns {string[]} */
 export function checkWorkflow(name, text) {
   const problems = [];
   const lines = text.split(/\r?\n/);
-  const code = lines.map((l) => l.replace(/(^|\s)#.*$/, ""));
+  const code = lines.map(stripComment);
+
+  if (code.some((l) => /^\s*permissions:\s*write-all\b/.test(l))) {
+    problems.push(`${name}: \`permissions: write-all\` is not allowed`);
+  }
+  if (code.some((l) => /^\s*secrets:\s*inherit\b/.test(l))) {
+    problems.push(`${name}: \`secrets: inherit\` is not allowed`);
+  }
+  for (const l of code) {
+    const m = /^\s+([a-z-]+):\s*write\s*$/.exec(l);
+    if (m && !ALLOWED_WRITE_SCOPES.has(m[1])) {
+      problems.push(`${name}: \`${m[1]}: write\` permission is not on the allow-list`);
+    }
+  }
 
   if (!code.some((l) => /^permissions:\s*\{\s*\}\s*$/.test(l))) {
     problems.push(`${name}: top-level \`permissions: {}\` is missing`);

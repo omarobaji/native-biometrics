@@ -32,11 +32,13 @@ describe("selfCheck", () => {
     expect(report.availability.error?.code).toBe("not_configured");
   });
 
-  it("reports a failed binary load in `binary.error` without throwing", async () => {
+  it("reports unavailable with the load failure when the binary cannot load", async () => {
     const report = await selfCheck({
       client: createMockBiometrics({ availability: "native_load_failed" }),
     });
     expect(report.availability.available).toBe(false);
+    expect(report.availability.reason).toBe("native_load_failed");
+    expect(report.availability.error?.code).toBe("native_load_failed");
   });
 
   it("uses a fresh default client when none is given, and never throws on this platform", async () => {
@@ -67,14 +69,12 @@ describe("selfCheck", () => {
   });
 
   it("survives a driver whose info() throws", async () => {
-    const base = createMockBiometrics();
     const driver = {
       info: async (): Promise<never> => {
         throw new Error("info exploded");
       },
     } as unknown as Driver;
     const client = new Client(normalizeConfig({ isolation: "none" }), () => driver);
-    expect(base.isolation).toBe("none");
     const report = await selfCheck({ client });
     expect(report.binary.loaded).toBe(false);
     expect(report.binary.error?.message).toContain("info exploded");

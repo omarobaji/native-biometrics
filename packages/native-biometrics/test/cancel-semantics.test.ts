@@ -1,6 +1,9 @@
-// Decision 0018 at the client level: Windows ignores cancel and keeps its Hello
-// dialog open, so timeout and abort only mean "stopped waiting". These tests use
-// a fake driver that behaves that way (the shipped mock honours cancel).
+// Decision 0018 at the client level. The decision (per ARCHITECTURE.md §10) holds
+// that Windows ignores cancel and keeps its Hello dialog open, so timeout and
+// abort only mean "stopped waiting". These tests script a fake driver that
+// behaves that way (the shipped mock honours cancel) and prove the CLIENT's
+// policy only. They do not prove Windows behaviour or the native core's
+// `prompt_still_open` detection: that needs a device (MANUAL-WINDOWS-CHECKLIST.md).
 // Each test name carries the scenario IDs it covers (design/SCENARIOS.md: R5 abort,
 // R6 timeout, W7 single flight, E4/E5 cancel is ignored and the reply arrives late).
 import { describe, expect, it, vi } from "vitest";
@@ -34,7 +37,7 @@ class StickyDialogDriver implements Driver {
     return { id, result };
   }
 
-  /** Windows ignores IAsyncInfo::Cancel: record the call, change nothing (E4). */
+  /** Models decision 0018 (cancel is ignored): record the call, change nothing (E4). */
   cancel(id: number): void {
     this.cancels.push(id);
   }
