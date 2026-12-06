@@ -28,6 +28,8 @@ Markdown version of the design canvas. Every scenario the package must handle, w
 | L5 | Antivirus quarantines the `.node` file | OS |
 | L6 | Load hangs or fails → isolation mode + watchdog | Package |
 
+Tests: L1, L3, L4, L5 are covered by `packages/native-biometrics/test/loader.test.ts` (the "import-never-throws matrix" block: missing binary, wrong platform or CPU, wrong arch, corrupted file, ABI mismatch, file inside `app.asar`, blocked load, wrong export shape; each row also runs through the in-process driver). L6 is covered by `test/process.test.ts`. L2 (static CRT) is checked by the DLL import gate in `binaries.yml` and by manual row M12.
+
 ### Stage 2 — Check (can this machine prompt right now?)
 | ID | Scenario | Owner |
 |---|---|---|
