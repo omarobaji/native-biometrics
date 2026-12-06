@@ -4,6 +4,8 @@
 //! Hello on Windows, [`UnsupportedAuthenticator`] elsewhere (macOS in v1).
 //! Every call is non-blocking and delivers exactly one result to its callback.
 
+#![warn(missing_docs)]
+
 mod authenticator;
 #[cfg(any(windows, test, feature = "mock"))]
 mod completion;
