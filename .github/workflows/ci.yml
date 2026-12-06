@@ -137,3 +137,35 @@ jobs:
       - name: Install cargo-deny
         run: cargo install cargo-deny --version 0.22.3 --locked
       - run: cargo deny check
+
+  msrv:
+    name: Rust · MSRV (1.88)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      # Must match `rust-version` in Cargo.toml. The pinned toolchain in
+      # rust-toolchain.toml is bypassed on purpose by `cargo +1.88`.
+      - name: Install MSRV toolchain
+        run: rustup toolchain install 1.88 --profile minimal
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo check (MSRV)
+        run: cargo +1.88 check --workspace --all-features --locked
+
+  machete:
+    name: Rust · unused dependencies (cargo-machete)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      # Built from source at a pinned version instead of a third-party action.
+      - name: Install cargo-machete
+        run: cargo install cargo-machete --version 0.9.1 --locked
+      - run: cargo machete

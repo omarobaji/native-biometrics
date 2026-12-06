@@ -6,7 +6,7 @@ members = ["crates/core", "crates/node"]
 version = "0.0.0"
 edition = "2024"
 # Lowest Rust that napi-rs v3 supports. CI builds with the pinned toolchain in
-# rust-toolchain.toml; an MSRV job is planned for Phase 7.
+# rust-toolchain.toml; the `msrv` CI job checks it with `cargo +1.88 check`.
 rust-version = "1.88"
 license = "MIT"
 repository = "https://github.com/omarobaji/native-biometrics"
