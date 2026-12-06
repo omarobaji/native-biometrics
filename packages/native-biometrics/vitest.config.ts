@@ -7,6 +7,8 @@ const config: ViteUserConfig = defineConfig({
     // Tests never touch the real OS prompt; they run on any OS (PLAN.md §19).
     environment: "node",
     passWithNoTests: false,
+    // Type-level tests (*.test-d.ts) lock the public TypeScript surface (TS4).
+    typecheck: { enabled: true, include: ["test/**/*.test-d.ts"] },
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
