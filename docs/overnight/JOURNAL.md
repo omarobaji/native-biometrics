@@ -43,3 +43,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: new CI jobs `msrv` (`cargo +1.88 check --workspace --all-features --locked`, passes: the declared MSRV is real) and `machete` (cargo-machete 0.9.1, no unused dependencies).
 - Needs owner: yes (B-4 decision; B-1, B-2, B-3 still open)
 - Next: RC9 (needs the text of decision 0018, which is in the gitignored `local/` folder; the code comments only cite it), then TS1
+
+## 2026-12-06 (Beirut) · run 6
+- Tasks: RC9 ✅ (fad50f0), TS1 ⚠ partial (381272f, 34ebdfe; see BLOCKED.md B-5)
+- CI: green on 34ebdfe (TypeScript 22/24/26, Rust fmt/clippy/tests, MSRV, machete, cargo-deny, cargo-audit, npm audit, CodeQL JS/TS, Windows); CodeQL Rust was still running at the last read and was green on every earlier commit. 381272f was red on the Windows job (my self-check test assumed no binary; fixed in 34ebdfe, attempt 2 of 3 for that commit's tests).
+- Changed: 7 tests prove Windows-style "cancel is ignored" behaviour (late verified ignored and logged, single flight released, stale dialog gives `prompt_still_open`, no default timeout); coverage tooling and 38 more tests (driver, wire protocol, self-check): lines 77→85%, branches 67→81%.
+- Needs owner: yes (B-5: how to count `helper.ts`; B-1..B-4 still open)
+- Next: TS1 after B-5 decision, else TS2
