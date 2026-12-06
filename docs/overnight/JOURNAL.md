@@ -57,3 +57,11 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: RC3 proptest now asserts the winner's value, models cancel/drop distinctly and has a deadlock timeout; RC4 drop test renamed to what it proves and made slower-runner safe; `check-workflows` rejects `write-all`, `secrets: inherit` and non-allow-listed write scopes and has 9 self-tests; RC9 wording no longer claims hand verification; stray 644→755 mode on `bin/native-biometrics.cjs` reverted.
 - Needs owner: yes (B-1..B-5, see BLOCKED.md)
 - Next: TS1 after B-5, else TS2
+
+## 2026-12-07 (Beirut) · run 8 (interactive, owner decisions B-3/B-4/B-5)
+- Tasks: RC5 ✅ (5fc5eaa), TS1 ✅ (5fc5eaa), RC2b added (needs-device, M15), B-3/B-4/B-5 resolved.
+- CI: green on 5fc5eaa (TypeScript 22/24/26 incl. the new coverage gate on 26, Rust incl. native-mock on Linux, MSRV, machete, deny, audit, npm audit, CodeQL JS/TS, Windows); CodeQL Rust was still running at the last read.
+- Changed: a deliberate, `mock`-feature-only panic proves a Rust panic reaches JS as a structured `unknown` error and the binding keeps working; the helper process logic is now in a tested `helper-core.ts`; coverage is gated in CI at 90/85 (actual 92.5/87.3) and uploaded as an artifact.
+- Needs owner: yes (B-1, B-2, B-6; device run M1-M15)
+- Next: TS2
+

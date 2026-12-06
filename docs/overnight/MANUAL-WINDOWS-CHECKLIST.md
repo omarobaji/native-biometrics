@@ -25,3 +25,4 @@ to check and why it matters.
 | M12 | Packaged app, clean machine | Install the packaged build on a machine with no VC++ redistributable | Loads (static CRT) | |
 | M13 | Process isolation | `--isolation process`, kill the helper mid-prompt | Typed `helper_*` result, app survives | |
 | M14 | Antivirus | Run on a machine with Defender real-time protection | Binary loads; no quarantine | |
+| M15 | Collect raw HRESULTs (decision B-3: named codes) | On each failing scenario (M5 not enrolled, M6 lockout, M7 RDP, M8 VM, M11 lock mid-prompt, Hello disabled by policy, fingerprint reader unplugged mid-prompt) run `npm run test:device` and record `details.hresult` and `details.osMessage` from the `unknown` result | A table of scenario → HRESULT → OS message. Do not guess values; RC2b maps only what is observed here | |
