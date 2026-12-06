@@ -12,3 +12,8 @@ Format is in [RUNBOOK.md](RUNBOOK.md).
 - What I tried: `gh api repos/{actions/checkout,actions/setup-node,actions/upload-artifact,Swatinem/rust-cache}/git/matching-refs/tags/...` to find the commit SHAs.
 - What failed: HTTP 403, GitHub access in a scheduled run is scoped to omarobaji/native-biometrics only; other repositories are not readable.
 - What I need from the owner: either run `gh api` for those four tags yourself (or in an interactive session) and paste the SHAs, or add a scheduled-task environment that can read public repos. SC1 is otherwise a mechanical edit plus the Check grep.
+
+### B-2 · Cannot read code-scanning alerts to confirm "no unresolved alerts at medium+" (SC5) · 2026-12-06
+- What I tried: `gh api repos/omarobaji/native-biometrics/code-scanning/alerts`.
+- What failed: HTTP 403 "Resource not accessible by integration".
+- What I need from the owner: glance at Security > Code scanning on the PR; both CodeQL jobs ran green. If the repo has CodeQL "default setup" enabled, disable it, since the advanced workflow `codeql.yml` conflicts with it.

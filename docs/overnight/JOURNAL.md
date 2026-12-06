@@ -15,3 +15,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: CODEOWNERS; workflows now `permissions: {}` with per-job `contents: read` and a `check:workflows` gate (scripts/check-workflows.mjs); `deny.toml` + cargo-deny CI job (validated locally with cargo-deny 0.22.3, all four checks ok).
 - Needs owner: yes (SHAs for SC1, B-1)
 - Next: SC4
+
+## 2026-12-06 (Beirut) · run 2
+- Tasks: SC4 ✅ (10d6a90), SC5 ✅ (2024f86), RC1 ✅ (5fd04e3)
+- CI: green on 5fd04e3 (TypeScript 22/24/26, Rust, cargo-deny, cargo-audit, npm audit, CodeQL JS/TS and Rust, Windows)
+- Changed: new `Audit` workflow (cargo-audit 0.23.0 pinned, `npm audit --omit=dev --audit-level=high`, `npm audit signatures`; PR on dependency files, weekly, manual); new `CodeQL` workflow (JS/TS + Rust, security-extended); CONTRIBUTING "Triaging an audit failure"; `clippy::undocumented_unsafe_blocks = "deny"` (all 7 blocks already documented).
+- Needs owner: yes (B-2: confirm code-scanning alerts; make sure CodeQL default setup is off; B-1 still open)
+- Next: RC2
