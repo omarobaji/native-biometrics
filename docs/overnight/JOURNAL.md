@@ -65,3 +65,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Needs owner: yes (B-1, B-2, B-6; device run M1-M15)
 - Next: TS2
 
+
+## 2026-12-07 (Beirut) · run 9
+- Tasks: TS2 ✅ (962c896), TS3 ✅ (97450a6), TS4 ✅ (5ea42da)
+- CI: green on 5ea42da (TypeScript 22/24/26, Rust fmt/clippy/tests, MSRV, machete, deny, audit, npm audit, CodeQL JS/TS, Windows); CodeQL Rust was still running at the last read, green on every earlier commit. 962c896's Windows and CodeQL Rust jobs were cancelled by the next push, so TS2 is verified on the later commits that contain it.
+- Changed: tests only, no behaviour change. Error contract is checked in both directions with anchors; 17 ways the native binary can fail to load each resolve to a typed result (also through the driver); the public TypeScript surface and runtime export names are locked (`vitest` typecheck mode is now on for `*.test-d.ts`). New manual row M16 (real Windows load-failure messages).
+- Needs owner: yes (B-1, B-2, B-6 still open; M16 added to the device run)
+- Next: TS5
