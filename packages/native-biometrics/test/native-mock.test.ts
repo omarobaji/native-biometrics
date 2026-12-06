@@ -92,6 +92,37 @@ describe.skipIf(!built)("real binding, mock authenticator", () => {
     }
   });
 
+  // RC5 / panic boundary: a Rust panic inside the binding must reach JS as a
+  // structured result, never crash the process (CONTRIBUTING rule 2).
+  it("a panic inside startVerify resolves as a structured error and the binding keeps working", async () => {
+    const { client, binding } = clientWithMockBinding();
+    binding.mockConfigure("available", "panic", 0);
+    const result = await client.verify({ reason: "Unlock" });
+    expect(result).toMatchObject({ ok: false, code: "unknown" });
+    if (!result.ok) {
+      expect(result.error).toMatchObject({ name: "BiometricError", code: "unknown" });
+      expect(result.error.why).not.toBe("");
+      expect(result.error.fix).not.toBe("");
+      expect(result.error.docsUrl).toMatch(/#unknown$/);
+    }
+    // The hook is one-shot: the next call behaves normally, so nothing is left poisoned.
+    binding.mockConfigure("available", "verified", 0);
+    await expect(client.verify({ reason: "Unlock" })).resolves.toEqual({ ok: true });
+  });
+
+  it("a panic inside availability resolves as a structured answer, never a rejection", async () => {
+    const { client, binding } = clientWithMockBinding();
+    binding.mockConfigure("panic", "verified", 0);
+    const answer = await client.isAvailable();
+    expect(answer.available).toBe(false);
+    if (!answer.available) {
+      expect(answer.error).toMatchObject({ name: "BiometricError" });
+      expect(answer.error.code).not.toBe("");
+    }
+    binding.mockConfigure("available", "verified", 0);
+    await expect(client.isAvailable()).resolves.toMatchObject({ available: true });
+  });
+
   it("window problems from the core become window_unavailable with the reason", async () => {
     const { client, binding } = clientWithMockBinding();
     binding.mockConfigure("available", "window_minimized", 0);

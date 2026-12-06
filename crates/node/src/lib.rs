@@ -195,6 +195,10 @@ pub fn cancel(id: u32) -> bool {
 /// name, `os_error`, `window_destroyed`, `window_minimized`, `window_hidden`,
 /// `internal`. `delayMs`: simulated time at the sensor.
 ///
+/// Either name may also be `panic`: the very next `availability()` or
+/// `startVerify()` call then panics inside the binding, to prove the panic
+/// boundary turns it into a JavaScript error (RC5). One-shot.
+///
 /// # Errors
 /// Unknown `availability` or `outcome` name.
 #[cfg(feature = "mock")]
@@ -345,6 +349,7 @@ fn to_native_error(error: &CoreError) -> NativeError {
 
 #[cfg(feature = "mock")]
 mod mock {
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, LazyLock};
     use std::time::Duration;
 
@@ -355,7 +360,21 @@ mod mock {
 
     static MOCK: LazyLock<MockAuthenticator> = LazyLock::new(MockAuthenticator::new);
 
+    /// Set by `configure("panic", ...)`; consumed by the next `authenticator()` call.
+    static PANIC_NEXT: AtomicBool = AtomicBool::new(false);
+
+    /// Test infrastructure for RC5 (decision B-4, option A): a deliberate panic,
+    /// compiled only with the `mock` feature, so a test can prove the napi panic
+    /// boundary turns it into a JavaScript error instead of crashing the process.
+    #[allow(clippy::panic)]
+    fn scripted_panic() -> ! {
+        panic!("scripted mock panic (RC5)");
+    }
+
     pub(crate) fn authenticator() -> Arc<dyn Authenticator> {
+        if PANIC_NEXT.swap(false, Ordering::SeqCst) {
+            scripted_panic();
+        }
         Arc::new(MOCK.clone())
     }
 
@@ -366,6 +385,21 @@ mod mock {
         hresult: Option<i32>,
         os_message: Option<String>,
     ) -> napi::Result<()> {
+        if availability == "panic" || outcome == "panic" {
+            PANIC_NEXT.store(true, Ordering::SeqCst);
+        }
+        let (availability, outcome) = (
+            if availability == "panic" {
+                "available"
+            } else {
+                availability
+            },
+            if outcome == "panic" {
+                "verified"
+            } else {
+                outcome
+            },
+        );
         let os = || {
             CoreError::Os(OsError {
                 code: hresult.unwrap_or(-2_147_467_259), // 0x80004005 E_FAIL
