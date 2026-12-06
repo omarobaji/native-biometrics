@@ -29,3 +29,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: HRESULT classification now lives in a platform-independent `hresult` module with Linux tests; proptest (1024 cases) checks the completion primitive delivers at most once under random complete/cancel/drop interleavings.
 - Needs owner: yes (B-3 decision; B-1, B-2 still open)
 - Next: RC4
+
+## 2026-12-06 (Beirut) · run 4
+- Tasks: RC4 ✅ (85d7b9a), RC6 ✅ (f613b96)
+- CI: green on f613b96 (TypeScript 22/24/26, Rust, cargo-deny, cargo-audit, npm audit, CodeQL, Windows)
+- Changed: mock authenticator now exposes `active_workers()` and wakes its worker on cancel, so tests prove no thread is left after result, cancel or drop; CI runs `cargo doc` with `-D warnings` and core has `#![warn(missing_docs)]`.
+- Needs owner: yes (B-1, B-2, B-3 still open)
+- Next: RC5 (needs a scripted panic path through napi; larger, left for its own run)
