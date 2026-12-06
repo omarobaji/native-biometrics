@@ -30,3 +30,6 @@ windows = { version = "0.101", features = [
 [features]
 # Phase 2: a scriptable MockAuthenticator for tests on any OS.
 mock = []
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
