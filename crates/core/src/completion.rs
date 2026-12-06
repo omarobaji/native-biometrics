@@ -89,4 +89,92 @@ mod tests {
         assert_eq!(calls.load(Ordering::SeqCst), 1);
         assert!(!completion.is_pending());
     }
+
+    mod properties {
+        use super::*;
+        use proptest::prelude::*;
+
+        /// One step a racing party can take against a completion.
+        #[derive(Debug, Clone, Copy)]
+        enum Step {
+            /// The OS finished.
+            Complete(u32),
+            /// The caller canceled (also delivers a terminal value).
+            Cancel,
+            /// A handle was dropped without delivering.
+            Drop,
+        }
+
+        fn step() -> impl Strategy<Value = Step> {
+            prop_oneof![
+                any::<u32>().prop_map(Step::Complete),
+                Just(Step::Cancel),
+                Just(Step::Drop),
+            ]
+        }
+
+        proptest! {
+            #![proptest_config(ProptestConfig::with_cases(1024))]
+
+            /// Whatever the interleaving of complete / cancel / drop across
+            /// handles and threads, the callback runs at most once, with the
+            /// value of the first delivery, and exactly once if any party delivers.
+            #[test]
+            fn callback_runs_at_most_once_under_random_interleavings(
+                plan in proptest::collection::vec(proptest::collection::vec(step(), 0..6), 1..6),
+            ) {
+                let seen = Arc::new(Mutex::new(Vec::<u32>::new()));
+                let sink = Arc::clone(&seen);
+                let completion = Completion::new(move |v: u32| {
+                    sink.lock().unwrap_or_else(PoisonError::into_inner).push(v);
+                });
+                let any_delivery = plan
+                    .iter()
+                    .flatten()
+                    .any(|s| matches!(s, Step::Complete(_) | Step::Cancel));
+
+                let handles: Vec<_> = plan
+                    .into_iter()
+                    .map(|steps| {
+                        let handle = completion.clone();
+                        std::thread::spawn(move || {
+                            let mut delivered = 0_usize;
+                            for s in steps {
+                                match s {
+                                    Step::Complete(v) => delivered += usize::from(handle.complete(v)),
+                                    Step::Cancel => delivered += usize::from(handle.complete(u32::MAX)),
+                                    Step::Drop => {}
+                                }
+                            }
+                            drop(handle);
+                            delivered
+                        })
+                    })
+                    .collect();
+                let delivered: usize = handles.into_iter().map(|h| h.join().unwrap_or(0)).sum();
+
+                let seen = seen.lock().unwrap_or_else(PoisonError::into_inner);
+                prop_assert!(seen.len() <= 1, "callback ran {} times", seen.len());
+                prop_assert_eq!(seen.len(), delivered);
+                prop_assert_eq!(seen.len() == 1, any_delivery);
+                prop_assert_eq!(completion.is_pending(), !any_delivery);
+            }
+
+            /// A completion that is never delivered never runs its callback,
+            /// and dropping the last handle does not deadlock.
+            #[test]
+            fn dropped_without_delivery_never_calls_back(handles in 1_usize..8) {
+                let calls = Arc::new(AtomicUsize::new(0));
+                let counter = Arc::clone(&calls);
+                let completion = Completion::new(move |_: u32| {
+                    counter.fetch_add(1, Ordering::SeqCst);
+                });
+                let clones: Vec<_> = (0..handles).map(|_| completion.clone()).collect();
+                drop(clones);
+                prop_assert!(completion.is_pending());
+                drop(completion);
+                prop_assert_eq!(calls.load(Ordering::SeqCst), 0);
+            }
+        }
+    }
 }

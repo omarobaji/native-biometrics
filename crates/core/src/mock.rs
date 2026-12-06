@@ -1,6 +1,7 @@
 //! A scriptable authenticator for tests on any OS (feature `mock`).
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::Duration;
 
 use crate::authenticator::{
@@ -34,6 +35,16 @@ impl Default for MockScript {
 #[derive(Debug, Default, Clone)]
 pub struct MockAuthenticator {
     script: Arc<Mutex<MockScript>>,
+    workers: Arc<AtomicUsize>,
+}
+
+/// Counts a running worker thread; decrements when the thread ends, even by panic.
+struct WorkerGuard(Arc<AtomicUsize>);
+
+impl Drop for WorkerGuard {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 impl MockAuthenticator {
@@ -46,6 +57,13 @@ impl MockAuthenticator {
     /// Replaces the script for subsequent calls.
     pub fn set_script(&self, script: MockScript) {
         *self.script.lock().unwrap_or_else(PoisonError::into_inner) = script;
+    }
+
+    /// Number of simulated-delay worker threads still running. Tests use it to
+    /// assert that nothing is left behind after a result, a cancel or a drop.
+    #[must_use]
+    pub fn active_workers(&self) -> usize {
+        self.workers.load(Ordering::SeqCst)
     }
 
     fn script(&self) -> MockScript {
@@ -78,11 +96,34 @@ impl Authenticator for MockAuthenticator {
         }
 
         let worker = completion.clone();
+        let (wake, asleep) = mpsc::channel::<()>();
+        let wake = Mutex::new(wake);
+        self.workers.fetch_add(1, Ordering::SeqCst);
+        let guard = WorkerGuard(Arc::clone(&self.workers));
         std::thread::spawn(move || {
-            std::thread::sleep(script.delay);
-            worker.complete(result);
+            let _guard = guard;
+            // A cancel wakes the worker at once. Dropping the handle without
+            // canceling does not cancel: the worker still waits out the delay.
+            let started = std::time::Instant::now();
+            match asleep.recv_timeout(script.delay) {
+                Ok(()) => {}
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    worker.complete(result);
+                }
+                Err(mpsc::RecvTimeoutError::Disconnected) => {
+                    std::thread::sleep(script.delay.saturating_sub(started.elapsed()));
+                    worker.complete(result);
+                }
+            }
         });
-        PendingVerification::new(move || completion.complete(Err(CoreError::Canceled)))
+        PendingVerification::new(move || {
+            let canceled = completion.complete(Err(CoreError::Canceled));
+            if canceled {
+                // The worker may already be gone; that is fine.
+                let _ = wake.lock().unwrap_or_else(PoisonError::into_inner).send(());
+            }
+            canceled
+        })
     }
 }
 
@@ -167,5 +208,78 @@ mod tests {
         });
         let (_pending, rx) = verify_blocking(&mock, request(None));
         assert_eq!(rx.recv().unwrap(), Err(err));
+    }
+
+    fn wait_for_no_workers(mock: &MockAuthenticator) {
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        while mock.active_workers() > 0 {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "worker thread still running"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    fn slow(mock: &MockAuthenticator, ms: u64) {
+        mock.set_script(MockScript {
+            delay: Duration::from_millis(ms),
+            ..MockScript::default()
+        });
+    }
+
+    #[test]
+    fn dropping_the_authenticator_mid_flight_delivers_one_result_and_releases_the_thread() {
+        let mock = MockAuthenticator::new();
+        let probe = mock.clone();
+        slow(&mock, 50);
+        let (pending, rx) = verify_blocking(&mock, request(None));
+        assert_eq!(probe.active_workers(), 1);
+        drop(mock);
+        drop(pending);
+        assert!(rx.recv().unwrap().is_ok(), "exactly one terminal result");
+        assert!(
+            rx.recv_timeout(Duration::from_millis(150)).is_err(),
+            "no second result"
+        );
+        wait_for_no_workers(&probe);
+    }
+
+    #[test]
+    fn cancel_releases_the_worker_without_waiting_out_the_delay() {
+        let mock = MockAuthenticator::new();
+        slow(&mock, 60_000);
+        let (pending, rx) = verify_blocking(&mock, request(None));
+        assert_eq!(mock.active_workers(), 1);
+        assert!(pending.cancel());
+        assert_eq!(rx.recv().unwrap(), Err(CoreError::Canceled));
+        wait_for_no_workers(&mock);
+        assert!(rx.try_recv().is_err(), "no second result");
+    }
+
+    #[test]
+    fn many_in_flight_requests_each_deliver_once_and_leave_no_threads() {
+        let mock = MockAuthenticator::new();
+        slow(&mock, 400);
+        let runs: Vec<_> = (0..8)
+            .map(|_| verify_blocking(&mock, request(None)))
+            .collect();
+        assert_eq!(mock.active_workers(), 8);
+        let probe = mock.clone();
+        drop(mock);
+        // Cancel the even ones right away (well before the delay), then let the odd ones finish.
+        let (even, odd): (Vec<_>, Vec<_>) =
+            runs.into_iter().enumerate().partition(|(i, _)| i % 2 == 0);
+        for (_, (pending, rx)) in &even {
+            assert!(pending.cancel());
+            assert_eq!(rx.recv().unwrap(), Err(CoreError::Canceled));
+        }
+        for (_, (_, rx)) in &odd {
+            assert!(rx.recv().unwrap().is_ok());
+        }
+        for (_, (_, rx)) in even.iter().chain(odd.iter()) {
+            assert!(rx.recv_timeout(Duration::from_millis(50)).is_err());
+        }
+        wait_for_no_workers(&probe);
     }
 }

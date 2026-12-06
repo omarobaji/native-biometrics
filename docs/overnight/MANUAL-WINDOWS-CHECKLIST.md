@@ -1,0 +1,27 @@
+# Manual Windows checklist (owner, real hardware)
+
+CI uses a mock authenticator; it cannot prove the real Hello behaviour. Run this
+on real machines before tagging `0.1.0-beta`. Use the packaged example
+(`examples/electron-unlock`) and `npm run test:device` /
+`npm run test:device:process`. For each row, record: result code returned,
+whether the app stayed responsive, and `self-check` output on failure.
+
+Overnight runs add rows here whenever a claim needs a device. Each row says what
+to check and why it matters.
+
+| # | Scenario | What to do | Expect (from docs/ERRORS.md and decision 0018) | Result |
+|---|---|---|---|---|
+| M1 | Fingerprint match | Verify with an enrolled finger | `verified` | |
+| M2 | Wrong finger, then PIN | Fail biometric, then use PIN | `verified` (or documented result) | |
+| M3 | User cancels | Close the Hello dialog | `canceled`, app responsive | |
+| M4 | Nobody answers | Leave the dialog open for several minutes | Dialog stays open; `prompt_still_open` behaviour per decision 0018; no freeze | |
+| M5 | Not enrolled | Account with no PIN/biometric | Documented `not_enrolled` / `unavailable` result with `fix` text | |
+| M6 | Lockout | Fail repeatedly until locked | Documented lockout result | |
+| M7 | Remote Desktop | Verify from inside an RDP session | Documented result; no crash | |
+| M8 | Virtual machine | Verify in a VM without a TPM/Hello | Documented result | |
+| M9 | arm64 device | Run `self-check` and `verify` natively | Loads, verifies | |
+| M10 | Window minimized | Start the prompt, minimize the app | Dialog still reachable; document focus behaviour (PLAN E12) | |
+| M11 | Sleep/lock mid-prompt | Lock the PC while the prompt is open | Typed result, no hang | |
+| M12 | Packaged app, clean machine | Install the packaged build on a machine with no VC++ redistributable | Loads (static CRT) | |
+| M13 | Process isolation | `--isolation process`, kill the helper mid-prompt | Typed `helper_*` result, app survives | |
+| M14 | Antivirus | Run on a machine with Defender real-time protection | Binary loads; no quarantine | |

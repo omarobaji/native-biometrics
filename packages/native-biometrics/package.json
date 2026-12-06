@@ -80,6 +80,7 @@
     "build": "tsdown",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "check:package": "publint --strict && attw --pack . --profile node16"
   },
   "napi": {
