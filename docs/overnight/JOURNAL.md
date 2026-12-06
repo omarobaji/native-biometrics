@@ -50,3 +50,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: 7 tests prove Windows-style "cancel is ignored" behaviour (late verified ignored and logged, single flight released, stale dialog gives `prompt_still_open`, no default timeout); coverage tooling and 38 more tests (driver, wire protocol, self-check): lines 77→85%, branches 67→81%.
 - Needs owner: yes (B-5: how to count `helper.ts`; B-1..B-4 still open)
 - Next: TS1 after B-5 decision, else TS2
+
+## 2026-12-07 (Beirut) · run 7 (interactive, review fixes)
+- Tasks: independent review of PR #2, fixes in 369712f.
+- CI: green on 369712f (TypeScript 22/24/26, Rust, MSRV, machete, deny, audit, npm audit, CodeQL JS/TS, Windows); CodeQL Rust still running at last read.
+- Changed: RC3 proptest now asserts the winner's value, models cancel/drop distinctly and has a deadlock timeout; RC4 drop test renamed to what it proves and made slower-runner safe; `check-workflows` rejects `write-all`, `secrets: inherit` and non-allow-listed write scopes and has 9 self-tests; RC9 wording no longer claims hand verification; stray 644→755 mode on `bin/native-biometrics.cjs` reverted.
+- Needs owner: yes (B-1..B-5, see BLOCKED.md)
+- Next: TS1 after B-5, else TS2
