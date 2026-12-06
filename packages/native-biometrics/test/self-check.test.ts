@@ -42,10 +42,13 @@ describe("selfCheck", () => {
   it("uses a fresh default client when none is given, and never throws on this platform", async () => {
     const report = await selfCheck();
     expect(report.isolation).toBe("none");
-    // The sandbox has no binary (Linux): the report says so instead of throwing.
-    expect(report.availability.available).toBe(false);
-    expect(report.binary.loaded).toBe(false);
-    expect(report.binary.error).toBeDefined();
+    expect(typeof report.availability.available).toBe("boolean");
+    if (process.platform !== "win32") {
+      // No binary exists off Windows: the report says so instead of throwing.
+      expect(report.availability.available).toBe(false);
+      expect(report.binary.loaded).toBe(false);
+      expect(report.binary.error).toBeDefined();
+    }
   });
 
   it("adds the Electron fields only when running under Electron", async () => {
