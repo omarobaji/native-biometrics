@@ -72,6 +72,24 @@ Templates live in `local/templates/`. Conventions in `local/README.md`.
 
 Because `local/` is never committed, **anything other contributors need must also land in the public docs.** Decisions that shape the public API or architecture get a summary in `ARCHITECTURE.md` (Decision summary section).
 
+## Triaging an audit failure
+
+Two things scan dependencies: `cargo-deny` (in `ci.yml`, every PR) and the
+`Audit` workflow (`audit.yml`: `cargo audit`, `npm audit --omit=dev
+--audit-level=high`, `npm audit signatures`; on dependency-file PRs, weekly,
+and on demand).
+
+1. Read the advisory ID (`RUSTSEC-…` or `GHSA-…`) and whether the crate or
+   package ships in the published binary or only in dev tooling.
+2. Prefer fixing the cause: update the dependency (`cargo update -p <crate>` /
+   `npm update <pkg>`), or replace it. Dependabot PRs usually do this.
+3. If no fixed version exists, open an issue naming the advisory, why it does
+   not apply (or how it is mitigated), and what would let us drop the
+   exception. Never weaken the check to get green; an `ignore` entry in
+   `deny.toml` needs a comment with the issue link and needs owner review.
+4. `npm audit signatures` failures mean a package lacks a valid registry
+   signature; treat that as a supply-chain incident and do not merge.
+
 ## Pull request checklist
 
 - [ ] Rules 1–3 above are met.

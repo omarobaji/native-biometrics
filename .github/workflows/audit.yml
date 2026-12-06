@@ -1,0 +1,68 @@
+# Dependency advisory scan (backlog SC4). Runs on pull requests, weekly, and on
+# demand. cargo-deny (ci.yml) already gates RustSec advisories on every PR; this
+# workflow adds cargo-audit as an independent second opinion plus the npm checks.
+# See CONTRIBUTING.md ("Triaging an audit failure").
+name: Audit
+
+on:
+  pull_request:
+    paths:
+      - package.json
+      - package-lock.json
+      - "**/package.json"
+      - Cargo.toml
+      - Cargo.lock
+      - "**/Cargo.toml"
+      - .github/workflows/audit.yml
+  schedule:
+    # Mondays 05:17 UTC, after Dependabot's weekly run.
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+# Least privilege: nothing by default; each job asks for what it needs.
+permissions: {}
+
+concurrency:
+  group: audit-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  npm:
+    name: npm · audit and registry signatures
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Upgrade npm
+        run: npm install --global npm@11
+      - run: npm ci
+      - name: Known vulnerabilities in production dependencies (high and above)
+        run: npm audit --omit=dev --audit-level=high
+      - name: Registry signatures and provenance attestations
+        run: npm audit signatures
+
+  cargo:
+    name: Rust · cargo-audit (RustSec)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      # Built from source at a pinned version instead of a third-party action.
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --version 0.23.0 --locked
+      - run: cargo audit --deny warnings
