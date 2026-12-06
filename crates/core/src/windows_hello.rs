@@ -37,6 +37,7 @@ use crate::authenticator::{
     Authenticator, AvailabilityCallback, PendingVerification, VerifyCallback,
 };
 use crate::completion::Completion;
+use crate::hresult::interop_unavailable;
 use crate::types::{
     Availability, CoreError, HiddenWindowPolicy, OsError, Outcome, Verification, VerifyRequest,
     WindowHandle, WindowProblem,
@@ -251,11 +252,11 @@ fn start_verification(
                 };
                 match started {
                     Ok(op) => return Ok((op, true)),
-                    Err(e) if !interop_unavailable(e.code()) => return Err(e),
+                    Err(e) if !interop_unavailable(e.code().0) => return Err(e),
                     Err(_) => {} // fall back to unowned below
                 }
             }
-            Err(e) if !interop_unavailable(e.code()) => return Err(e),
+            Err(e) if !interop_unavailable(e.code().0) => return Err(e),
             Err(_) => {} // fall back to unowned below
         }
     }
@@ -310,14 +311,6 @@ fn owner_has_hello_dialog(raw: isize) -> bool {
         .ok()
         .and_then(|len| class.get(..len))
         .is_some_and(|name| String::from_utf16_lossy(name) == HELLO_DIALOG_CLASS)
-}
-
-/// HRESULTs meaning "this Windows build has no interop API", as opposed to a real failure.
-fn interop_unavailable(code: windows::core::HRESULT) -> bool {
-    const E_NOINTERFACE: i32 = 0x8000_4002_u32.cast_signed();
-    const E_NOTIMPL: i32 = 0x8000_4001_u32.cast_signed();
-    const REGDB_E_CLASSNOTREG: i32 = 0x8004_0154_u32.cast_signed();
-    matches!(code.0, E_NOINTERFACE | E_NOTIMPL | REGDB_E_CLASSNOTREG)
 }
 
 enum PreparedWindow {
@@ -486,20 +479,6 @@ mod tests {
             Ok(Availability::NotConfigured)
         );
         assert!(map_availability(UserConsentVerifierAvailability(7)).is_err());
-    }
-
-    #[test]
-    fn only_missing_interface_errors_trigger_the_unowned_fallback() {
-        assert!(interop_unavailable(windows::core::HRESULT(
-            0x8000_4002_u32.cast_signed()
-        )));
-        assert!(interop_unavailable(windows::core::HRESULT(
-            0x8004_0154_u32.cast_signed()
-        )));
-        // Access denied is a real failure, not a missing API.
-        assert!(!interop_unavailable(windows::core::HRESULT(
-            0x8007_0005_u32.cast_signed()
-        )));
     }
 
     #[test]

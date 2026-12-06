@@ -7,6 +7,8 @@
 mod authenticator;
 #[cfg(any(windows, test, feature = "mock"))]
 mod completion;
+#[cfg(any(windows, test))]
+mod hresult;
 #[cfg(any(test, feature = "mock"))]
 mod mock;
 mod types;
