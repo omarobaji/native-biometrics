@@ -51,6 +51,17 @@ jobs:
         run: npm run build:debug
       - name: Tests (mock driver, built package)
         run: npm run test:ts
+      - name: Coverage (thresholds live in vitest.config.ts)
+        if: matrix.node == 26
+        run: npm run test:coverage
+      - name: Upload coverage report
+        if: matrix.node == 26 && always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: packages/native-biometrics/coverage
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Workflow permissions (least privilege)
         if: matrix.node == 26
         run: npm run check:workflows
