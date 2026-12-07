@@ -29,4 +29,4 @@ Known limits, **not** vulnerabilities (see [ARCHITECTURE.md §9](ARCHITECTURE.md
 
 ## How releases are protected
 
-Planned for the first release (PLAN.md Phase 7): binaries built only in CI from tagged commits, signed `.node` files, npm trusted publishing with provenance, no install scripts and a minimal dependency tree. Who builds, reviews and approves signed binaries: [Code signing policy](README.md#code-signing-policy).
+Since `0.1.0-beta.1`: binaries built only in CI from tagged commits, npm trusted publishing with provenance (`npm audit signatures`), `SHA256SUMS` and an SBOM on each GitHub release, no install scripts and a minimal dependency tree. The `.node` files are **not code-signed yet** (SignPath Foundation declined the first application; signing will be added when a certificate is available). Who builds and approves releases, and what will be signed: [Code signing policy](README.md#code-signing-policy).

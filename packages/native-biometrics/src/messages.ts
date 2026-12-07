@@ -103,7 +103,7 @@ export const LOAD_MESSAGES: Record<LoadReason, MessageEntry> = {
   load_blocked: {
     message: "Windows refused to load the native binary (access denied).",
     why: "Usually antivirus or application control quarantined or blocked the file.",
-    fix: "Check the security product's log; make sure you ship the signed binary from npm.",
+    fix: "Check the security product's log and allow the file. The binaries are not code-signed yet; ship the unmodified file from npm (compare its SHA-256 with SHA256SUMS in the GitHub release).",
   },
   other: {
     message: "The native binary failed to load.",
