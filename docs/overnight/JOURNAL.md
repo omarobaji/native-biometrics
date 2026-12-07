@@ -100,3 +100,11 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: the Windows DLL gate now fails on any import outside an allow-list (the 8 DLLs actually observed), not only on the C runtime; `scripts/check-deps.mjs` and `scripts/check-size.mjs` are callable locally; new `check:versions` fails when package, binding or Cargo versions drift.
 - Needs owner: yes (PK2: main package has no optionalDependencies on the bindings; B-1, B-2, B-6 still open). Adding a DLL to the allow-list is now a deliberate edit.
 - Next: RE2
+
+## 2026-12-07 (Beirut) · run 9 (interactive)
+- Tasks: SC1 ✅ (0ad09d3), B-1 resolved with the owner's SHAs.
+- CI: green on 0ad09d3 (TypeScript 22/24/26, Rust, MSRV, machete, deny, audit, npm audit, CodeQL JS/TS, Windows); CodeQL Rust was still running at the last read.
+- Changed: all 6 distinct actions (26 `uses:` lines) pinned to full SHAs with version comments; the workflow gate rejects any unpinned remote action.
+- Needs owner: yes (B-2, B-6, device run, OW1-OW5)
+- Next: TS2
+
