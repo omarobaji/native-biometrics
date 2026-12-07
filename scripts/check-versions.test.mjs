@@ -16,6 +16,17 @@ test("everything in sync passes; absent optionalDependencies is only a note", ()
   assert.equal(r.notes.length, 1);
 });
 
+test("--release turns absent optionalDependencies into a failure", () => {
+  const r = checkVersions({ ...good(), release: true });
+  assert.match(r.problems.join("\n"), /no optionalDependencies/);
+  const i = good();
+  i.main.optionalDependencies = {
+    "@native-biometrics/binding-win32-x64-msvc": "1.2.3",
+    "@native-biometrics/binding-win32-arm64-msvc": "1.2.3",
+  };
+  assert.deepEqual(checkVersions({ ...i, release: true }).problems, []);
+});
+
 test("a drifting binding package fails", () => {
   const i = good();
   i.bindings[1] = B("win32-arm64-msvc", "1.2.4");

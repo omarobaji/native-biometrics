@@ -121,3 +121,9 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Needs owner: yes (OW1-OW5, open device rows, PK2, B-6 decision)
 - Next: TS2, RE2
 
+## 2026-12-07 (Beirut) · run 15 (interactive, owner decisions)
+- Tasks: PK2 ✅ (owner: inject at publish time; script and `--release` check added), RC2b closed (B-6 resolved: no named HRESULT codes for now), OW1 ✅, OW2 ✅, OW3 and OW5 partial, OW4 decided (SignPath Foundation).
+- CI: pending on this commit.
+- Changed: `scripts/inject-bindings.mjs` (+ test) and `check-versions.mjs --release`; repo settings changed by the owner session: ruleset `main-protection`, private vulnerability reporting on, `release` environment, description and topics.
+- Needs owner: yes (OW3 npm login and name reservation, OW4 SignPath application, OW5 Discussions, open device rows)
+- Next: TS2, RE2; RE4 must call inject-bindings and `check-versions --release`

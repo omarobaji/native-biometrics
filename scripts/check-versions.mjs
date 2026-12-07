@@ -7,6 +7,8 @@
 //   - [workspace.package] version in Cargo.toml, and each crate inherits it
 // and that, when the main package declares `optionalDependencies` on the
 // bindings, they list exactly the npm/* packages at exactly that version.
+// With --release the optionalDependencies are required (backlog PK2: release.yml
+// injects them with scripts/inject-bindings.mjs right before packing).
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,10 +27,10 @@ export function inheritsVersion(toml) {
 }
 
 /**
- * @param {{ main: any, bindings: any[], cargoVersion?: string, crates: Record<string, boolean> }} input
+ * @param {{ main: any, bindings: any[], cargoVersion?: string, crates: Record<string, boolean>, release?: boolean }} input
  * @returns {{ problems: string[], notes: string[] }}
  */
-export function checkVersions({ main, bindings, cargoVersion, crates }) {
+export function checkVersions({ main, bindings, cargoVersion, crates, release = false }) {
   const problems = [];
   const notes = [];
   const want = main.version;
@@ -44,7 +46,11 @@ export function checkVersions({ main, bindings, cargoVersion, crates }) {
     if (!ok) problems.push(`${name}: does not use \`version.workspace = true\``);
   }
   const optional = main.optionalDependencies;
-  if (optional === undefined) {
+  if (optional === undefined && release) {
+    problems.push(
+      "main package has no optionalDependencies on the binding packages; run scripts/inject-bindings.mjs before packing",
+    );
+  } else if (optional === undefined) {
     notes.push(
       "main package has no optionalDependencies on the binding packages (see backlog PK2)",
     );
@@ -64,7 +70,7 @@ export function checkVersions({ main, bindings, cargoVersion, crates }) {
   return { problems, notes };
 }
 
-function load(dir = root) {
+export function load(dir = root) {
   const json = (p) => JSON.parse(readFileSync(join(dir, p), "utf8"));
   const bindings = readdirSync(join(dir, "npm"), { withFileTypes: true })
     .filter((e) => e.isDirectory())
@@ -86,7 +92,8 @@ function load(dir = root) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { problems, notes } = checkVersions(load());
+  const release = process.argv.includes("--release");
+  const { problems, notes } = checkVersions({ ...load(), release });
   for (const n of notes) console.log(`check-versions: note: ${n}`);
   for (const p of problems) console.error(`check-versions: ${p}`);
   if (problems.length === 0) console.log("check-versions: all versions agree");
