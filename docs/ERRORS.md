@@ -88,7 +88,7 @@ These come from `isAvailable()` as `reason`, and from `verify()` as `code` if th
 ### `not_configured`
 - **Message:** Biometric sign-in is not set up for this user.
 - **Why:** Windows: no Windows Hello PIN is set up. macOS: no fingerprints are enrolled.
-- **Fix:** Hide the biometric option. Optionally link to the OS sign-in settings.
+- **Fix:** Hide the biometric option. Optionally link to the OS sign-in settings (`ms-settings:signinoptions` on Windows).
 - **Owner:** OS limit.
 
 ### `disabled_by_policy`
@@ -149,9 +149,9 @@ These come from `isAvailable()` as `reason`, and from `verify()` as `code` if th
 
 | `loadReason` | Message | Why | Fix |
 |---|---|---|---|
-| `binary_not_found` | The native binary for {platform}-{arch} could not be found. | The platform package was not installed: optional dependencies were skipped, or the build machine has a different CPU. | Reinstall without `--omit=optional`. For cross-CPU builds see [PACKAGING.md](PACKAGING.md#cross-cpu-builds). |
-| `binary_in_asar` | The native binary is packed inside app.asar and cannot be loaded from there. | Native files must be outside the ASAR archive. | Add `**/*.node` to `asarUnpack` (electron-builder) or use the auto-unpack-natives plugin (Forge). |
-| `wrong_arch` | The native binary was built for a different CPU. | An x64 binary was shipped in an arm64 app, or the reverse. | Install the binary for the target CPU before packaging. |
+| `binary_not_found` | The native binary for {platform}-{arch} could not be found. | The platform package was not installed: optional dependencies were skipped, or the build machine has a different CPU. | Reinstall without `--omit=optional` ({installCommand}). For cross-CPU builds see [PACKAGING.md](PACKAGING.md#cross-cpu-builds). |
+| `binary_in_asar` | The native binary is packed inside app.asar and cannot be loaded from there. | Native files must be outside the ASAR archive. | Add `"**/*.node"` to `asarUnpack` (electron-builder) or use the auto-unpack-natives plugin (Forge). See [PACKAGING.md](PACKAGING.md). |
+| `wrong_arch` | The native binary was built for a different CPU. | An x64 binary was shipped in an arm64 app, or the reverse. | Install the binary for the target CPU before packaging (`npm install --os={platform} --cpu={arch}`). |
 | `load_blocked` | Windows refused to load the native binary (access denied). | Usually antivirus or application control quarantined or blocked the file. | Check the security product's log; make sure you ship the signed binary from npm. |
 | `other` | The native binary failed to load. | See `details.osMessage`. | Run `npx native-biometrics self-check` and open an issue with its output. |
 
