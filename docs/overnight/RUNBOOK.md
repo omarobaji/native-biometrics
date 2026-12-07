@@ -7,7 +7,10 @@ branch. Read this file, then `BACKLOG.md`, then the last entries of `JOURNAL.md`
 and any open items in `BLOCKED.md`.
 
 The owner reviews **one pull request** (`overnight/hardening` → `main`) in the
-morning. Everything below exists to make that review short and safe.
+morning. Everything below exists to make that review short and safe. After the
+owner merges it, the next run starts the cycle again: the branch is first
+brought back in line with `main` (step 1 below) and a new draft PR is opened
+if none exists.
 
 ## Hard limits (never break these, even if a task seems to need it)
 
@@ -52,9 +55,17 @@ only when CI is green for the commit that contains it.
 
 ## Procedure for each run
 
-1. Get the repo on the branch (see "Getting access" below). Read this file,
-   `BACKLOG.md`, the last ~80 lines of `JOURNAL.md`, and `BLOCKED.md`.
-2. Check the draft PR's CI for the latest commit. If it is **red**, fixing it
+1. Get write access and clone (see "Getting access" below). **First thing,
+   before reading or changing anything**, sync the branch with `main`:
+   `git fetch origin && git push origin origin/main:refs/heads/overnight/hardening`.
+   This is a fast-forward, never a force-push. If it is rejected as
+   non-fast-forward (the branch holds commits `main` does not, for example after
+   a squash merge), do not force: check out the branch, `git merge origin/main`,
+   and push the merge commit normally; if the merge conflicts, abort it, record
+   the conflict in `BLOCKED.md` and stop. Then check out `overnight/hardening`
+   and read this file, `BACKLOG.md`, the last ~80 lines of `JOURNAL.md`, and
+   `BLOCKED.md`.
+2. If a draft PR from the branch is open, check its CI for the latest commit. If it is **red**, fixing it
    is the only task for this run (unless the failure is flaky infrastructure:
    re-run once, then record it in `BLOCKED.md`).
 3. Pick the next unchecked task in `BACKLOG.md` in priority order (P0 before
@@ -66,7 +77,13 @@ only when CI is green for the commit that contains it.
 5. Run the sandbox checks that apply (lint, typecheck, tests, clippy, core
    tests). Do not push something that fails them.
 6. Commit with a conventional, specific message (one task per commit where
-   possible). Push to `overnight/hardening`. Ensure the draft PR exists.
+   possible). Push to `overnight/hardening`. If no open PR from the branch into `main`
+   exists yet (it does not right after a merge), open one with the REST API as
+   a **draft** (`gh api -X POST repos/<owner>/<repo>/pulls`, base `main`, head
+   `overnight/hardening`, `draft: true`, a body that points to this runbook,
+   `BACKLOG.md`, `JOURNAL.md` and `BLOCKED.md`). CI only runs on pull requests
+   and pushes to `main`, so without the PR there is nothing to wait for. Never
+   mark it ready for review and never merge it.
 7. Wait for CI. If red, fix and push again, at most **3 attempts per task**.
    After 3 failed attempts, revert the task's commits on the branch (new revert
    commit, not a force-push), mark the task `blocked` in `BACKLOG.md`, and
