@@ -1,6 +1,6 @@
 # native-biometrics
 
-> **Status: `0.1.0-beta.0` pre-release, Windows only.** Install with `npm install native-biometrics@next`. Tested on real Windows 11 x64 hardware with a PIN; Windows 10, arm64 devices and fingerprint/face readers are not yet verified ([docs/DEVICE-TESTING.md](docs/DEVICE-TESTING.md)). The binaries are not code-signed yet (see [Code signing policy](#code-signing-policy)). Changes: [CHANGELOG.md](CHANGELOG.md).
+> **Status: `0.1.0-beta.1` pre-release, Windows only.** Install with `npm install native-biometrics`. Tested on real Windows 11 x64 hardware with a PIN; Windows 10, arm64 devices and fingerprint/face readers are not yet verified ([docs/DEVICE-TESTING.md](docs/DEVICE-TESTING.md)). The binaries are not code-signed yet (see [Code signing policy](#code-signing-policy)). Changes: [CHANGELOG.md](CHANGELOG.md).
 
 Biometric and device-owner verification for Node.js and Electron apps: **Windows Hello** and **Touch ID** behind one small, typed API.
 
@@ -17,6 +17,20 @@ Biometric and device-owner verification for Node.js and Electron apps: **Windows
 Electron has `systemPreferences.promptTouchID()` on macOS, but **nothing for Windows Hello**. The usual replacement, NodeRT's `windows.security.credentials.ui`, is unmaintained (last release 2020), compiles with node-gyp on every install, needs the Visual C++ runtime DLLs, has no way to attach the prompt to your window, and can crash the process on unexpected errors. See [`docs/MIGRATING-FROM-NODERT.md`](docs/MIGRATING-FROM-NODERT.md).
 
 WebAuthn in the renderer can reach Windows Hello too, but only as a passkey ceremony on an `https://` origin. Most Electron apps load from `file://` or a custom scheme and just need "is this still the owner of the machine?".
+
+| | native-biometrics | NodeRT `windows.security.credentials.ui` | WebAuthn in the renderer |
+|---|---|---|---|
+| Install | Prebuilt per CPU, no install scripts | node-gyp build on every install | Built in |
+| Visual C++ runtime on the user's machine | Not needed (static) | Needed | Not needed |
+| Dialog attached to your window | Yes (Windows 11) | No | Browser-managed |
+| Unexpected native errors | Typed result; optional helper process isolates crashes | Can terminate the process | Rejected promise |
+| Works from `file://` / custom schemes | Yes | Yes | No, needs a secure origin |
+| One binary across Node and Electron versions | Yes (Node-API) | No, rebuild per Electron version | n/a |
+| Maintained | Yes | Last release 2020 | n/a |
+
+### What it protects, and what it doesn't
+
+Today `verify()` is a **consent check**: the OS confirms the person at the machine is its owner, and your app gets a typed yes or no. That is the right tool for "unlock the app", "confirm this action" or "show the saved password", but it is a UI gate: code that can already modify your app (a patched JavaScript bundle, malware running as the user) can skip it. Releasing a secret only after a successful prompt (a TPM-backed key on Windows, the Keychain on macOS) is the planned **key-bound mode** (v1.x). Details: [SECURITY.md](SECURITY.md).
 
 ## Quick start
 
