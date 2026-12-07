@@ -35,6 +35,7 @@
     "check:rust": "cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings",
     "check:workflows": "node --test scripts/check-workflows.test.mjs && node scripts/check-workflows.mjs",
     "check:gates": "node --test scripts/check-deps.test.mjs",
+    "check:versions": "node --test scripts/check-versions.test.mjs && node scripts/check-versions.mjs",
     "check:package": "npm run check:package --workspace native-biometrics && node --test scripts/check-package.test.mjs scripts/sync-package-docs.test.mjs && node scripts/check-package.mjs",
     "smoke:native": "node scripts/smoke-native.mjs",
     "changeset": "changeset",
