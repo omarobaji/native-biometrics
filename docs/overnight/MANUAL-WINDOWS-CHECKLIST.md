@@ -15,7 +15,7 @@ to check and why it matters.
 | M2 | Wrong finger, then PIN | Fail biometric, then use PIN | `verified` (or documented result) | Not run on device A (no biometric to fail) |
 | M3 | User cancels | Close the Hello dialog | `canceled`, app responsive | ✅ device A: `canceled` from CLI (237 s) and in the example app (password field shown); responsive |
 | M4 | Nobody answers | Leave the dialog open for several minutes | Dialog stays open; `prompt_still_open` behaviour per decision 0018; no freeze | ✅ device A: dialog left open 148 s in the example app, then canceled → `canceled`; no freeze, password field shown |
-| M5 | Not enrolled | Account with no PIN/biometric | Documented `not_enrolled` / `unavailable` result with `fix` text | Not run. Owner decision 2026-12-07: assume `not_configured` (availability enum `NotConfiguredForUser`, no HRESULT path) |
+| M5 | Not enrolled | Account with no PIN/biometric | `not_configured` (availability `NotConfiguredForUser`) with its `fix` text | Not run. Owner decision 2026-12-07: assume `not_configured`, no HRESULT path. This is an unmeasured assumption until it is run on an account with no PIN or biometric |
 | M6 | Lockout | Fail repeatedly until locked | Documented lockout result | Not run on device A (would lock out the owner's real PIN) |
 | M7 | Remote Desktop | Verify from inside an RDP session | Documented result; no crash | Not run (needs an RDP session) |
 | M8 | Virtual machine | Verify in a VM without a TPM/Hello | Documented result | Not run (needs a VM) |
