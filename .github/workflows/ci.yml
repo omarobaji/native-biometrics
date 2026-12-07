@@ -71,6 +71,9 @@ jobs:
       - name: Version sync (packages, bindings, Cargo workspace)
         if: matrix.node == 26
         run: npm run check:versions
+      - name: Release scripts (set-version, release guard)
+        if: matrix.node == 26
+        run: npm run check:release
       - name: Package shape (publint, are-the-types-wrong, exact file list, size)
         run: npm run check:package
 

@@ -99,6 +99,8 @@ and on demand).
 - [ ] Docs updated in the same PR.
 - [ ] Examples still run.
 
+Releases are cut by an owner with the release workflow; the steps, the one-time setup and the rollback procedure are in [docs/RELEASING.md](docs/RELEASING.md).
+
 ## Licensing of contributions
 
 This project is MIT. **Do not copy code from GPL projects** (including Bitwarden's `desktop_native`). Reading them to understand a problem is fine; the implementation must be written from Microsoft's and Apple's documentation.

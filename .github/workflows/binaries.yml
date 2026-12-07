@@ -2,18 +2,23 @@
 # (Visual Studio + Rust preinstalled), checks they import no C runtime DLLs
 # (decision 0004), loads them, and uploads them as downloadable artifacts.
 # Lets contributors test without installing Visual Studio locally.
+# The release workflow calls this same file (workflow_call), so released
+# binaries pass exactly these gates (decision 0021).
 name: Binaries
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
+  workflow_call:
 
 # Least privilege: nothing by default; each job asks for what it needs.
 permissions: {}
 
+# github.workflow is the caller's name when called, so a release never shares
+# (and cancels) the group of a push run on the same ref.
 concurrency:
-  group: binaries-${{ github.ref }}
+  group: binaries-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:

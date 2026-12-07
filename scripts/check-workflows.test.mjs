@@ -105,3 +105,26 @@ test("remote actions must be pinned to a full commit SHA; local and docker refs 
   );
   assert.deepEqual(checkWorkflow("w.yml", local), []);
 });
+
+const publishJob = (environment) => `name: x
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+${environment ? `    environment: ${environment}\n` : ""}    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - run: npm publish
+`;
+
+test("id-token: write is allowed in a job of the release environment (decision 0021)", () => {
+  assert.deepEqual(checkWorkflow("w.yml", publishJob("release")), []);
+});
+
+test("id-token: write outside the release environment is rejected", () => {
+  assert.ok(has(publishJob(undefined), "outside the `release` environment"));
+  assert.ok(has(publishJob("staging"), "outside the `release` environment"));
+});
