@@ -217,8 +217,15 @@ export class ProcessDriver implements Driver {
 
   /** Starts the helper if needed. Resolves a failure if it cannot run. */
   #ensureHelper(): Promise<DriverFailure | undefined> {
-    this.#ready ??= this.#start();
-    return this.#ready;
+    if (this.#ready !== undefined) return this.#ready;
+    const ready = this.#start();
+    this.#ready = ready;
+    // A failed start must not be cached: a spawner that throws synchronously fails
+    // before `#ready` is assigned above, so clear it here as well as in `#start`.
+    void ready.then((failure) => {
+      if (failure !== undefined && this.#ready === ready) this.#ready = undefined;
+    });
+    return ready;
   }
 
   #start(): Promise<DriverFailure | undefined> {
@@ -239,6 +246,8 @@ export class ProcessDriver implements Driver {
 
     return new Promise((resolve) => {
       let started = false;
+      // Declared before `finishStart`: a spawner that throws calls it before the timer exists.
+      let watchdog: ReturnType<typeof setTimeout> | undefined;
       const finishStart = (failure: DriverFailure | undefined) => {
         if (started) return;
         started = true;
@@ -263,7 +272,7 @@ export class ProcessDriver implements Driver {
       this.#channel = channel;
       const startedAt = Date.now();
 
-      const watchdog = setTimeout(() => {
+      watchdog = setTimeout(() => {
         this.#logger.error({
           event: "helper.start_timeout",
           timeoutMs: this.#config.helperStartupTimeoutMs,

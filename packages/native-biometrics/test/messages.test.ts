@@ -15,6 +15,14 @@ const docs = readFileSync(
 );
 const plain = (text: string) => text.replaceAll("`", "").trim();
 
+/**
+ * Compares why/fix text across code and docs: backticks are formatting only,
+ * a Markdown link counts as its target, and `docs/` is the repo-relative prefix
+ * the code uses where ERRORS.md (itself in docs/) links to a sibling file.
+ */
+const prose = (text: string) =>
+  plain(text.replace(/\[[^\]]+\]\(([^)]+)\)/g, "$1").replaceAll("docs/", ""));
+
 /** `### \`code\`` headings, in order. */
 const documentedCodes = [...docs.matchAll(/^### `([a-z_]+)`$/gm)].map((m) => m[1]);
 
@@ -23,6 +31,19 @@ function documentedMessage(code: string): string | undefined {
   const section = docs.split(/^### /m).find((s) => s.startsWith(`\`${code}\``));
   const line = section?.split("\n").find((l) => l.startsWith("- **Message:**"));
   return line === undefined ? undefined : plain(line.replace("- **Message:**", ""));
+}
+
+/** `- **Why:** ...` / `- **Fix:** ...` under each heading. */
+function documentedField(code: string, field: "Why" | "Fix"): string | undefined {
+  const section = docs.split(/^### /m).find((s) => s.startsWith(`\`${code}\``));
+  const line = section?.split("\n").find((l) => l.startsWith(`- **${field}:**`));
+  return line === undefined ? undefined : prose(line.replace(`- **${field}:**`, ""));
+}
+
+/** Column 3 (Why) or 4 (Fix) of a load/helper table row. */
+function tableField(reason: string, field: "Why" | "Fix"): string | undefined {
+  const row = docs.split("\n").find((l) => l.startsWith(`| \`${reason}\` |`));
+  return row === undefined ? undefined : prose(row.split("|")[field === "Why" ? 3 : 4] ?? "");
 }
 
 /** Rows `| \`reason\` | Message | ...` of the load/helper tables. */
@@ -54,6 +75,19 @@ describe("message catalogue vs docs/ERRORS.md", () => {
     "helper_failed/%s: message matches the docs table",
     (reason, entry) => {
       expect(entry.message).toBe(tableMessage(reason));
+    },
+  );
+
+  it.each(Object.entries(MESSAGES))("%s: why and fix match the docs", (code, entry) => {
+    expect(prose(entry.why)).toBe(documentedField(code, "Why"));
+    expect(prose(entry.fix)).toBe(documentedField(code, "Fix"));
+  });
+
+  it.each([...Object.entries(LOAD_MESSAGES), ...Object.entries(HELPER_MESSAGES)])(
+    "%s: why and fix match the docs table",
+    (reason, entry) => {
+      expect(prose(entry.why)).toBe(tableField(reason, "Why"));
+      expect(prose(entry.fix)).toBe(tableField(reason, "Fix"));
     },
   );
 

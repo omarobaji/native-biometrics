@@ -80,7 +80,7 @@ export const MESSAGES: Record<Simple, MessageEntry> = {
   invalid_argument: {
     message: "{argumentMessage}",
     why: "The call itself is wrong. This is a bug in the calling code.",
-    fix: "As stated in the message. Thrown synchronously so it shows up in development.",
+    fix: "As stated in the message. Thrown synchronously from verify() / createBiometrics() so it shows up in development.",
   },
 };
 
@@ -121,7 +121,7 @@ export const HELPER_MESSAGES: Record<HelperReason, MessageEntry> = {
   crashed: {
     message: "The biometrics helper process exited unexpectedly.",
     why: "The native code or the OS crashed inside the helper; your app was protected by isolation.",
-    fix: "The next call restarts it. If it repeats, send details in a bug report.",
+    fix: "The next call restarts it (at most 3 restarts per minute, then reload()). If it repeats, send details in a bug report.",
   },
   spawn_failed: {
     message: "The biometrics helper process could not be started.",

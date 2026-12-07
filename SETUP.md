@@ -73,8 +73,7 @@ On Linux and macOS the native step prints `Skipping the native build: … has no
 | `npm run changeset` | Describe a change for the changelog (see `.changeset/README.md`) |
 | `npm run test:device` | Release build, then a **real** Windows Hello prompt (unowned) through the package; prints the result or the full error. Needs a human. See [docs/DEVICE-TESTING.md](docs/DEVICE-TESTING.md) |
 | `npm run test:device:process` | Same through isolation `"process"` (helper process) |
-| `npm run check:deps` | **(planned, Phase 7)** Lists the binary's DLL imports and fails on `vcruntime*`, `msvcp*`, `vccorlib*` |
-| `npm run check:size` | **(planned, Phase 7)** Fails if any binary exceeds the size budget (1.5 MB) |
+| `npm run check:gates` | Unit tests for the release gates `scripts/check-deps.mjs` (DLL import allow-list) and `scripts/check-size.mjs` (1.5 MB budget). Run on a Windows binary by hand: `dumpbin /dependents <file>.node \| node scripts/check-deps.mjs -` and `node scripts/check-size.mjs <file>.node` |
 | `npm run self-check` | Loads the binary through the package loader and prints the diagnostic report (JSON) |
 | `npm run example:electron` | Installs and starts `examples/electron-unlock` against your local build (run `npm run build` first; Windows) |
 
@@ -100,7 +99,7 @@ Three ways to verify it, from quickest to most thorough:
    dumpbin /dependents .\npm\win32-x64-msvc\native-biometrics.win32-x64-msvc.node
    ```
 
-   Expected: only Windows system DLLs (`KERNEL32.dll`, `ntdll.dll`, `api-ms-win-*`, and later `combase.dll`, `USER32.dll`). Any `VCRUNTIME140.dll`, `MSVCP140.dll` or `VCCORLIB140.DLL` means the setting is missing. Without the setting, the binary fails to load on any machine that lacks the Visual C++ redistributable.
+   Expected: only the Windows system DLLs on the allow-list in `scripts/check-deps.mjs` (pipe the output into `node scripts/check-deps.mjs -` to check it). Any `VCRUNTIME140.dll`, `MSVCP140.dll` or `VCCORLIB140.DLL` means the setting is missing. Without the setting, the binary fails to load on any machine that lacks the Visual C++ redistributable.
 
 ## 5. Testing on a clean Windows machine
 

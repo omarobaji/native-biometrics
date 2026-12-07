@@ -19,6 +19,10 @@ coverage/
 # napi-rs writes index.d.ts next to the binary when --dts is not given
 npm/*/index.d.ts
 
+# Copied from the repo root at pack time (scripts/sync-package-docs.mjs)
+packages/native-biometrics/README.md
+packages/native-biometrics/LICENSE
+
 # OS / editors
 .DS_Store
 Thumbs.db

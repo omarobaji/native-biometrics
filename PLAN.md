@@ -338,8 +338,8 @@ Versioning: semver. During `0.x`, a minor version may contain breaking changes, 
 - [ ] macOS jobs added in Phase 11.
 
 ### 7.2 Gates (all release-blocking)
-- [ ] `scripts/check-deps`: list DLL imports (`dumpbin /dependents` from the runner's Visual Studio, or `llvm-readobj --coff-imports`) and fail on `vcruntime*`, `msvcp*`, `vccorlib*` (D7, I4).
-- [ ] `scripts/check-size`: fail above 1.5 MB per binary.
+- [x] `scripts/check-deps`: parses `dumpbin /dependents` output and fails on any import outside an allow-list of Windows system DLLs, which includes `vcruntime*`, `msvcp*`, `vccorlib*` (D7, I4). Run by `binaries.yml`; parsing is unit-tested on Linux.
+- [x] `scripts/check-size`: fail above 1.5 MB per binary. Run by `binaries.yml`.
 - [ ] Clean-machine smoke test: a Windows Server Core container (or similar image confirmed **not** to contain the VC++ redistributable) loads the binary with a portable Node and runs `self-check` (D8, E15).
 - [ ] Packaged-app fixtures built in CI: electron-builder with `asarUnpack`, Forge with auto-unpack-natives; run the packaged app with a `--self-check` flag that prints JSON and exits; assert the binary loads from `app.asar.unpacked` (D11, D12, I3).
 - [ ] Negative fixture without unpacking → asserts `native_load_failed` / `binary_in_asar` (L4).

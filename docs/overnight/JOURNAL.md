@@ -1,0 +1,129 @@
+# Overnight journal
+
+Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
+
+## 2026-12-06 00:50 (Beirut) · run 0 (setup, interactive)
+- Tasks: audit of commit 67d5948, wrote RUNBOOK, BACKLOG, MANUAL-WINDOWS-CHECKLIST, BLOCKED.
+- CI: not yet run on this branch.
+- Changed: docs only under `docs/overnight/`.
+- Needs owner: yes, see BLOCKED.md (B-0).
+- Next: SC1.
+
+## 2026-12-06 (Beirut) · run 1
+- Tasks: SC6 ✅ (b7ca7e1), SC2 ✅ (47b08cb), SC3 ✅ (e420218), SC1 ⚠ blocked (see BLOCKED.md B-1)
+- CI: green on e420218 (TypeScript Node 22/24/26, Rust, cargo-deny, Windows)
+- Changed: CODEOWNERS; workflows now `permissions: {}` with per-job `contents: read` and a `check:workflows` gate (scripts/check-workflows.mjs); `deny.toml` + cargo-deny CI job (validated locally with cargo-deny 0.22.3, all four checks ok).
+- Needs owner: yes (SHAs for SC1, B-1)
+- Next: SC4
+
+## 2026-12-06 (Beirut) · run 2
+- Tasks: SC4 ✅ (10d6a90), SC5 ✅ (2024f86), RC1 ✅ (5fd04e3)
+- CI: green on 5fd04e3 (TypeScript 22/24/26, Rust, cargo-deny, cargo-audit, npm audit, CodeQL JS/TS and Rust, Windows)
+- Changed: new `Audit` workflow (cargo-audit 0.23.0 pinned, `npm audit --omit=dev --audit-level=high`, `npm audit signatures`; PR on dependency files, weekly, manual); new `CodeQL` workflow (JS/TS + Rust, security-extended); CONTRIBUTING "Triaging an audit failure"; `clippy::undocumented_unsafe_blocks = "deny"` (all 7 blocks already documented).
+- Needs owner: yes (B-2: confirm code-scanning alerts; make sure CodeQL default setup is off; B-1 still open)
+- Next: RC2
+
+## 2026-12-06 (Beirut) · run 3
+- Tasks: RC2 ⚠ partial (47c397c, see BLOCKED.md B-3), RC3 ✅ (b8e5cce)
+- CI: green on 47c397c and b8e5cce (TypeScript 22/24/26, Rust, cargo-deny, cargo-audit, npm audit, CodeQL, Windows)
+- Changed: HRESULT classification now lives in a platform-independent `hresult` module with Linux tests; proptest (1024 cases) checks the completion primitive delivers at most once under random complete/cancel/drop interleavings.
+- Needs owner: yes (B-3 decision; B-1, B-2 still open)
+- Next: RC4
+
+## 2026-12-06 (Beirut) · run 4
+- Tasks: RC4 ✅ (85d7b9a), RC6 ✅ (f613b96)
+- CI: green on f613b96 (TypeScript 22/24/26, Rust, cargo-deny, cargo-audit, npm audit, CodeQL, Windows)
+- Changed: mock authenticator now exposes `active_workers()` and wakes its worker on cancel, so tests prove no thread is left after result, cancel or drop; CI runs `cargo doc` with `-D warnings` and core has `#![warn(missing_docs)]`.
+- Needs owner: yes (B-1, B-2, B-3 still open)
+- Next: RC5 (needs a scripted panic path through napi; larger, left for its own run)
+
+## 2026-12-06 (Beirut) · run 5
+- Tasks: RC7 ✅ (8951fc5), RC8 ✅ (8951fc5), RC5 ⚠ blocked (see BLOCKED.md B-4)
+- CI: green on 8951fc5 (TypeScript 22/24/26, Rust, MSRV, cargo-machete, cargo-deny, cargo-audit, npm audit, CodeQL, Windows)
+- Changed: new CI jobs `msrv` (`cargo +1.88 check --workspace --all-features --locked`, passes: the declared MSRV is real) and `machete` (cargo-machete 0.9.1, no unused dependencies).
+- Needs owner: yes (B-4 decision; B-1, B-2, B-3 still open)
+- Next: RC9 (needs the text of decision 0018, which is in the gitignored `local/` folder; the code comments only cite it), then TS1
+
+## 2026-12-06 (Beirut) · run 6
+- Tasks: RC9 ✅ (fad50f0), TS1 ⚠ partial (381272f, 34ebdfe; see BLOCKED.md B-5)
+- CI: green on 34ebdfe (TypeScript 22/24/26, Rust fmt/clippy/tests, MSRV, machete, cargo-deny, cargo-audit, npm audit, CodeQL JS/TS, Windows); CodeQL Rust was still running at the last read and was green on every earlier commit. 381272f was red on the Windows job (my self-check test assumed no binary; fixed in 34ebdfe, attempt 2 of 3 for that commit's tests).
+- Changed: 7 tests prove Windows-style "cancel is ignored" behaviour (late verified ignored and logged, single flight released, stale dialog gives `prompt_still_open`, no default timeout); coverage tooling and 38 more tests (driver, wire protocol, self-check): lines 77→85%, branches 67→81%.
+- Needs owner: yes (B-5: how to count `helper.ts`; B-1..B-4 still open)
+- Next: TS1 after B-5 decision, else TS2
+
+## 2026-12-07 (Beirut) · run 7 (interactive, review fixes)
+- Tasks: independent review of PR #2, fixes in 369712f.
+- CI: green on 369712f (TypeScript 22/24/26, Rust, MSRV, machete, deny, audit, npm audit, CodeQL JS/TS, Windows); CodeQL Rust still running at last read.
+- Changed: RC3 proptest now asserts the winner's value, models cancel/drop distinctly and has a deadlock timeout; RC4 drop test renamed to what it proves and made slower-runner safe; `check-workflows` rejects `write-all`, `secrets: inherit` and non-allow-listed write scopes and has 9 self-tests; RC9 wording no longer claims hand verification; stray 644→755 mode on `bin/native-biometrics.cjs` reverted.
+- Needs owner: yes (B-1..B-5, see BLOCKED.md)
+- Next: TS1 after B-5, else TS2
+
+## 2026-12-07 (Beirut) · run 8 (interactive, owner decisions B-3/B-4/B-5)
+- Tasks: RC5 ✅ (5fc5eaa), TS1 ✅ (5fc5eaa), RC2b added (needs-device, M15), B-3/B-4/B-5 resolved.
+- CI: green on 5fc5eaa (TypeScript 22/24/26 incl. the new coverage gate on 26, Rust incl. native-mock on Linux, MSRV, machete, deny, audit, npm audit, CodeQL JS/TS, Windows); CodeQL Rust was still running at the last read.
+- Changed: a deliberate, `mock`-feature-only panic proves a Rust panic reaches JS as a structured `unknown` error and the binding keeps working; the helper process logic is now in a tested `helper-core.ts`; coverage is gated in CI at 90/85 (actual 92.5/87.3) and uploaded as an artifact.
+- Needs owner: yes (B-1, B-2, B-6; device run M1-M15)
+- Next: TS2
+
+
+## 2026-12-07 (Beirut) · run 9
+- Tasks: TS2 ✅ (962c896), TS3 ✅ (97450a6), TS4 ✅ (5ea42da)
+- CI: green on 5ea42da (TypeScript 22/24/26, Rust fmt/clippy/tests, MSRV, machete, deny, audit, npm audit, CodeQL JS/TS, Windows); CodeQL Rust was still running at the last read, green on every earlier commit. 962c896's Windows and CodeQL Rust jobs were cancelled by the next push, so TS2 is verified on the later commits that contain it.
+- Changed: tests only, no behaviour change. Error contract is checked in both directions with anchors; 17 ways the native binary can fail to load each resolve to a typed result (also through the driver); the public TypeScript surface and runtime export names are locked (`vitest` typecheck mode is now on for `*.test-d.ts`). New manual row M16 (real Windows load-failure messages).
+- Needs owner: yes (B-1, B-2, B-6 still open; M16 added to the device run)
+- Next: TS5
+
+## 2026-12-07 (Beirut) · run 10
+- Tasks: TS5 ✅ (eb41c3f), TS6 ✅ (9283862), TS7 ✅ (c5ba782)
+- CI: green on c5ba782 (TypeScript 22/24/26, Rust fmt/clippy/tests, MSRV, machete, deny, audit, npm audit, CodeQL JS/TS, Windows); CodeQL Rust was still running at the last read, green on every earlier commit. eb41c3f (TS5) was green on every job. 9283862 was pushed together with c5ba782, so TS6 is verified on c5ba782.
+- Changed: three real fixes found by the new tests, user-visible first: (1) `timeoutMs` / `helperStartupTimeoutMs` below 1 (for example 0.5) now throw `invalid_argument` instead of becoming an immediate 0 ms timeout; (2) with `isolation: "process"`, a helper that cannot be spawned now resolves `helper_failed` / `spawn_failed` instead of `unknown`, and the next call retries instead of failing until `reload()`; (3) README documents the logged events and `NATIVE_BIOMETRICS_DEBUG=1`. New tests: process robustness (spawn failure, silent helper, double cancel, garbage and 5 MB messages, noisy stdout, helper exits when parent disconnects or is killed), logger privacy, fast-check validation fuzz (new dev-dependency `fast-check`).
+- Needs owner: yes (B-1, B-2, B-6 still open; nothing new). The three fixes touch runtime behaviour; worth a look in review.
+- Next: TS8
+
+## 2026-12-07 (Beirut) · run 11
+- Tasks: TS8 ✅ (39f70e6); found PK1 (README missing from the tarball), added to the backlog.
+- CI: green on 39f70e6 (TypeScript 22/24/26 with the new package gate, Rust fmt/clippy/tests, MSRV, machete, deny, audit, npm audit, CodeQL JS/TS and Rust, Windows).
+- Changed: `npm run check:package` now also asserts the exact published file list (56 files), that every path in `exports`/`main`/`bin` is packed, and a size budget (150 kB packed, 600 kB unpacked), and runs on every Node in the matrix, not only 26. Real finding: `files` lists `README.md` but the package directory has none, so the npm tarball would ship without a README (PK1).
+- Needs owner: yes (B-1, B-2, B-6 still open; PK1 needs a decision on how the README reaches the package).
+- Next: RE1 (Windows-only workflow change, `risk`), or PK1 if the owner decides.
+
+## 2026-12-07 (Beirut) · run 12
+- Tasks: PK1 ✅ (930bd77), TS2b ✅ (1eb912e)
+- CI: green on 930bd77 (all 13 jobs incl. Windows, CodeQL JS/TS and Rust); green on aeda1c7 (TypeScript 22/24/26, Rust, MSRV, machete, deny, audit, npm audit, CodeQL JS/TS, Windows); CodeQL Rust was still running at the last read, green on every earlier commit.
+- Changed: the npm tarball now includes README.md and LICENSE (copied from the repo root at pack time, 58 files). `why` and `fix` text of every error code is now asserted equal to docs/ERRORS.md; docs and code were aligned (the `not_configured` fix keeps the `ms-settings:signinoptions` hint in both, the `crashed` fix now says "at most 3 restarts per minute, then reload()" in code too).
+- Needs owner: yes (B-1, B-2, B-6 still open). PK1 choice (copy at pack time instead of symlink or per-package README) is worth a glance.
+- Next: RE1 (Windows-only workflow change, `risk`)
+
+## 2026-12-07 05:25 (Beirut) · run 13
+- Tasks: RE1 ✅ (75d568b), RE3 ✅ (4a8b1e2); found PK2, added to the backlog.
+- CI: green on 4a8b1e2 (TypeScript 22/24/26, Rust fmt/clippy/tests, MSRV, machete, deny, audit, npm audit, CodeQL JS/TS, Windows); CodeQL Rust still running at last read, green on every earlier commit. `Binaries` was dispatched by hand on the branch (run 47755478273) and is green on all 3 targets with the new gate.
+- Changed: the Windows DLL gate now fails on any import outside an allow-list (the 8 DLLs actually observed), not only on the C runtime; `scripts/check-deps.mjs` and `scripts/check-size.mjs` are callable locally; new `check:versions` fails when package, binding or Cargo versions drift.
+- Needs owner: yes (PK2: main package has no optionalDependencies on the bindings; B-1, B-2, B-6 still open). Adding a DLL to the allow-list is now a deliberate edit.
+- Next: RE2
+
+## 2026-12-07 (Beirut) · run 9 (interactive)
+- Tasks: SC1 ✅ (0ad09d3), B-1 resolved with the owner's SHAs.
+- CI: green on 0ad09d3 (TypeScript 22/24/26, Rust, MSRV, machete, deny, audit, npm audit, CodeQL JS/TS, Windows); CodeQL Rust was still running at the last read.
+- Changed: all 6 distinct actions (26 `uses:` lines) pinned to full SHAs with version comments; the workflow gate rejects any unpinned remote action.
+- Needs owner: yes (B-2, B-6, device run, OW1-OW5)
+- Next: TS2
+
+## 2026-12-07 (Beirut) · run 10 (interactive)
+- Tasks: SC5 confirmed by the owner (B-2 resolved).
+- CI: unchanged (docs only).
+- Needs owner: yes (B-6, device run M1-M15, OW1-OW5)
+- Next: TS2
+
+## 2026-12-07 (Beirut) · run 14 (interactive, device A results)
+- Tasks: recorded the owner's device A run (908626d) and the read-only check of OW1-OW5.
+- CI: unchanged (docs only).
+- Changed: M3, M4, M10, M11, M13, M14 passed on device A; M13 found an orphaned, unowned Hello dialog after a killed helper (new RC10, checks M17/M18); M5 is an unmeasured assumption (`not_configured`); M15 produced no HRESULTs, B-6 reworded; checklist table fixed (stray `||`) and run limits written down; OW1-OW5 states recorded in the backlog (branch protection absent, private vulnerability reporting off, npm names unreserved, no repo description or topics).
+- Needs owner: yes (OW1-OW5, open device rows, PK2, B-6 decision)
+- Next: TS2, RE2
+
+## 2026-12-07 (Beirut) · run 15 (interactive, owner decisions)
+- Tasks: PK2 ✅ (owner: inject at publish time; script and `--release` check added), RC2b closed (B-6 resolved: no named HRESULT codes for now), OW1 ✅, OW2 ✅, OW3 and OW5 partial, OW4 decided (SignPath Foundation).
+- CI: pending on this commit.
+- Changed: `scripts/inject-bindings.mjs` (+ test) and `check-versions.mjs --release`; repo settings changed by the owner session: ruleset `main-protection`, private vulnerability reporting on, `release` environment, description and topics.
+- Needs owner: yes (OW3 npm login and name reservation, OW4 SignPath application, OW5 Discussions, open device rows)
+- Next: TS2, RE2; RE4 must call inject-bindings and `check-versions --release`

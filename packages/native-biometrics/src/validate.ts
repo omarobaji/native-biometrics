@@ -76,7 +76,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 function checkTimeout(name: string, value: unknown): number {
-  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value > MAX_TIMER_MS) {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 1 || value > MAX_TIMER_MS) {
     throw invalidArgument(
       `"${name}" must be a number of milliseconds between 1 and ${MAX_TIMER_MS}, got ${describe(value)}.`,
     );
