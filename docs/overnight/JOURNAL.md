@@ -108,3 +108,9 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Needs owner: yes (B-2, B-6, device run, OW1-OW5)
 - Next: TS2
 
+## 2026-12-07 (Beirut) · run 10 (interactive)
+- Tasks: SC5 confirmed by the owner (B-2 resolved).
+- CI: unchanged (docs only).
+- Needs owner: yes (B-6, device run M1-M15, OW1-OW5)
+- Next: TS2
+

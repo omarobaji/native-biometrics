@@ -9,10 +9,6 @@ Format is in [RUNBOOK.md](RUNBOOK.md).
 - What I need from the owner: nothing. Windows-only code is verified by CI only; sandbox checks use `RUSTUP_TOOLCHAIN=stable` (1.97). A green sandbox check is not proof for `crates/core/src/windows_hello.rs`.
 
 
-### B-2 · Cannot read code-scanning alerts to confirm "no unresolved alerts at medium+" (SC5) · 2026-12-06
-- What I tried: `gh api repos/omarobaji/native-biometrics/code-scanning/alerts`.
-- What failed: HTTP 403 "Resource not accessible by integration".
-- What I need from the owner: glance at Security > Code scanning on the PR; both CodeQL jobs ran green. If the repo has CodeQL "default setup" enabled, disable it, since the advanced workflow `codeql.yml` conflicts with it.
 
 ### B-6 · RC2b needs HRESULTs observed on a real device · 2026-12-07
 - What I tried: nothing; the owner decided (B-3) that specific HRESULTs get named codes.
