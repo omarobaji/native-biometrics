@@ -11,6 +11,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { syncPackageDocs } from "./sync-package-docs.mjs";
 
 /** Budget in bytes. Measured at introduction: 102632 packed, 447024 unpacked. */
 export const MAX_PACKED_BYTES = 150_000;
@@ -24,6 +25,8 @@ const withMaps = (/** @type {string} */ base, /** @type {string[]} */ exts) =>
 /** Names with a content hash are written with `HASH`. */
 export const EXPECTED_FILES = [
   "package.json",
+  "README.md",
+  "LICENSE",
   "bin/native-biometrics.cjs",
   ...["cli", "helper", "index", "testing", "electron/index", "electron/preload"].flatMap((n) => [
     ...withMaps(`dist/${n}`, formats),
@@ -89,6 +92,8 @@ export function checkPack(pack, pkg) {
 
 function main() {
   const dir = fileURLToPath(new URL("../packages/native-biometrics/", import.meta.url));
+  // `--ignore-scripts` below skips `prepack`, so do its copy step explicitly.
+  syncPackageDocs(fileURLToPath(new URL("../", import.meta.url)), dir);
   const npm = process.platform === "win32" ? "npm.cmd" : "npm";
   const raw = execFileSync(npm, ["pack", "--dry-run", "--json", "--ignore-scripts"], {
     cwd: dir,
