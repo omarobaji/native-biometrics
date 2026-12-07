@@ -18,6 +18,7 @@ import {
   type NormalizedVerifyOptions,
   normalizeConfig,
   normalizeVerifyOptions,
+  reasonLength,
   toOwnerHandle,
   type VerifyOptions,
 } from "./validate.js";
@@ -45,7 +46,7 @@ export interface BiometricsClient {
 
 /** How long `isAvailable()` waits for the OS before answering `timeout`. */
 export const AVAILABILITY_TIMEOUT_MS = 10_000;
-/** `reason` longer than this is logged as a warning: Windows does not truncate it, the dialog grows instead (≈780 px tall at 500 characters on a 1080p screen; DEVICE-TESTING E13). */
+/** `reason` longer than this (up to `MAX_REASON_LENGTH`, which throws) is logged as a warning: the dialog grows with the text (DEVICE-TESTING E13). */
 export const LONG_REASON_WARNING = 200;
 
 export type DriverFactory = (config: NormalizedConfig, logger: SafeLogger) => Driver;
@@ -153,8 +154,9 @@ export class Client implements BiometricsClient {
         message: "No window passed: the dialog is not owned by your app and may open behind it.",
       });
     }
-    if (options.reason.length > LONG_REASON_WARNING) {
-      this.#logger.warn({ event: "prompt.long_reason", length: options.reason.length });
+    const reasonChars = reasonLength(options.reason);
+    if (reasonChars > LONG_REASON_WARNING) {
+      this.#logger.warn({ event: "prompt.long_reason", length: reasonChars });
     }
     if (options.focusAssist) {
       this.#logger.warn({

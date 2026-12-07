@@ -102,6 +102,28 @@ function isPlainObjectLike(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+/**
+ * Longest `reason` accepted, in characters (Unicode code points). Windows does not
+ * shorten the text: the dialog grows instead (about 780 px tall at 500 characters
+ * on a 1080p screen, DEVICE-TESTING E13), and on a small screen a long text pushes
+ * the PIN field off screen while the owned dialog blocks the app (decision 0019).
+ */
+export const MAX_REASON_LENGTH = 250;
+
+/** Length of `text` in Unicode code points, the unit of `MAX_REASON_LENGTH`. */
+export function reasonLength(text: string): number {
+  let length = 0;
+  for (const _ of text) length++;
+  return length;
+}
+
+/** The `invalid_argument` message for a too-long reason, or `undefined` when it fits. */
+export function reasonTooLongMessage(reason: string): string | undefined {
+  const length = reasonLength(reason);
+  if (length <= MAX_REASON_LENGTH) return undefined;
+  return `"reason" is ${length} characters; the limit is ${MAX_REASON_LENGTH}. Windows shows it in full and grows the dialog, which can push the PIN field off a small screen. Use one short sentence, like "Unlock your workspace".`;
+}
+
 export function normalizeVerifyOptions(options: unknown): NormalizedVerifyOptions {
   if (!isPlainObject(options)) {
     throw invalidArgument(
@@ -112,6 +134,8 @@ export function normalizeVerifyOptions(options: unknown): NormalizedVerifyOption
   if (typeof reason !== "string" || reason.trim() === "") {
     throw invalidArgument(`"reason" must be a non-empty string, got ${describe(reason)}.`);
   }
+  const tooLong = reasonTooLongMessage(reason);
+  if (tooLong !== undefined) throw invalidArgument(tooLong);
   if (window !== undefined && window !== null && !isWindowLike(window)) {
     throw invalidArgument(
       `"window" must be a BrowserWindow, the Buffer from getNativeWindowHandle(), or a bigint window handle, got ${describe(window)}.`,

@@ -17,6 +17,7 @@ import { createRequire } from "node:module";
 import type { BiometricsClient, VerifyResult } from "../client.js";
 import type { FailureCode, UnavailableReason } from "../codes.js";
 import { invalidArgument } from "../make-error.js";
+import { reasonTooLongMessage } from "../validate.js";
 import { CHANNEL_PREFIX, type RendererAvailability, type RendererVerifyResult } from "./shared.js";
 
 export type { RendererAvailability, RendererVerifyResult } from "./shared.js";
@@ -116,13 +117,15 @@ export function registerBiometricsIpc(options: RegisterBiometricsIpcOptions): ()
     >;
     const reason = input["reason"];
     const timeoutMs = input["timeoutMs"];
-    if (typeof reason !== "string" || reason.trim() === "" || reason.length > 1_000) {
+    if (typeof reason !== "string" || reason.trim() === "") {
       return {
         ok: false,
         code: "invalid_argument",
         message: '"reason" must be a non-empty string.',
       };
     }
+    const tooLong = reasonTooLongMessage(reason);
+    if (tooLong !== undefined) return { ok: false, code: "invalid_argument", message: tooLong };
     if (
       timeoutMs !== undefined &&
       (typeof timeoutMs !== "number" || !Number.isFinite(timeoutMs) || timeoutMs <= 0)

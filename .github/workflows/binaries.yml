@@ -76,6 +76,17 @@ jobs:
           node scripts/check-size.mjs $file
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      - name: Version resource (product name and version, decision 0020)
+        shell: pwsh
+        run: |
+          # SignPath enforces both on every signed binary; they must match the package.
+          $file = "npm/${{ matrix.folder }}/native-biometrics.${{ matrix.folder }}.node"
+          $info = (Get-Item $file).VersionInfo
+          $want = (Get-Content packages/native-biometrics/package.json -Raw | ConvertFrom-Json).version
+          Write-Host "ProductName='$($info.ProductName)' ProductVersion='$($info.ProductVersion)' FileVersion='$($info.FileVersion)'"
+          if ($info.ProductName -ne "native-biometrics") { Write-Error "ProductName is '$($info.ProductName)', expected 'native-biometrics'"; exit 1 }
+          if ($info.ProductVersion -ne $want) { Write-Error "ProductVersion is '$($info.ProductVersion)', expected '$want' from package.json"; exit 1 }
+
       - name: Use a ${{ matrix.node-arch }} Node for the load test
         if: matrix.node-arch != ''
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

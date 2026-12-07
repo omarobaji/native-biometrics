@@ -106,7 +106,7 @@ Tests: L1, L3, L4, L5 are covered by `packages/native-biometrics/test/loader.tes
 | W8 | Window closed / app quitting mid-prompt | User closes app with dialog open | Cancels OS request, resolves `aborted`, clean shutdown | Nothing | Package |
 | W9 | Sleep, resume, screen lock | Lid closed with prompt open | Cancels on suspend/lock, emits event | Re-check availability on resume | Package |
 | W10 | Remote Desktop / virtual desktops | Support connects over RDP | Availability reports not usable, with reason | Hide option in remote sessions | OS |
-| W11 | Message text and translation | App ships in Arabic, French, English | Accepts reason as given; warns if too long | Short translated reason, no secrets | App |
+| W11 | Message text and translation | App ships in Arabic, French, English | Accepts reason as given up to 250 characters (code points, so Arabic counts like Latin); warns above 200; `invalid_argument` above 250 | Short translated reason, no secrets | App |
 | W12 | Prompt requested from renderer | React screen confirms a payment | IPC handler accepting only trusted windows | Expose one function via preload | Package |
 
 ## 6. Install, build, ship, run

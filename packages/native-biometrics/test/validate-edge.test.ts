@@ -5,6 +5,7 @@ import { isWindowReadyForPrompt } from "../src/electron/index.js";
 import { BiometricError } from "../src/errors.js";
 import {
   describe as describeValue,
+  MAX_REASON_LENGTH,
   normalizeVerifyOptions,
   toOwnerHandle,
 } from "../src/validate.js";
@@ -50,6 +51,19 @@ describe("normalizeVerifyOptions: rejected inputs", () => {
     ["timeoutMs", { reason: "x", timeoutMs: -1 }, /timeoutMs/],
   ])("%s", (_name, options, message) => {
     expect(bad(options).message).toMatch(message);
+  });
+
+  it("reason: up to MAX_REASON_LENGTH characters, counted as code points (decision 0019)", () => {
+    expect(MAX_REASON_LENGTH).toBe(250);
+    expect(() => normalizeVerifyOptions({ reason: "x".repeat(250) })).not.toThrow();
+    const error = bad({ reason: "x".repeat(251) });
+    expect(error.code).toBe("invalid_argument");
+    expect(error.message).toMatch(/251 characters; the limit is 250/);
+    // 250 emoji are 500 UTF-16 code units but 250 characters: accepted.
+    expect(() => normalizeVerifyOptions({ reason: "🔒".repeat(250) })).not.toThrow();
+    expect(bad({ reason: "🔒".repeat(251) }).message).toMatch(/251 characters/);
+    // Arabic text counts one per letter, like Latin.
+    expect(() => normalizeVerifyOptions({ reason: "افتح".repeat(62) })).not.toThrow();
   });
 
   it("accepts null as 'no window' and floors fractional timeouts", () => {

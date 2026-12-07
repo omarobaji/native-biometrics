@@ -38,6 +38,7 @@ export const EXPECTED_FILES = [
   ...withMaps("dist/make-error-HASH", formats),
   ...withMaps("dist/protocol-HASH", formats),
   ...withMaps("dist/self-check-HASH", formats),
+  ...withMaps("dist/validate-HASH", formats),
 ].sort();
 
 /** @param {string} p */

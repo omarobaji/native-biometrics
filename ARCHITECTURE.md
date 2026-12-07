@@ -186,3 +186,5 @@ Full reasoning lives in the private log (`local/decisions/`). Public one-liners:
 | 0016 | MVP (Phases 2–6) built before the Phase 1 hardware results; experiments become docs/DEVICE-TESTING.md | First Windows compile and run happen after the code exists |
 | 0017 | Also ship a 32-bit Windows binary (win32-ia32) | One more binary per release |
 | 0018 | Windows cannot close its Hello dialog: no default timeout, `prompt_still_open` instead of stacked dialogs | Timeouts and aborts only stop waiting; one undocumented window-class check |
+| 0019 | `reason` is capped at 250 characters (code points); longer throws `invalid_argument`, also through Electron IPC | Apps with long legal-style texts must shorten them |
+| 0020 | Each `.node` carries a Windows version resource (product name `native-biometrics`, package version), built by `crates/node/build.rs` with `embed-resource`; CI checks it | One build-time dependency tree (MIT/Apache); required for SignPath code signing |

@@ -11,6 +11,7 @@ describe("public runtime exports", () => {
     expect(Object.keys(main).sort()).toEqual(
       [
         "BiometricError",
+        "MAX_REASON_LENGTH",
         "PACKAGE_NAME",
         "RESULT_CODES",
         "biometrics",

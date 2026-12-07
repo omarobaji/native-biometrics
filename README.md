@@ -76,7 +76,7 @@ CLI: `npx native-biometrics self-check` prints the diagnostic report; `npx nativ
 
 | Option | Default | Meaning |
 |---|---|---|
-| `reason` | required | Short text shown in the OS dialog. Translate it. Never put secrets in it. |
+| `reason` | required | Short text shown in the OS dialog, at most `MAX_REASON_LENGTH` (250) characters, or `invalid_argument` is thrown: Windows never shortens it and a long text grows the dialog past small screens. Translate it. Never put secrets in it. |
 | `window` | none | `BrowserWindow`, native handle `Buffer`, or `bigint` HWND. Owns the dialog on Windows. |
 | `timeoutMs` | none | Stop waiting after this many ms and resolve `timeout`. Windows keeps its dialog open until the user closes it (that answer is ignored), so prefer no timeout. See [docs/ERRORS.md](docs/ERRORS.md#windows-keeps-the-dialog-open). |
 | `signal` | none | `AbortSignal`; aborting resolves `aborted` at once. Same caveat: the Windows dialog may stay until the user closes it. |
@@ -124,6 +124,25 @@ Each one, with cause, owner and recommended UX: [`docs/ERRORS.md`](docs/ERRORS.m
 - [docs/MIGRATING-FROM-NODERT.md](docs/MIGRATING-FROM-NODERT.md)
 - [docs/DEVICE-TESTING.md](docs/DEVICE-TESTING.md): manual checks on real Windows Hello hardware
 - [docs/INTEGRATION-TESTING.md](docs/INTEGRATION-TESTING.md): the Test Bench plan, from manual sessions to automated integration tests
+
+## Code signing policy
+
+**Status:** applying to the SignPath Foundation open-source program. Until the application is accepted, the `.node` binaries are **unsigned**; this section will then say which release was the first signed one.
+
+Once accepted: free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- **What is signed:** only the three native binaries this repository builds, `native-biometrics.win32-{x64,arm64,ia32}-msvc.node`, published in the `@native-biometrics/binding-win32-*` npm packages. Nothing from other projects is signed under this certificate.
+- **How they are built:** by the `Binaries` and release workflows in [`.github/workflows/`](.github/workflows), only on GitHub-hosted runners, from a commit on `main` or a `v*` tag. Each binary carries its product name (`native-biometrics`) and the package version in its Windows version resource, and CI fails if either is missing or differs.
+- **Approval:** every signing request is approved by hand by an approver below, after checking that it comes from the release workflow run for the matching tag.
+
+| Role | Members |
+|---|---|
+| Committers and reviewers | [@omarobaji](https://github.com/omarobaji) |
+| Approvers | [@omarobaji](https://github.com/omarobaji) |
+
+All members use multi-factor authentication on GitHub and SignPath.
+
+**Privacy:** this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. The package makes no network requests at all; Windows Hello runs locally on the user's machine.
 
 ## License
 

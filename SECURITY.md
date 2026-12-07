@@ -29,4 +29,4 @@ Known limits, **not** vulnerabilities (see [ARCHITECTURE.md §9](ARCHITECTURE.md
 
 ## How releases are protected
 
-Planned for the first release (PLAN.md Phase 7): binaries built only in CI from tagged commits, signed `.node` files, npm trusted publishing with provenance, no install scripts and a minimal dependency tree.
+Planned for the first release (PLAN.md Phase 7): binaries built only in CI from tagged commits, signed `.node` files, npm trusted publishing with provenance, no install scripts and a minimal dependency tree. Who builds, reviews and approves signed binaries: [Code signing policy](README.md#code-signing-policy).
