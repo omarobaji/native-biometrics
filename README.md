@@ -1,12 +1,12 @@
 # native-biometrics
 
-> **Status: MVP (pre-v0.1), Windows only, not published yet.** The API below is implemented and tested with a mock driver and the real binding on Linux; the Windows Hello path still needs its first run on real hardware ([docs/DEVICE-TESTING.md](docs/DEVICE-TESTING.md)). Build from source with [SETUP.md](SETUP.md) until `0.1.0`.
+> **Status: `0.1.0-beta.0` pre-release, Windows only.** Install with `npm install native-biometrics@next`. Tested on real Windows 11 x64 hardware with a PIN; Windows 10, arm64 devices and fingerprint/face readers are not yet verified ([docs/DEVICE-TESTING.md](docs/DEVICE-TESTING.md)). The binaries are not code-signed yet (see [Code signing policy](#code-signing-policy)). Changes: [CHANGELOG.md](CHANGELOG.md).
 
 Biometric and device-owner verification for Node.js and Electron apps: **Windows Hello** and **Touch ID** behind one small, typed API.
 
 - **No node-gyp, ever.** Prebuilt binaries for each platform; nothing compiles on your machine or in CI.
 - **No Visual C++ runtime needed.** The Windows binary links the C runtime statically, so it runs on a clean machine.
-- **Never freezes or crashes your app.** Loading is lazy and guarded, every call is async with a timeout, and an optional helper process isolates the native code completely.
+- **Never freezes or crashes your app.** Loading is lazy and guarded, every call is async and can be aborted, and an optional helper process isolates the native code completely.
 - **Every outcome has a name.** Expected outcomes (canceled, not set up, locked out…) come back as typed results with a clear message, cause and fix, never as a crash.
 - **The prompt belongs to your window.** On Windows, the Windows Hello dialog is attached to the window you pass, not floating somewhere behind it.
 
@@ -18,10 +18,10 @@ Electron has `systemPreferences.promptTouchID()` on macOS, but **nothing for Win
 
 WebAuthn in the renderer can reach Windows Hello too, but only as a passkey ceremony on an `https://` origin. Most Electron apps load from `file://` or a custom scheme and just need "is this still the owner of the machine?".
 
-## Quick start (planned API)
+## Quick start
 
 ```bash
-npm install native-biometrics
+npm install native-biometrics@next
 ```
 
 ```ts

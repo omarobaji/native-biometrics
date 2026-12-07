@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   setCargoVersion,
   setLockVersion,
+  setNpmLockVersion,
   setPackageVersion,
   versionProblem,
 } from "./set-version.mjs";
@@ -76,4 +77,22 @@ version = "0.0.0"
   assert.match(out, /name = "native-biometrics-core"\nversion = "0\.1\.0"/);
   assert.match(out, /name = "native-biometrics-node"\nversion = "0\.1\.0"/);
   assert.throws(() => setLockVersion("", "0.1.0"), /native-biometrics-core/);
+});
+
+test("package-lock.json: the workspace entry only; the private root keeps its version", () => {
+  const lock = {
+    name: "native-biometrics-repo",
+    version: "0.0.0",
+    lockfileVersion: 3,
+    packages: {
+      "": { name: "native-biometrics-repo", version: "0.0.0" },
+      "node_modules/native-biometrics": { resolved: "packages/native-biometrics", link: true },
+      "packages/native-biometrics": { version: "0.0.0", license: "MIT" },
+    },
+  };
+  const out = JSON.parse(setNpmLockVersion(JSON.stringify(lock, null, 2), "0.1.0"));
+  assert.equal(out.packages["packages/native-biometrics"].version, "0.1.0");
+  assert.equal(out.packages[""].version, "0.0.0");
+  assert.equal(out.version, "0.0.0");
+  assert.throws(() => setNpmLockVersion('{"packages":{}}', "0.1.0"), /packages\/native-biometrics/);
 });
