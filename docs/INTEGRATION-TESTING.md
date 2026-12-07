@@ -76,7 +76,7 @@ Scenario IDs come from `design/SCENARIOS.md` and the experiments in `docs/DEVICE
 | 14 | W9 / E7 lock | | Verify, press Win+L, unlock | `aborted`; app usable |
 | 15 | E12 helper process | isolation `process` | Repeat rows 3, 5, 6 | Same results; dialog still owned and in front |
 | 16 | I5 helper crash | isolation `process` | "Kill helper mid-prompt" | `helper_failed` / `crashed`; next Verify works |
-| 17 | E13 long reason | presets 60…500 | Verify | Note where Windows truncates |
+| 17 | E13 long reason | presets 60…250, then 251 | Verify | Windows does not truncate (2026-12-05); 251 must answer `invalid_argument` without a dialog (decision 0019) |
 | 18 | E10 device busy | Settings → Sign-in options open | Verify | Record the result |
 | 19 | L4 ASAR | "Broken" packaged build | Start it | `native_load_failed` / `binary_in_asar`, app usable |
 | 20 | D15 packaged self-check | Good packaged build | `TestBench.exe --self-check` | JSON, binary from `app.asar.unpacked` |

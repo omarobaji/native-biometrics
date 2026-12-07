@@ -101,6 +101,11 @@ describe("registerBiometricsIpc", () => {
     await expect(f.invoke("verify", { reason: "x", timeoutMs: -5 })).resolves.toMatchObject({
       code: "invalid_argument",
     });
+    // Same cap as verify() (decision 0019), answered instead of thrown.
+    await expect(f.invoke("verify", { reason: "x".repeat(251) })).resolves.toMatchObject({
+      code: "invalid_argument",
+      message: expect.stringMatching(/the limit is 250/),
+    });
   });
 
   it("the renderer gets code + message only; onFailed gets the full error", async () => {

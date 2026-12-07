@@ -71,7 +71,7 @@ Test switches (environment variables, see `examples/electron-unlock/main.ts`): `
 | E10 | Device busy | Open Settings → Accounts → Sign-in options, then prompt | Record the result. 2026-12-05: an open Sign-in options page does **not** make Windows Hello busy (normal prompt) |
 | E11 | PIN-only machine | Whole flow on a machine without a sensor | `available: true`; PIN dialog; `verified` |
 | E12 | Helper-owned prompt | `$env:EXAMPLE_ISOLATION="process"`, click Unlock | Terminal shows `helper.ready` and `isolation":"process"`; dialog still owned (modal, centred) and in front |
-| E13 | Message length | `--reason` with 60, 120, 250, 500 characters | Record where Windows truncates. 2026-12-05: no truncation up to 500; the dialog grows (≈780 px at 500 on a 1080p screen). The client warns above 200 (`prompt.long_reason`) |
+| E13 | Message length | `--reason` with 60, 120, 250, 500 characters | Record where Windows truncates. 2026-12-05: no truncation up to 500; the dialog grows (≈780 px at 500 on a 1080p screen). The client warns above 200 (`prompt.long_reason`) and, since decision 0019, refuses more than 250 with `invalid_argument` |
 | E15 | Clean machine | Windows Sandbox without the VC++ redistributable: copy the `.node` + portable Node, run `node -e "console.log(require('./native-biometrics.win32-x64-msvc.node').nativeInfo())"` | Loads; `crtStatic: true` |
 | E16 | Size | `dir npm\win32-*-msvc\*.node` | Release binary < 1.5 MB |
 | E17 | arm64 | `npm run build:arm64`; run on an arm64 device if available | Builds; loads on arm64. **No arm64 device available yet** |

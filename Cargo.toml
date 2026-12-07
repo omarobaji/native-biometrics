@@ -17,6 +17,8 @@ native-biometrics-core = { path = "crates/core", version = "0.0.0" }
 napi = { version = "3.16", default-features = false, features = ["napi8"] }
 napi-derive = "3.7"
 napi-build = "2.7"
+# Build-time only: compiles the Windows version resource (decision 0020).
+embed-resource = "3"
 
 # CONTRIBUTING rule 2: no panic may reach JavaScript. These lints make the
 # usual panic sources a compile error outside tests (see clippy.toml for the

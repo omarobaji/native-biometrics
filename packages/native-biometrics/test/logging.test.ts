@@ -100,7 +100,7 @@ describe("default logging never carries personal data (X12)", () => {
     setTimeout(() => controller.abort(), 20);
     await pending;
     client.setDelay(0);
-    await client.verify({ reason: REASON + "x".repeat(300), focusAssist: true });
+    await client.verify({ reason: REASON + "x".repeat(180), focusAssist: true });
     await client.shutdown();
     const names = events.map((e) => e.event.event);
     expect(names).toEqual(

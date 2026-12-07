@@ -28,3 +28,4 @@ mock = ["native-biometrics-core/mock"]
 
 [build-dependencies]
 napi-build.workspace = true
+embed-resource.workspace = true

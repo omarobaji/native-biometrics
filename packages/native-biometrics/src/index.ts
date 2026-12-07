@@ -29,6 +29,7 @@ export type {
   VerifyOptions,
   WindowLike,
 } from "./validate.js";
+export { MAX_REASON_LENGTH } from "./validate.js";
 
 /** Package name, used in every log line and error message prefix. */
 export const PACKAGE_NAME = "native-biometrics" as const;
