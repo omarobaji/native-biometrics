@@ -79,3 +79,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: three real fixes found by the new tests, user-visible first: (1) `timeoutMs` / `helperStartupTimeoutMs` below 1 (for example 0.5) now throw `invalid_argument` instead of becoming an immediate 0 ms timeout; (2) with `isolation: "process"`, a helper that cannot be spawned now resolves `helper_failed` / `spawn_failed` instead of `unknown`, and the next call retries instead of failing until `reload()`; (3) README documents the logged events and `NATIVE_BIOMETRICS_DEBUG=1`. New tests: process robustness (spawn failure, silent helper, double cancel, garbage and 5 MB messages, noisy stdout, helper exits when parent disconnects or is killed), logger privacy, fast-check validation fuzz (new dev-dependency `fast-check`).
 - Needs owner: yes (B-1, B-2, B-6 still open; nothing new). The three fixes touch runtime behaviour; worth a look in review.
 - Next: TS8
+
+## 2026-12-07 (Beirut) · run 11
+- Tasks: TS8 ✅ (39f70e6); found PK1 (README missing from the tarball), added to the backlog.
+- CI: green on 39f70e6 (TypeScript 22/24/26 with the new package gate, Rust fmt/clippy/tests, MSRV, machete, deny, audit, npm audit, CodeQL JS/TS and Rust, Windows).
+- Changed: `npm run check:package` now also asserts the exact published file list (56 files), that every path in `exports`/`main`/`bin` is packed, and a size budget (150 kB packed, 600 kB unpacked), and runs on every Node in the matrix, not only 26. Real finding: `files` lists `README.md` but the package directory has none, so the npm tarball would ship without a README (PK1).
+- Needs owner: yes (B-1, B-2, B-6 still open; PK1 needs a decision on how the README reaches the package).
+- Next: RE1 (Windows-only workflow change, `risk`), or PK1 if the owner decides.
