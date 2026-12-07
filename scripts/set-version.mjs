@@ -4,6 +4,7 @@
 //   - every npm/*/package.json (the binding packages)
 //   - [workspace.package] version and the native-biometrics-core path dependency
 //     in Cargo.toml, and the two workspace crates in Cargo.lock
+//   - the workspace entry in package-lock.json (the private root stays 0.0.0)
 // The Windows version resource reads the Cargo version (decision 0020), so the
 // binary, the binding package and the main package all carry the same number.
 // Dependency-free. Run it, review the diff, commit it in a release PR:
@@ -60,6 +61,16 @@ export function setLockVersion(lock, version) {
   return out;
 }
 
+/** @param {string} text package-lock.json @param {string} version */
+export function setNpmLockVersion(text, version) {
+  const lock = JSON.parse(text);
+  const entry = lock.packages?.["packages/native-biometrics"];
+  if (entry === undefined)
+    throw new Error("package-lock.json: no packages/native-biometrics entry");
+  entry.version = version;
+  return `${JSON.stringify(lock, null, 2)}\n`;
+}
+
 function main(argv) {
   const version = argv[2];
   const problem =
@@ -81,6 +92,7 @@ function main(argv) {
   }
   edit("Cargo.toml", setCargoVersion);
   edit("Cargo.lock", setLockVersion);
+  edit("package-lock.json", setNpmLockVersion);
   console.log("set-version: now run `node scripts/check-versions.mjs` and review the diff");
   return 0;
 }

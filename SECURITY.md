@@ -11,9 +11,9 @@ Include what you found, the versions involved (`npx native-biometrics self-check
 
 | Version | Supported |
 |---|---|
-| 0.x pre-releases | Not yet published. Nothing is supported before `0.1.0` |
+| `0.1.0-beta.x` (npm `next`) | Latest beta only: fixes ship as the next beta, older betas are not patched |
 
-The support policy for released versions will be published with `0.1.0` (PLAN.md Phase 9).
+The support policy for stable versions will be published with `0.1.0` (PLAN.md Phase 9).
 
 ## Scope: what counts as a vulnerability
 

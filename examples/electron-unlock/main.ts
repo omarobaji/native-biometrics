@@ -17,6 +17,9 @@ const write = (level: string) => (event: object) =>
 //                                  timer; minimize or cover the window meanwhile (E2)
 //   EXAMPLE_HIDDEN=1               start with the window hidden (E3; use with PROMPT_AFTER)
 //   EXAMPLE_IF_HIDDEN=fail         ifWindowHidden for that prompt: restore | fail | unowned
+//   EXAMPLE_PROMPT_AGAIN_MS=5000   after the main-process prompt ends, prompt once more
+//                                  N ms later (with EXAMPLE_TIMEOUT_MS: a second prompt
+//                                  while the first dialog is still open, checklist M17)
 const env = process.env;
 const biometrics = createBiometrics({
   isolation: env["EXAMPLE_ISOLATION"] === "process" ? "process" : "none",
@@ -71,22 +74,27 @@ app.whenReady().then(() => {
 });
 
 // What an auto-lock timer does: the main process asks, whatever state the window is in.
-async function promptFromMain() {
+async function promptFromMain(round = 1) {
   const window = mainWindow;
   if (!window) return;
   const before = { minimized: window.isMinimized(), visible: window.isVisible() };
   const ifWindowHidden = (env["EXAMPLE_IF_HIDDEN"] ?? "restore") as IfWindowHidden;
+  const timeoutMs =
+    Number(env["EXAMPLE_TIMEOUT_MS"]) > 0 ? Number(env["EXAMPLE_TIMEOUT_MS"]) : undefined;
   const result = await biometrics.verify({
     reason: "Unlock your workspace",
     window,
     ifWindowHidden,
+    timeoutMs,
   });
   process.stderr.write(
-    `[example] prompt from main: window before=${JSON.stringify(before)} ifWindowHidden=${ifWindowHidden} → ${
+    `[example] prompt from main #${round}: window before=${JSON.stringify(before)} ifWindowHidden=${ifWindowHidden} → ${
       result.ok ? "verified" : result.code
     }\n`,
   );
   if (!result.ok) process.stderr.write(`${result.error.toString()}\n`);
+  const againMs = Number(env["EXAMPLE_PROMPT_AGAIN_MS"]);
+  if (round === 1 && againMs > 0) setTimeout(() => void promptFromMain(2), againMs);
 }
 
 // Quitting with a prompt open: registerBiometricsIpc aborts it and shuts the
