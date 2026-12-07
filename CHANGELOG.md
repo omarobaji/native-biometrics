@@ -2,7 +2,9 @@
 
 All notable changes to `native-biometrics` and its `@native-biometrics/binding-*` packages, which always share one version. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/). Pre-releases are published on the npm dist-tag `next` only.
 
-## 0.1.0-beta.0 — 2026-12-07
+## 0.1.0-beta.1 — 2026-12-07
+
+First published pre-release. `0.1.0-beta.0` was tagged but never reached npm: the release workflow passed the tarballs to `npm publish` without `./`, so npm treated them as GitHub repositories. This version is the same code with that fixed, and every release dry run now runs `npm publish --dry-run` on each tarball.
 
 First pre-release. Windows only; install with `npm install native-biometrics@next`.
 
