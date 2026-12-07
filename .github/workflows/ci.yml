@@ -65,6 +65,9 @@ jobs:
       - name: Workflow permissions (least privilege)
         if: matrix.node == 26
         run: npm run check:workflows
+      - name: Binary gates (DLL allow-list and size budget, unit tests)
+        if: matrix.node == 26
+        run: npm run check:gates
       - name: Package shape (publint, are-the-types-wrong, exact file list, size)
         run: npm run check:package
 

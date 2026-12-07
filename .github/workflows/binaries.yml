@@ -67,12 +67,14 @@ jobs:
           $file = "npm/${{ matrix.folder }}/native-biometrics.${{ matrix.folder }}.node"
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -Last 1
-          $deps = & $dumpbin.FullName /dependents $file | Out-String
-          Write-Host $deps
-          if ($deps -match '(?i)vcruntime|msvcp|vccorlib') { Write-Error "The binary imports a C runtime DLL: +crt-static is missing for ${{ matrix.target }}"; exit 1 }
-          $size = (Get-Item $file).Length
-          Write-Host "Size: $size bytes"
-          if ($size -gt 1.5MB) { Write-Error "Binary is $size bytes, over the 1.5 MB budget"; exit 1 }
+          & $dumpbin.FullName /dependents $file | Out-File -Encoding utf8 dependents.txt
+          Get-Content dependents.txt
+          # Fail on any import outside the allow-list in scripts/check-deps.mjs
+          # (this includes vcruntime / msvcp / vccorlib), then on the size budget.
+          node scripts/check-deps.mjs dependents.txt
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          node scripts/check-size.mjs $file
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Use a ${{ matrix.node-arch }} Node for the load test
         if: matrix.node-arch != ''
