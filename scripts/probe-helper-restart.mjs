@@ -23,9 +23,9 @@ if (process.platform !== "win32") {
   process.exit(2);
 }
 
-/** Kills this script's child processes (the helper is the only one). */
+/** Kills this script's child processes except the PowerShell running the command: that leaves the helper. */
 function killHelper() {
-  const command = `Get-CimInstance Win32_Process -Filter "ParentProcessId=${process.pid}" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force; $_.ProcessId }`;
+  const command = `Get-CimInstance Win32_Process -Filter "ParentProcessId=${process.pid}" | Where-Object { $_.ProcessId -ne $PID } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force; $_.ProcessId }`;
   const out = execFileSync("powershell.exe", ["-NoProfile", "-Command", command], {
     encoding: "utf8",
   });

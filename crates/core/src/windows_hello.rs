@@ -169,6 +169,17 @@ fn run_verify_job(job: VerifyJob) {
     if canceled.load(Ordering::SeqCst) {
         return;
     }
+    // No dialog is shown, so "behind" does not apply: the open old dialog is
+    // usually what holds the foreground (device check M17, 2026-12-07).
+    if earlier_dialog_open(owner) {
+        completion.complete(Ok(Verification {
+            outcome: Outcome::PromptStillOpen,
+            owned: owner.is_some(),
+            window_restored,
+            owner_in_background: false,
+        }));
+        return;
+    }
     // Windows does not let a background app take the foreground; the owned
     // dialog then opens behind the active window (DEVICE-TESTING E3).
     let owner_in_background = owner.is_some_and(|raw| !is_foreground(raw));
@@ -178,10 +189,6 @@ fn run_verify_job(job: VerifyJob) {
         window_restored,
         owner_in_background,
     };
-    if earlier_dialog_open(owner) {
-        completion.complete(Ok(answer(Outcome::PromptStillOpen, owner.is_some())));
-        return;
-    }
     let (op, owned) = match start_verification(owner, &message) {
         Ok(started) => started,
         Err(e) => {
