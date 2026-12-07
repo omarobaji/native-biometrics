@@ -93,3 +93,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: the npm tarball now includes README.md and LICENSE (copied from the repo root at pack time, 58 files). `why` and `fix` text of every error code is now asserted equal to docs/ERRORS.md; docs and code were aligned (the `not_configured` fix keeps the `ms-settings:signinoptions` hint in both, the `crashed` fix now says "at most 3 restarts per minute, then reload()" in code too).
 - Needs owner: yes (B-1, B-2, B-6 still open). PK1 choice (copy at pack time instead of symlink or per-package README) is worth a glance.
 - Next: RE1 (Windows-only workflow change, `risk`)
+
+## 2026-12-07 05:25 (Beirut) · run 13
+- Tasks: RE1 ✅ (75d568b), RE3 ✅ (4a8b1e2); found PK2, added to the backlog.
+- CI: green on 4a8b1e2 (TypeScript 22/24/26, Rust fmt/clippy/tests, MSRV, machete, deny, audit, npm audit, CodeQL JS/TS, Windows); CodeQL Rust still running at last read, green on every earlier commit. `Binaries` was dispatched by hand on the branch (run 47755478273) and is green on all 3 targets with the new gate.
+- Changed: the Windows DLL gate now fails on any import outside an allow-list (the 8 DLLs actually observed), not only on the C runtime; `scripts/check-deps.mjs` and `scripts/check-size.mjs` are callable locally; new `check:versions` fails when package, binding or Cargo versions drift.
+- Needs owner: yes (PK2: main package has no optionalDependencies on the bindings; B-1, B-2, B-6 still open). Adding a DLL to the allow-list is now a deliberate edit.
+- Next: RE2
