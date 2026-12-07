@@ -79,6 +79,7 @@
   },
   "scripts": {
     "prepack": "node ../../scripts/sync-package-docs.mjs",
+    "prepublishOnly": "node ../../scripts/check-versions.mjs --release",
     "build": "tsdown",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
