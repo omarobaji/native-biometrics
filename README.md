@@ -121,6 +121,7 @@ Each one, with cause, owner and recommended UX: [`docs/ERRORS.md`](docs/ERRORS.m
 - [CONTRIBUTING.md](CONTRIBUTING.md): the project rules, including documentation duties
 - [docs/ERRORS.md](docs/ERRORS.md): the error contract
 - [docs/PACKAGING.md](docs/PACKAGING.md): Electron packaging, ASAR, bundlers, cross-CPU builds
+- [docs/RELEASING.md](docs/RELEASING.md): how a version is built, (signed,) published to npm, and rolled back
 - [docs/MIGRATING-FROM-NODERT.md](docs/MIGRATING-FROM-NODERT.md)
 - [docs/DEVICE-TESTING.md](docs/DEVICE-TESTING.md): manual checks on real Windows Hello hardware
 - [docs/INTEGRATION-TESTING.md](docs/INTEGRATION-TESTING.md): the Test Bench plan, from manual sessions to automated integration tests

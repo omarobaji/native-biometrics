@@ -36,6 +36,7 @@
     "check:workflows": "node --test scripts/check-workflows.test.mjs && node scripts/check-workflows.mjs",
     "check:gates": "node --test scripts/check-deps.test.mjs",
     "check:versions": "node --test scripts/check-versions.test.mjs scripts/inject-bindings.test.mjs && node scripts/check-versions.mjs",
+    "check:release": "node --test scripts/set-version.test.mjs scripts/release-guard.test.mjs",
     "check:package": "npm run check:package --workspace native-biometrics && node --test scripts/check-package.test.mjs scripts/sync-package-docs.test.mjs && node scripts/check-package.mjs",
     "smoke:native": "node scripts/smoke-native.mjs",
     "changeset": "changeset",
@@ -56,5 +57,6 @@
     "tsdown": "^0.23.8",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
-  }
+  },
+  "version": "0.0.0"
 }

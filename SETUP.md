@@ -73,6 +73,7 @@ On Linux and macOS the native step prints `Skipping the native build: … has no
 | `npm run changeset` | Describe a change for the changelog (see `.changeset/README.md`) |
 | `npm run test:device` | Release build, then a **real** Windows Hello prompt (unowned) through the package; prints the result or the full error. Needs a human. See [docs/DEVICE-TESTING.md](docs/DEVICE-TESTING.md) |
 | `npm run test:device:process` | Same through isolation `"process"` (helper process) |
+| `npm run check:release` | Unit tests for `scripts/set-version.mjs` (one version across packages, bindings and crates) and `scripts/release-guard.mjs` (release preconditions). Release steps: [docs/RELEASING.md](docs/RELEASING.md) |
 | `npm run check:gates` | Unit tests for the release gates `scripts/check-deps.mjs` (DLL import allow-list) and `scripts/check-size.mjs` (1.5 MB budget). Run on a Windows binary by hand: `dumpbin /dependents <file>.node \| node scripts/check-deps.mjs -` and `node scripts/check-size.mjs <file>.node` |
 | `npm run self-check` | Loads the binary through the package loader and prints the diagnostic report (JSON) |
 | `npm run example:electron` | Installs and starts `examples/electron-unlock` against your local build (run `npm run build` first; Windows) |
