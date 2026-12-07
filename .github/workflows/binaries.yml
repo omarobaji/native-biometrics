@@ -46,14 +46,14 @@ jobs:
             node-arch: "" # the runner is x64: build only, no load test
             load-node: ""
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
       - name: Install pinned Rust toolchain
         run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: ${{ matrix.target }}
       - run: npm ci
@@ -78,7 +78,7 @@ jobs:
 
       - name: Use a ${{ matrix.node-arch }} Node for the load test
         if: matrix.node-arch != ''
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.load-node }}
           architecture: ${{ matrix.node-arch }}
@@ -86,7 +86,7 @@ jobs:
         if: matrix.node-arch != ''
         run: node scripts/smoke-native.mjs
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-biometrics-${{ matrix.folder }}
           path: npm/${{ matrix.folder }}/*.node

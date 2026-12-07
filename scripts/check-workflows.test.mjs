@@ -14,6 +14,7 @@ jobs:
     permissions:
       contents: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: echo hi # a comment
 `;
 
@@ -91,4 +92,16 @@ test("a commented-out violation is ignored; # inside quotes is not a comment", (
       "secrets are referenced",
     ),
   );
+});
+
+test("remote actions must be pinned to a full commit SHA; local and docker refs are exempt", () => {
+  assert.ok(
+    has(good.replace("3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1", "v7"), "not pinned"),
+  );
+  assert.ok(has(good.replace("3d3c42e5aac5ba805825da76410c181273ba90b1", "3d3c42e"), "not pinned"));
+  const local = good.replace(
+    "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
+    "./.github/actions/x",
+  );
+  assert.deepEqual(checkWorkflow("w.yml", local), []);
 });

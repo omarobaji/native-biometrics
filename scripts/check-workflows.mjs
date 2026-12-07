@@ -8,6 +8,7 @@
 //   3. no `pull_request_target` trigger
 //   4. no `secrets.` reference in a workflow triggered by `pull_request`
 //      (GITHUB_TOKEN is not a secret reference and is allowed)
+//   6. every remote `uses:` is pinned to a full 40-hex commit SHA (backlog SC1)
 //   5. no `write-all`, no `secrets: inherit`, and no `<scope>: write` permission
 //      except the allow-list below (CodeQL uploads results with security-events)
 import { readdirSync, readFileSync } from "node:fs";
@@ -43,6 +44,15 @@ export function checkWorkflow(name, text) {
 
   if (code.some((l) => /^\s*permissions:\s*write-all\b/.test(l))) {
     problems.push(`${name}: \`permissions: write-all\` is not allowed`);
+  }
+  for (const l of code) {
+    const m = /^\s*(?:-\s*)?uses:\s*(\S+)/.exec(l);
+    if (!m) continue;
+    const ref = m[1];
+    if (ref.startsWith("./") || ref.startsWith("docker://")) continue;
+    if (!/@[0-9a-f]{40}$/.test(ref)) {
+      problems.push(`${name}: \`uses: ${ref}\` is not pinned to a full commit SHA`);
+    }
   }
   if (code.some((l) => /^\s*secrets:\s*inherit\b/.test(l))) {
     problems.push(`${name}: \`secrets: inherit\` is not allowed`);
