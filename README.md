@@ -128,9 +128,14 @@ Each one, with cause, owner and recommended UX: [`docs/ERRORS.md`](docs/ERRORS.m
 
 ## Code signing policy
 
-**Status:** applying to the SignPath Foundation open-source program. Until the application is accepted, the `.node` binaries are **unsigned**; this section will then say which release was the first signed one.
+**Status:** the `.node` binaries are **not code-signed** yet. The SignPath Foundation open-source program declined the first application (December 2026) because the project is too new to show public adoption; we plan to reapply once it has. This section will then say which release was the first signed one.
 
-Once accepted: free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+Until then, you can check that what you installed is what this repository built:
+
+- **npm provenance:** every package is published from the release workflow with a signed provenance attestation. Run `npm audit signatures` in your project; npmjs.com also shows a provenance badge linking each version to its workflow run.
+- **Checksums:** each [GitHub release](https://github.com/omarobaji/native-biometrics/releases) attaches `SHA256SUMS` for the four npm tarballs, plus a CycloneDX SBOM.
+
+If the project is accepted later: free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org), under these rules:
 
 - **What is signed:** only the three native binaries this repository builds, `native-biometrics.win32-{x64,arm64,ia32}-msvc.node`, published in the `@native-biometrics/binding-win32-*` npm packages. Nothing from other projects is signed under this certificate.
 - **How they are built:** by the `Binaries` and release workflows in [`.github/workflows/`](.github/workflows), only on GitHub-hosted runners, from a commit on `main` or a `v*` tag. Each binary carries its product name (`native-biometrics`) and the package version in its Windows version resource, and CI fails if either is missing or differs.
@@ -141,7 +146,7 @@ Once accepted: free code signing provided by [SignPath.io](https://signpath.io),
 | Committers and reviewers | [@omarobaji](https://github.com/omarobaji) |
 | Approvers | [@omarobaji](https://github.com/omarobaji) |
 
-All members use multi-factor authentication on GitHub and SignPath.
+All members use multi-factor authentication on GitHub, and will on SignPath.
 
 **Privacy:** this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. The package makes no network requests at all; Windows Hello runs locally on the user's machine.
 
