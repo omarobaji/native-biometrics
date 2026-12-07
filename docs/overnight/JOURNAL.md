@@ -72,3 +72,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: tests only, no behaviour change. Error contract is checked in both directions with anchors; 17 ways the native binary can fail to load each resolve to a typed result (also through the driver); the public TypeScript surface and runtime export names are locked (`vitest` typecheck mode is now on for `*.test-d.ts`). New manual row M16 (real Windows load-failure messages).
 - Needs owner: yes (B-1, B-2, B-6 still open; M16 added to the device run)
 - Next: TS5
+
+## 2026-12-07 (Beirut) · run 10
+- Tasks: TS5 ✅ (eb41c3f), TS6 ✅ (9283862), TS7 ✅ (c5ba782)
+- CI: green on c5ba782 (TypeScript 22/24/26, Rust fmt/clippy/tests, MSRV, machete, deny, audit, npm audit, CodeQL JS/TS, Windows); CodeQL Rust was still running at the last read, green on every earlier commit. eb41c3f (TS5) was green on every job. 9283862 was pushed together with c5ba782, so TS6 is verified on c5ba782.
+- Changed: three real fixes found by the new tests, user-visible first: (1) `timeoutMs` / `helperStartupTimeoutMs` below 1 (for example 0.5) now throw `invalid_argument` instead of becoming an immediate 0 ms timeout; (2) with `isolation: "process"`, a helper that cannot be spawned now resolves `helper_failed` / `spawn_failed` instead of `unknown`, and the next call retries instead of failing until `reload()`; (3) README documents the logged events and `NATIVE_BIOMETRICS_DEBUG=1`. New tests: process robustness (spawn failure, silent helper, double cancel, garbage and 5 MB messages, noisy stdout, helper exits when parent disconnects or is killed), logger privacy, fast-check validation fuzz (new dev-dependency `fast-check`).
+- Needs owner: yes (B-1, B-2, B-6 still open; nothing new). The three fixes touch runtime behaviour; worth a look in review.
+- Next: TS8
