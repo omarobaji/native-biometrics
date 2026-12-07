@@ -10,6 +10,19 @@ Biometric and device-owner verification for Node.js and Electron apps: **Windows
 - **Every outcome has a name.** Expected outcomes (canceled, not set up, locked out…) come back as typed results with a clear message, cause and fix, never as a crash.
 - **The prompt belongs to your window.** On Windows, the Windows Hello dialog is attached to the window you pass, not floating somewhere behind it.
 
+> **Coming from NodeRT** (`@nodert-win10-*/windows.security.credentials.ui`)? Most apps change one call: [docs/MIGRATING-FROM-NODERT.md](docs/MIGRATING-FROM-NODERT.md).
+
+## Try it first
+
+See a real Windows Hello prompt on your machine before writing any code:
+
+| Command | Run it from | What you see |
+|---|---|---|
+| `npx native-biometrics verify` | Any terminal (Node 22+) | A Windows Hello prompt that belongs to no window, because a terminal has none, so Windows may open it behind other windows. Shows that the binary loads on your machine and Windows Hello answers. |
+| `npx native-biometrics verify --electron` | Your Electron project's folder | A small window started with **your project's own Electron** (nothing extra is downloaded), with the prompt attached to it, exactly as your app gets it with `verify({ window })`. Attached prompts need Windows 11; on Windows 10 it falls back to the terminal behaviour. |
+
+Both print `verified` or the result code with its message, cause and fix, and exit with `0` (verified), `1` (not verified: canceled, timed out, failed) or `2` (not available on this machine). `npx native-biometrics self-check` prints a diagnostic report without showing a prompt.
+
 ---
 
 ## Why this exists
@@ -80,7 +93,7 @@ More in [`examples/`](examples/).
 
 `biometrics` is a default client created with `createBiometrics()`. Types exported: `VerifyResult`, `Availability`, `ResultCode`, `BiometricError`, `BiometricsBridge`.
 
-CLI: `npx native-biometrics self-check` prints the diagnostic report; `npx native-biometrics verify-package --platform win32 --arch arm64 <dir>` checks a packaged app contains the right binary outside the ASAR (see [docs/PACKAGING.md](docs/PACKAGING.md)); `npx native-biometrics verify` shows a real prompt (device testing).
+CLI: `npx native-biometrics self-check` prints the diagnostic report; `npx native-biometrics verify-package --platform win32 --arch arm64 <dir>` checks a packaged app contains the right binary outside the ASAR (see [docs/PACKAGING.md](docs/PACKAGING.md)); `npx native-biometrics verify` shows a real prompt, and `verify --electron` shows it attached to a window of your project's Electron (see [Try it first](#try-it-first)).
 
 `isAvailable()` waits at most 10 s for the OS; after that it answers `{ available: false, reason: "timeout" }`.
 

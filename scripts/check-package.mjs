@@ -28,6 +28,7 @@ export const EXPECTED_FILES = [
   "README.md",
   "LICENSE",
   "bin/native-biometrics.cjs",
+  "bin/electron-demo.cjs",
   ...["cli", "helper", "index", "testing", "electron/index", "electron/preload"].flatMap((n) => [
     ...withMaps(`dist/${n}`, formats),
     ...dts.map((e) => `dist/${n}.${e}`),
