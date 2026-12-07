@@ -64,6 +64,14 @@ Done once, before the first real release:
 
 Alpha, beta and release-candidate versions (`0.1.0-beta.0`) always go to `next`; the guard refuses them on `latest`. Users only get them with `npm install native-biometrics@next`. A stable version (`0.1.0`) may go to `latest`.
 
+**Exception until the first stable release.** Before `0.1.0`, `latest` would otherwise point at the code-free name placeholder `0.0.0-reserved.0`, so a plain `npm install native-biometrics` and the npmjs.com page would serve an empty package. So after each pre-release, an owner moves `latest` by hand on the **main package only**:
+
+```bash
+npm dist-tag add native-biometrics@0.1.0-beta.1 latest
+```
+
+The binding packages need no `latest`: the main package pins their exact version. The workflow still publishes to `next` only; this is a manual step, needs the owner's npm two-factor approval, and stops once a stable version is on `latest`. Done for `0.1.0-beta.1` on 2026-12-07.
+
 ## Rollback
 
 npm versions are permanent: a version number can never be published twice, even after unpublishing. So never unpublish. Instead:
