@@ -127,3 +127,11 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: `scripts/inject-bindings.mjs` (+ test) and `check-versions.mjs --release`; repo settings changed by the owner session: ruleset `main-protection`, private vulnerability reporting on, `release` environment, description and topics.
 - Needs owner: yes (OW3 npm login and name reservation, OW4 SignPath application, OW5 Discussions, open device rows)
 - Next: TS2, RE2; RE4 must call inject-bindings and `check-versions --release`
+
+## 2026-12-08 (UTC) · run 16
+- Tasks: TS9 ✅ (073104c), RE2 ✅ (6312485), RC11 ⚠ partial (26b5371). Branch synced with main first; draft PR #20 opened (none existed).
+- CI: green on 26b5371 (TypeScript 22/24/26, Rust fmt/clippy/core, MSRV, machete, deny, CodeQL JS/TS and Rust, Windows). The run on 6312485 was cancelled by the newer push.
+- Changed: the logging test no longer fails on machines whose username is part of the repo owner's name; `verify-package` logic moved to a unit-tested module (coverage lines 95.5%, branches 90.8%); the MSRV job now also checks the Windows target on 1.88.
+- Needs owner: no new items (RC11 negative check optional)
+- Next: RE4 dry run needs the owner; otherwise RC2 stays partial, EL3/EL4/DOC1/DOC2 are the next doable tasks
+
