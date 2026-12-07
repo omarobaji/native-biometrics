@@ -81,7 +81,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "check:package": "publint --strict && attw --pack . --profile node16"
+    "check:package": "publint --strict && attw --pack . --profile node16 && attw --pack . --entrypoints ."
   },
   "napi": {
     "binaryName": "native-biometrics",

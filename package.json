@@ -34,7 +34,7 @@
     "check": "npm run lint && npm run typecheck && npm run check:rust && npm test",
     "check:rust": "cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings",
     "check:workflows": "node --test scripts/check-workflows.test.mjs && node scripts/check-workflows.mjs",
-    "check:package": "npm run check:package --workspace native-biometrics",
+    "check:package": "npm run check:package --workspace native-biometrics && node --test scripts/check-package.test.mjs && node scripts/check-package.mjs",
     "smoke:native": "node scripts/smoke-native.mjs",
     "changeset": "changeset",
     "test:device": "npm run build && node packages/native-biometrics/bin/native-biometrics.cjs verify --reason \"native-biometrics device test\"",
