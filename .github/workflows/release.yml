@@ -196,6 +196,15 @@ jobs:
           ls -l release
       - name: Package shape (exact file list, size)
         run: node scripts/check-package.mjs
+      # Same command line as the publish job, without provenance or auth, so a
+      # dry run proves npm accepts every tarball argument as a local file.
+      - name: npm publish --dry-run (every tarball)
+        env:
+          NPM_TAG: ${{ inputs.npm_tag }}
+        run: |
+          for f in release/native-biometrics-binding-*.tgz release/native-biometrics-[0-9]*.tgz; do
+            npm publish "./$f" --dry-run --access public --tag "$NPM_TAG"
+          done
       - name: SBOM (CycloneDX) and checksums
         run: |
           npm sbom --sbom-format cyclonedx --omit dev --workspace native-biometrics > release/sbom.cdx.json
@@ -252,5 +261,7 @@ jobs:
               npm publish "$1" --access public --tag "$NPM_TAG" --provenance
             fi
           }
-          for f in release/native-biometrics-binding-*.tgz; do publish "$f"; done
-          for f in release/native-biometrics-[0-9]*.tgz; do publish "$f"; done
+          # "./" matters: npm reads a bare "release/x.tgz" as GitHub shorthand
+          # (user/repo) and tries to clone it (the v0.1.0-beta.0 failure).
+          for f in release/native-biometrics-binding-*.tgz; do publish "./$f"; done
+          for f in release/native-biometrics-[0-9]*.tgz; do publish "./$f"; done
