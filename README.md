@@ -99,7 +99,7 @@ Without a `logger`, nothing is written. To see the events on stderr while debugg
 
 ## Result codes
 
-`verified` (as `ok: true`) · `canceled` · `retries_exhausted` · `device_busy` · `not_configured` · `disabled_by_policy` · `device_not_present` · `unsupported_platform` · `timeout` · `aborted` · `already_in_progress` · `window_unavailable` · `native_load_failed` · `helper_failed` · `unknown` · `invalid_argument` (thrown).
+`verified` (as `ok: true`) · `canceled` · `retries_exhausted` · `device_busy` · `not_configured` · `disabled_by_policy` · `device_not_present` · `unsupported_platform` · `timeout` · `aborted` · `already_in_progress` · `prompt_still_open` · `window_unavailable` · `native_load_failed` · `helper_failed` · `unknown` · `invalid_argument` (thrown).
 
 Each one, with cause, owner and recommended UX: [`docs/ERRORS.md`](docs/ERRORS.md).
 

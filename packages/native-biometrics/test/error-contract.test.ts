@@ -40,6 +40,17 @@ function headingAnchors(markdown: string): Set<string> {
 }
 
 const anchors = headingAnchors(docs);
+
+const readme = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "README.md"),
+  "utf8",
+);
+
+/** Codes listed in README.md's "## Result codes" section (backticked snake_case words). */
+function readmeCodes(markdown: string): string[] {
+  const section = /^## Result codes\s*$([\s\S]*?)(?=^## )/m.exec(markdown)?.[1] ?? "";
+  return [...section.matchAll(/`([a-z][a-z_]*)`/g)].map((m) => m[1] ?? "");
+}
 const documentedCodes = new Set([...docs.matchAll(/^### `([a-z_]+)`$/gm)].map((m) => m[1]));
 
 const FIELDS = ["name", "code", "message", "why", "fix", "docsUrl", "details"] as const;
@@ -93,6 +104,18 @@ describe("every code is documented, and every documented code exists", () => {
       extra,
       `docs/ERRORS.md documents codes missing from codes.ts: ${extra.join(", ")}`,
     ).toEqual([]);
+  });
+
+  it("README's result-code list names every code in codes.ts and nothing else (DOC8)", () => {
+    const listed = readmeCodes(readme);
+    expect(listed.length, "README.md has no '## Result codes' list").toBeGreaterThan(0);
+    const known = new Set<string>(RESULT_CODES);
+    const missing = RESULT_CODES.filter((code) => !listed.includes(code));
+    const extra = listed.filter((code) => !known.has(code));
+    expect(missing, `README.md "## Result codes" is missing: ${missing.join(", ")}`).toEqual([]);
+    expect(extra, `README.md "## Result codes" lists unknown codes: ${extra.join(", ")}`).toEqual(
+      [],
+    );
   });
 
   it("every code except `verified` has a message entry (simple, load or helper)", () => {
