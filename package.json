@@ -49,6 +49,7 @@
     "@napi-rs/cli": "^3.11.1",
     "@types/node": "^22.19.0",
     "@vitest/coverage-v8": "^5.1.2",
+    "fast-check": "^4.11.0",
     "publint": "^0.3.25",
     "tsdown": "^0.23.8",
     "typescript": "^7.0.2",

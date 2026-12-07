@@ -111,3 +111,12 @@ describe("isWindowReadyForPrompt (W6)", () => {
     expect(isWindowReadyForPrompt({ ...base, isFocused: () => false })).toBe(false);
   });
 });
+
+describe("fractional timeouts (found by the TS7 fuzz test)", () => {
+  it("rejects values below 1 ms instead of flooring them to an immediate 0 ms timeout", () => {
+    for (const timeoutMs of [0.5, 0.999, Number.MIN_VALUE]) {
+      expect(bad({ reason: "x", timeoutMs }).code).toBe("invalid_argument");
+    }
+    expect(normalizeVerifyOptions({ reason: "x", timeoutMs: 1.9 }).timeoutMs).toBe(1);
+  });
+});
