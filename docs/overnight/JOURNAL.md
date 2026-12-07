@@ -114,3 +114,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Needs owner: yes (B-6, device run M1-M15, OW1-OW5)
 - Next: TS2
 
+## 2026-12-07 (Beirut) · run 14 (interactive, device A results)
+- Tasks: recorded the owner's device A run (908626d) and the read-only check of OW1-OW5.
+- CI: unchanged (docs only).
+- Changed: M3, M4, M10, M11, M13, M14 passed on device A; M13 found an orphaned, unowned Hello dialog after a killed helper (new RC10, checks M17/M18); M5 is an unmeasured assumption (`not_configured`); M15 produced no HRESULTs, B-6 reworded; checklist table fixed (stray `||`) and run limits written down; OW1-OW5 states recorded in the backlog (branch protection absent, private vulnerability reporting off, npm names unreserved, no repo description or topics).
+- Needs owner: yes (OW1-OW5, open device rows, PK2, B-6 decision)
+- Next: TS2, RE2
+
