@@ -7,6 +7,12 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    ignore:
+      # Types stay on the oldest supported Node major (engines: >=22), so using a
+      # newer-only Node API fails typecheck instead of crashing on Node 22 users.
+      # Raise this together with `engines` when Node 22 support is dropped.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       npm-dev:
         dependency-type: development
