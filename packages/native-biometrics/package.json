@@ -9,7 +9,12 @@
     "biometrics",
     "touch-id",
     "napi-rs",
-    "nodert"
+    "nodert",
+    "windows",
+    "authentication",
+    "electron-builder",
+    "electron-forge",
+    "no-node-gyp"
   ],
   "license": "MIT",
   "author": "native-biometrics contributors",

@@ -61,7 +61,11 @@ npx native-biometrics verify-package --platform win32 --arch arm64 ./dist/win-ar
 
 ## Code signing and antivirus
 
-The published `.node` files are signed. Unsigned or re-signed copies are more likely to be quarantined by enterprise antivirus, which shows up as `loadReason: "load_blocked"` on some customer machines only.
+The published `.node` files are **not code-signed yet** (see the README's [Code signing policy](../README.md#code-signing-policy)). Enterprise antivirus is more likely to quarantine unsigned binaries, which shows up as `loadReason: "load_blocked"` on some customer machines only. Until they are signed:
+
+- Every npm version carries a provenance attestation linking it to the GitHub Actions run that built it: `npm audit signatures`.
+- Each GitHub release lists the SHA-256 of every binary in `SHA256SUMS`.
+- If you sign your app, check whether your packager also signs `.node` files in `app.asar.unpacked`; a step-by-step guide for electron-builder and Electron Forge is planned.
 
 ## Auto-updates
 
