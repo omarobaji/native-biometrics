@@ -86,3 +86,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: `npm run check:package` now also asserts the exact published file list (56 files), that every path in `exports`/`main`/`bin` is packed, and a size budget (150 kB packed, 600 kB unpacked), and runs on every Node in the matrix, not only 26. Real finding: `files` lists `README.md` but the package directory has none, so the npm tarball would ship without a README (PK1).
 - Needs owner: yes (B-1, B-2, B-6 still open; PK1 needs a decision on how the README reaches the package).
 - Next: RE1 (Windows-only workflow change, `risk`), or PK1 if the owner decides.
+
+## 2026-12-07 (Beirut) · run 12
+- Tasks: PK1 ✅ (930bd77), TS2b ✅ (1eb912e)
+- CI: green on 930bd77 (all 13 jobs incl. Windows, CodeQL JS/TS and Rust); TS2b CI result recorded in the next run's first line if it was still running at the last read.
+- Changed: the npm tarball now includes README.md and LICENSE (copied from the repo root at pack time, 58 files). `why` and `fix` text of every error code is now asserted equal to docs/ERRORS.md; docs and code were aligned (the `not_configured` fix keeps the `ms-settings:signinoptions` hint in both, the `crashed` fix now says "at most 3 restarts per minute, then reload()" in code too).
+- Needs owner: yes (B-1, B-2, B-6 still open). PK1 choice (copy at pack time instead of symlink or per-package README) is worth a glance.
+- Next: RE1 (Windows-only workflow change, `risk`)
