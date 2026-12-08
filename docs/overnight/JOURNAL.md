@@ -163,3 +163,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: `isTrustedSender(webContents, senderFrame)` now receives Electron's `event.senderFrame`; a throwing `isTrustedSender` is treated as untrusted; a throwing `onVerified` now answers `{ ok: false, code: "unknown" }` with a fixed message instead of rejecting with the app's error text. New `test/electron-security.test.ts` (5 tests); review table in docs/SECURITY-MODEL.md.
 - Needs owner: yes. Glance in review: the `onVerified` fail-closed change and the stricter `=== true` on `isTrustedSender`. DOC3 SHA (B-8).
 - Next: DOC4, EL5, CI3 (DOC3 once the SHA is supplied)
+
+## 2026-12-08 (UTC) · run 21
+- Tasks: DOC4 ✅ (17ce87a). Branch already contained main; draft PR #20 open. Stopped after one task.
+- CI: green on 17ce87a (TypeScript 22/24/26, Rust fmt/clippy/core, MSRV, machete, deny, audit, npm audit, CodeQL, Windows).
+- Changed: new docs/TROUBLESHOOTING.md, one section per result code with the usual cause and what to check; claims come from ERRORS.md or the device A run, everything else says "unconfirmed" and names the checklist row. A test fails if a code has no section or an anchor is broken.
+- Needs owner: no new items. DOC3 still waits for B-8. `docsUrl` was left pointing at ERRORS.md (the task text said "linked from every docsUrl"; ERRORS.md links to the new page instead).
+- Next: EL5, CI3 (DOC3 once the SHA is supplied)
