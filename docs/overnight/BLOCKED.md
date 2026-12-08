@@ -17,4 +17,5 @@ Format is in [RUNBOOK.md](RUNBOOK.md).
 - What I tried: planned the link-check job; check-workflows enforces full-SHA pins (SC1).
 - What failed: finding the SHA means reading `lycheeverse/lychee-action`, outside this session's repository scope.
 - What I need from the owner: the commit SHA and version of `lycheeverse/lychee-action` to pin.
+- Resolved 2026-12-08 (owner): `e7477775783ea5526144ba13e8db5eec57747ce8` = v2.9.0 (latest release; lightweight tag, points at the commit). Recorded on DOC3.
 
