@@ -82,7 +82,7 @@ What already holds, so nothing below should regress it:
 - [ ] EL1 · Packaged-app fixtures in CI (windows-latest): electron-builder with `asarUnpack` and Electron Forge with auto-unpack-natives, each running the packaged app with a `--self-check` flag using the mock binary; plus a negative fixture without unpacking asserting `binary_in_asar`. `ci` `risk` · Check: new `fixtures.yml` (or job) green; negative fixture passes only when the expected error appears.
 - [ ] EL2 · Electron version matrix smoke test (current stable and the two previous majors; read supported range from decision 0014 / README). `ci` · Check: matrix job green.
 - [ ] EL3 · Security review of the Electron helpers and preload: IPC channels allow-listed and namespaced, sender frame validated, arguments validated in main, no secrets or `reason` echoed to renderer logs, works with `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`. Document the review in `docs/SECURITY-MODEL.md`. · Check: tests in `preload-sandbox.test.ts` cover each; doc written.
-- [ ] EL4 · Lifecycle tests: window destroyed mid-prompt, `will-quit` during prompt, second prompt while one is open, renderer reload, app minimized. Mock-driven. · Check: tests pass; each maps to scenario IDs.
+- [x] EL4 (439145a, CI green: all 13 checks on that commit) · Lifecycle tests: window destroyed mid-prompt, `will-quit` during prompt, second prompt while one is open, renderer reload, app minimized. Mock-driven. · Check: tests pass; each maps to scenario IDs.
 - [ ] EL5 · Make `examples/*` build and typecheck in CI against the built package; examples have their own README run instructions verified. · Check: CI job green.
 
 ### Docs

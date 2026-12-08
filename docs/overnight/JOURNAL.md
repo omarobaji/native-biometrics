@@ -149,3 +149,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: `scripts/check-readme-snippets.mjs` (+ tests) typechecks every README `ts` block against the built package; CI runs it; documented in CONTRIBUTING. `electron` and `vault` are stubs, so it checks our API usage, not Electron's.
 - Needs owner: no
 - Next: EL3/EL4, DOC3 (lychee needs a pinned action, check SHA policy)
+
+## 2026-12-08 (UTC) · run 19
+- Tasks: EL4 ✅ (439145a). Branch already contained main; draft PR #20 open. Stopped after one task (EL3 left for the next run).
+- CI: green on 439145a (TypeScript 22/24/26, Rust fmt/clippy/core, MSRV, machete, deny, audit, npm audit, CodeQL, Windows).
+- Changed: `test/electron-lifecycle.test.ts` (10 mock-driven tests): window closed, webContents destroyed, will-quit and before-quit during a prompt, second prompt and independent windows, renderer reload, minimized/hidden/tray-only/destroyed window, suspend and lock-screen. Test names carry scenario IDs (W2, W3, W7, W8, W12, R2, R5). No source change.
+- Needs owner: no
+- Next: EL3, DOC3 (lychee needs a pinned action, check SHA policy)
