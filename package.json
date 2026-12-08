@@ -37,6 +37,8 @@
     "check:gates": "node --test scripts/check-deps.test.mjs",
     "check:versions": "node --test scripts/check-versions.test.mjs scripts/inject-bindings.test.mjs && node scripts/check-versions.mjs",
     "check:release": "node --test scripts/set-version.test.mjs scripts/release-guard.test.mjs",
+    "check:readme": "node --test scripts/check-readme-snippets.test.mjs && node scripts/check-readme-snippets.mjs",
+    "check:examples": "node --test scripts/check-examples.test.mjs && node scripts/check-examples.mjs",
     "check:package": "npm run check:package --workspace native-biometrics && node --test scripts/check-package.test.mjs scripts/sync-package-docs.test.mjs && node scripts/check-package.mjs",
     "smoke:native": "node scripts/smoke-native.mjs",
     "changeset": "changeset",

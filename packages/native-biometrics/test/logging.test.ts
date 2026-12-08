@@ -21,17 +21,30 @@ function capture() {
 }
 
 /** Strings that must never appear in a log line (too-short names would match by accident). */
-function forbidden(): string[] {
-  const names = [userInfo().username, process.env["USER"], process.env["USERNAME"]];
+function forbidden(extraNames: readonly string[] = []): string[] {
+  const names = [userInfo().username, process.env["USER"], process.env["USERNAME"], ...extraNames];
   const paths = [homedir(), tmpdir(), process.cwd(), process.execPath];
   return [REASON, "SECRET-REASON-7f3a", "jane.doe", ...names, ...paths].filter(
     (s): s is string => typeof s === "string" && s.length >= 4 && s !== "/tmp" && s !== "/",
   );
 }
 
-function expectClean(events: { level: string; event: BiometricsLogEvent }[]): void {
-  const text = JSON.stringify(events);
-  for (const needle of forbidden()) expect(text, `log contains ${needle}`).not.toContain(needle);
+/**
+ * `docsUrl` is a fixed, known-safe link (the repository URL), so it is left out of the text
+ * that is searched. Otherwise a username that is a substring of the repository owner
+ * (for example `obaji`) fails the test on that machine (TS9). Every other field is searched.
+ */
+function logText(events: { level: string; event: BiometricsLogEvent }[]): string {
+  return JSON.stringify(events, (key, value: unknown) => (key === "docsUrl" ? undefined : value));
+}
+
+function expectClean(
+  events: { level: string; event: BiometricsLogEvent }[],
+  extraNames: readonly string[] = [],
+): void {
+  const text = logText(events);
+  for (const needle of forbidden(extraNames))
+    expect(text, `log contains ${needle}`).not.toContain(needle);
 }
 
 /** Documented top-level fields per event. A new field must be added here, and so reviewed. */
@@ -207,5 +220,24 @@ describe("opt-in debug sink (X13)", () => {
     const write = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     new SafeLogger(undefined).info({ event: "x" });
     expect(write).not.toHaveBeenCalled();
+  });
+});
+
+describe("the username check ignores the fixed docsUrl (TS9)", () => {
+  it("passes for a username that is part of the repository URL", async () => {
+    const { events, logger } = capture();
+    await createMockBiometrics({ availability: "not_configured", logger }).isAvailable();
+    expect(JSON.stringify(events)).toContain("omarobaji");
+    expect(() => expectClean(events, ["obaji"])).not.toThrow();
+  });
+
+  it("still fails when a username appears in another log field", () => {
+    const events = [
+      {
+        level: "warn",
+        event: { event: "prompt.unowned", message: "run by obaji" } as BiometricsLogEvent,
+      },
+    ];
+    expect(() => expectClean(events, ["obaji"])).toThrow();
   });
 });

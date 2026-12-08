@@ -2,6 +2,8 @@
 
 Every failure this package produces follows this document. If the code and this file disagree, this file wins and the code has a bug.
 
+For the real-world causes and what to check first, see [TROUBLESHOOTING.md](TROUBLESHOOTING.md) (one section per code).
+
 ## Principles
 
 1. **Expected outcomes resolve.** `verify()` resolves `{ ok: false, code, error }`; `isAvailable()` resolves `{ available: false, reason, error }`.

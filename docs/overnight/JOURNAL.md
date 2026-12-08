@@ -127,3 +127,53 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: `scripts/inject-bindings.mjs` (+ test) and `check-versions.mjs --release`; repo settings changed by the owner session: ruleset `main-protection`, private vulnerability reporting on, `release` environment, description and topics.
 - Needs owner: yes (OW3 npm login and name reservation, OW4 SignPath application, OW5 Discussions, open device rows)
 - Next: TS2, RE2; RE4 must call inject-bindings and `check-versions --release`
+
+## 2026-12-08 (UTC) · run 16
+- Tasks: TS9 ✅ (073104c), RE2 ✅ (6312485), RC11 ⚠ partial (26b5371). Branch synced with main first; draft PR #20 opened (none existed).
+- CI: green on 26b5371 (TypeScript 22/24/26, Rust fmt/clippy/core, MSRV, machete, deny, CodeQL JS/TS and Rust, Windows). The run on 6312485 was cancelled by the newer push.
+- Changed: the logging test no longer fails on machines whose username is part of the repo owner's name; `verify-package` logic moved to a unit-tested module (coverage lines 95.5%, branches 90.8%); the MSRV job now also checks the Windows target on 1.88.
+- Needs owner: no new items (RC11 negative check optional)
+- Next: RE4 dry run needs the owner; otherwise RC2 stays partial, EL3/EL4/DOC1/DOC2 are the next doable tasks
+
+
+## 2026-12-08 (UTC) · run 17
+- Tasks: DOC1 ✅ (a12e3c6). Branch already contained main; draft PR #20 open.
+- CI: green on a12e3c6 (TypeScript 22/24/26, Rust fmt/clippy/core, MSRV, machete, deny, CodeQL JS/TS and Rust, Windows).
+- Changed: new docs/SECURITY-MODEL.md (what consent-mode `verify()` does and does not protect, threat table, Electron helper limits, key-bound mode as not shipped); linked from README, SECURITY.md, ARCHITECTURE §9 and PLAN.md. It says the helper checks the sender `webContents` only, not the frame; EL3 (full review) is still open.
+- Needs owner: no new items. Worth a read in review: the threat table is conservative and says "not assessed" for dialog spoofing.
+- Next: DOC2 (README snippet check), EL3/EL4
+
+## 2026-12-08 (UTC) · run 18
+- Tasks: DOC2 ✅ (086fdeb). Branch already contained main; draft PR #20 open.
+- CI: green on 086fdeb (TypeScript 22/24/26 incl. the new README step, Rust fmt/clippy/core, MSRV, machete, deny, audit, npm audit, CodeQL, Windows).
+- Changed: `scripts/check-readme-snippets.mjs` (+ tests) typechecks every README `ts` block against the built package; CI runs it; documented in CONTRIBUTING. `electron` and `vault` are stubs, so it checks our API usage, not Electron's.
+- Needs owner: no
+- Next: EL3/EL4, DOC3 (lychee needs a pinned action, check SHA policy)
+
+## 2026-12-08 (UTC) · run 19
+- Tasks: EL4 ✅ (439145a). Branch already contained main; draft PR #20 open. Stopped after one task (EL3 left for the next run).
+- CI: green on 439145a (TypeScript 22/24/26, Rust fmt/clippy/core, MSRV, machete, deny, audit, npm audit, CodeQL, Windows).
+- Changed: `test/electron-lifecycle.test.ts` (10 mock-driven tests): window closed, webContents destroyed, will-quit and before-quit during a prompt, second prompt and independent windows, renderer reload, minimized/hidden/tray-only/destroyed window, suspend and lock-screen. Test names carry scenario IDs (W2, W3, W7, W8, W12, R2, R5). No source change.
+- Needs owner: no
+- Next: EL3, DOC3 (lychee needs a pinned action, check SHA policy)
+
+## 2026-12-08 (UTC) · run 20
+- Tasks: EL3 ✅ (aaf0673). DOC3 skipped: lychee needs a SHA-pinned action and this session may not read other repositories to find the SHA (see BLOCKED.md). Branch already contained main; draft PR #20 open.
+- CI: green on aaf0673 (TypeScript 22/24/26, Rust fmt/clippy/core, MSRV, machete, deny, audit, npm audit, CodeQL, Windows).
+- Changed: `isTrustedSender(webContents, senderFrame)` now receives Electron's `event.senderFrame`; a throwing `isTrustedSender` is treated as untrusted; a throwing `onVerified` now answers `{ ok: false, code: "unknown" }` with a fixed message instead of rejecting with the app's error text. New `test/electron-security.test.ts` (5 tests); review table in docs/SECURITY-MODEL.md.
+- Needs owner: yes. Glance in review: the `onVerified` fail-closed change and the stricter `=== true` on `isTrustedSender`. DOC3 SHA (B-8).
+- Next: DOC4, EL5, CI3 (DOC3 once the SHA is supplied)
+
+## 2026-12-08 (UTC) · run 21
+- Tasks: DOC4 ✅ (17ce87a). Branch already contained main; draft PR #20 open. Stopped after one task.
+- CI: green on 17ce87a (TypeScript 22/24/26, Rust fmt/clippy/core, MSRV, machete, deny, audit, npm audit, CodeQL, Windows).
+- Changed: new docs/TROUBLESHOOTING.md, one section per result code with the usual cause and what to check; claims come from ERRORS.md or the device A run, everything else says "unconfirmed" and names the checklist row. A test fails if a code has no section or an anchor is broken.
+- Needs owner: no new items. DOC3 still waits for B-8. `docsUrl` was left pointing at ERRORS.md (the task text said "linked from every docsUrl"; ERRORS.md links to the new page instead).
+- Next: EL5, CI3 (DOC3 once the SHA is supplied)
+
+## 2026-12-08 (UTC) · run 22
+- Tasks: EL5 ✅ (b7552ef), CI3 ✅ (43b378a). Branch already contained main; draft PR #20 open.
+- CI: green on b7552ef (all 13 checks); green on 43b378a too (all 13 checks).
+- Changed: `npm run check:examples` (CI, Node 26) typechecks and builds all four examples against the built package; `electron-isolation` became a real package with a lockfile; the check caught two stale examples (`handling-every-result` handled the never-returned `invalid_argument` and missed `prompt_still_open`; `electron-isolation` left the updater promise floating), both fixed. New `nightly.yml`: newest Node and Electron beta types, both non-blocking, no issues opened.
+- Needs owner: no. Nightly cannot run until it is on main (scheduled workflows only run from the default branch); glance at its first run after merge. DOC3 still waits for B-8.
+- Next: remaining open items are owner/device/partial; DOC4-adjacent doable ones are DOC5, DOC6, DOC7, CI2

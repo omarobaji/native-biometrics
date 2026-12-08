@@ -1,0 +1,103 @@
+# Security model
+
+What `native-biometrics` protects, what it does not, and what is planned. This
+page is deliberately conservative: where a claim would need a real device or a
+review that has not happened, it says so. To report a vulnerability, see
+[SECURITY.md](../SECURITY.md). The short version is in
+[ARCHITECTURE.md §9](../ARCHITECTURE.md#9-security-model).
+
+## In one paragraph
+
+`verify()` is a **local user-presence check**. It asks the operating system
+(Windows Hello today) to confirm that the person at the machine is the device
+owner, and returns a typed yes or no. It is **not a cryptographic key** and it
+does not protect any secret by itself. Anything that can run code as the signed-in
+user, or modify your app, is outside what it defends against.
+
+## What consent-mode `verify()` does
+
+- Shows the OS dialog with your `reason` text and reports the outcome as a typed
+  result (`verified`, `canceled`, `not_configured`, and so on; see
+  [ERRORS.md](ERRORS.md)).
+- Reports `ok: true` only when the OS reported a successful verification.
+  Reporting `verified` when the OS did not verify the user is in scope for
+  vulnerability reports ([SECURITY.md](../SECURITY.md#scope-what-counts-as-a-vulnerability)).
+- Never writes the `reason` text, user names or file paths to logs by default
+  (checked by `test/logging.test.ts` for the events it exercises).
+- In the Electron helper, only handles calls from `webContents` your app marks as
+  trusted through `isTrustedSender`.
+
+## What it does not do
+
+- **It does not bind a secret to the biometric.** Nothing is encrypted or
+  unlocked by the prompt. Your app decides what a `verified` result unlocks.
+- **It does not stop code running as the user.** A patched JavaScript bundle,
+  a debugger attached to your process, or malware in the user's session can
+  skip the call or fake its result. Such an attacker is out of scope.
+- **It does not protect data at rest.** For example, a secret stored with
+  Electron `safeStorage` can be decrypted by any code running as the user
+  without a prompt; a `verify()` call before reading it is a UI gate only.
+- **It does not authenticate to a server.** It proves nothing to a remote party.
+  Use passkeys/WebAuthn for that.
+- **It does not control what the OS offers.** Windows Hello may offer a PIN
+  fallback; which factor the user picks is the OS's decision and is not reported.
+- **It does not authenticate the binary itself.** The `.node` files are not
+  code-signed yet ([README](../README.md#code-signing-policy)). Releases are
+  built in CI and published with provenance, and `SHA256SUMS` is attached to
+  each GitHub release.
+
+## Threat model
+
+| Threat | In scope? | Notes |
+|---|---|---|
+| Someone at an unlocked, unattended machine uses your app | Yes, partly | `verify()` before a sensitive action asks the OS to confirm the owner. It is only as strong as the OS's own Windows Hello setup. |
+| Another local person without the owner's session | Not applicable | They cannot run code as the user; the OS session is the boundary. |
+| Malware or an attacker running as the same user | **No** | Can skip the check, patch your app, or read data your app already decrypted. |
+| Tampered JavaScript in your app (supply chain in your own dependencies) | **No** | Same as above. |
+| A web page or renderer calling the main process through IPC | Yes | The Electron helper accepts only `webContents` for which your `isTrustedSender` returns true. See the review below. |
+| `reason` text or secrets appearing in logs or errors | Yes | Not logged by default; `reason` length only (`prompt.long_reason`). Operating-system error text is passed through as the OS gave it. |
+| Replaced or tampered package or binary | Yes | Binaries are built only in CI from tagged commits; npm provenance and `SHA256SUMS` let you check them. Not code-signed yet. |
+| Antivirus quarantining the binary | Out of scope | Reported as `load_blocked`; see [ERRORS.md](ERRORS.md). |
+| Spoofing the Windows Hello dialog | Not assessed | Not reviewed; do not rely on the dialog's look as a security property. |
+
+## Electron helper: review (EL3)
+
+Reviewed from the source and covered by tests in
+`test/electron-security.test.ts`, `test/preload-unit.test.ts` and
+`test/preload-sandbox.test.ts`. This is a code review of the helper, not an
+audit of your app.
+
+| Property | State |
+|---|---|
+| Channels | Three, namespaced (`native-biometrics:is-available`, `:verify`, `:cancel`), all `ipcMain.handle`; nothing is sent to the renderer unprompted. |
+| Sender | `isTrustedSender(webContents, senderFrame)` runs first on every channel. A callback that throws counts as "not trusted" and the renderer sees only `Request refused.` |
+| Frame | The helper does **not** decide which frames are allowed; it passes Electron's `event.senderFrame` as the second argument (`undefined` when Electron gives none). A window that can show other content should check `frame.parent === null` and the frame's `url` in that callback. |
+| Arguments | `reason` and `timeoutMs` are validated in the main process and answered, not thrown. Extra fields (a window handle, a signal) are ignored; the window always comes from the sender. |
+| Renderer output | Only `{ ok, code, message }`. If your `onVerified` throws, the renderer gets `unknown` with a fixed message, never your error text. `onFailed` receives the full error in the main process. |
+| Logs | `reason` is not logged (length only). |
+| Sandbox | The built preload needs only `require("electron")` and runs in a sandboxed context (`preload-sandbox.test.ts`). It does not need `nodeIntegration`; it is meant for `contextIsolation: true`. |
+
+Not covered here: running inside real Electron with those `webPreferences`
+(needs Windows and the device tests), and your own `isTrustedSender` policy.
+
+## What key-bound mode would add (not shipped)
+
+The planned **key-bound mode** (PLAN.md Phase 12, v1.x) would tie a secret to
+the biometric: on Windows a TPM-backed key created through
+`KeyCredentialManager`, on macOS a Keychain item whose access control requires
+biometrics. The secret could then not be released unless the OS prompt
+succeeds, which would also raise the bar against code that skips the prompt
+(it would still not stop an attacker who can act while the app is unlocked and
+holds the released secret). **None of this exists in the current releases.**
+Design details and its own threat model will be written when the mode is
+specified.
+
+## Guidance for app authors
+
+- Use `verify()` for "confirm before showing or doing something", not as your
+  only protection for data at rest.
+- Keep the `reason` text short, translated, and free of secrets.
+- Decide in your app what every non-`verified` code does; do not treat
+  `not_configured` or `device_not_present` as "allow".
+- Treat a `verified` result as valid for the action it was requested for;
+  do not cache it across a screen lock or suspend.

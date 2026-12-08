@@ -1,0 +1,9 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "isolatedDeclarations": false,
+    "declaration": false
+  },
+  "include": ["handling-every-result/*.ts", "node-cli-deploy-guard/*.ts"]
+}

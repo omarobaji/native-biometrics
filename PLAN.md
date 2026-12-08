@@ -343,7 +343,7 @@ Versioning: semver. During `0.x`, a minor version may contain breaking changes, 
 - [ ] Clean-machine smoke test: a Windows Server Core container (or similar image confirmed **not** to contain the VC++ redistributable) loads the binary with a portable Node and runs `self-check` (D8, E15).
 - [ ] Packaged-app fixtures built in CI: electron-builder with `asarUnpack`, Forge with auto-unpack-natives; run the packaged app with a `--self-check` flag that prints JSON and exits; assert the binary loads from `app.asar.unpacked` (D11, D12, I3).
 - [ ] Negative fixture without unpacking → asserts `native_load_failed` / `binary_in_asar` (L4).
-- [ ] `verify-package` CLI implemented and used by the fixtures; it checks the target platform/CPU binary is present in a packaged output folder (I3, cross-CPU builds).
+- [x] `verify-package` CLI implemented (logic in `src/verify-package.ts`, unit-tested) and used by the fixtures; it checks the target platform/CPU binary is present in a packaged output folder (I3, cross-CPU builds).
 
 ### 7.3 Signing
 - [ ] Choose Windows signing: free open-source signing programmes (e.g. SignPath Foundation) or a paid cloud signing service. Record in a new decision record `local/decisions/NNNN-code-signing.md` (next free number).
@@ -446,7 +446,7 @@ Versioning: semver. During `0.x`, a minor version may contain breaking changes, 
 
 **Goal:** a secret that can only be released after the OS prompt succeeds (ARCHITECTURE §9), for apps that need more than a UI gate.
 
-- [ ] **Threat model first** (`docs/SECURITY-MODEL.md`): what consent mode protects, what key-bound mode adds, what neither protects against (malware running as the user while the app is unlocked).
+- [ ] **Threat model first** (`docs/SECURITY-MODEL.md`; consent-mode part written, key-bound part waits for Phase 12): what consent mode protects, what key-bound mode adds, what neither protects against (malware running as the user while the app is unlocked).
 - [ ] API proposal (feature file, public RFC issue for feedback):
   - `createProtectedKey(id, { reason, window })`
   - `unlockProtectedKey(id, { reason, window }) → { ok: true, key: Uint8Array(32) } | { ok: false, code, error }`

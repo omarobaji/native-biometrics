@@ -74,6 +74,12 @@ jobs:
       - name: Release scripts (set-version, release guard)
         if: matrix.node == 26
         run: npm run check:release
+      - name: README snippets typecheck against the built package
+        if: matrix.node == 26
+        run: npm run check:readme
+      - name: Examples build and typecheck against the built package
+        if: matrix.node == 26
+        run: npm run check:examples
       - name: Package shape (publint, are-the-types-wrong, exact file list, size)
         run: npm run check:package
 
@@ -168,10 +174,14 @@ jobs:
       # Must match `rust-version` in Cargo.toml. The pinned toolchain in
       # rust-toolchain.toml is bypassed on purpose by `cargo +1.88`.
       - name: Install MSRV toolchain
-        run: rustup toolchain install 1.88 --profile minimal
+        run: rustup toolchain install 1.88 --profile minimal --target x86_64-pc-windows-msvc
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: cargo check (MSRV)
         run: cargo +1.88 check --workspace --all-features --locked
+      # crates/core/src/windows_hello.rs is not compiled on Linux, so also check the
+      # Windows target: an API stabilized after 1.88 would otherwise slip through (RC11).
+      - name: cargo check (MSRV, x86_64-pc-windows-msvc)
+        run: cargo +1.88 check --workspace --all-targets --target x86_64-pc-windows-msvc --locked
 
   machete:
     name: Rust · unused dependencies (cargo-machete)

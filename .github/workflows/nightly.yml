@@ -1,0 +1,73 @@
+# Early warning (backlog CI3): the same TypeScript checks on the newest Node, and the Electron
+# example apps typechecked against the newest Electron beta. Both jobs are informational:
+# `continue-on-error` keeps the run from failing the repository, and nothing here opens an
+# issue or posts a comment. Read the run when you want to know what is coming.
+name: Nightly
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node-latest:
+    name: Node latest · lint, typecheck, build, tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # The newest Node release, whatever it is tonight (the CI matrix pins the supported lines).
+          node-version: node
+      - run: node --version && npm --version
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build:debug
+      - run: npm run test:ts
+      - run: npm run check:readme
+
+  electron-beta:
+    name: Electron beta · example apps typecheck and build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run build:ts
+      # Electron's binary download is a postinstall script and is skipped: only its types are
+      # needed, and no display or Windows Hello exists on this runner. `--no-save` keeps the
+      # committed lockfiles untouched.
+      - name: Typecheck and build each Electron example against electron@beta
+        run: |
+          set -euo pipefail
+          for dir in examples/*/; do
+            [ -f "$dir/package.json" ] || continue
+            echo "::group::$dir"
+            (
+              cd "$dir"
+              npm ci --ignore-scripts
+              npm install --no-save --ignore-scripts electron@beta
+              node -p "'electron types: ' + require('electron/package.json').version"
+              npm run typecheck
+              npm run build
+            )
+            echo "::endgroup::"
+          done

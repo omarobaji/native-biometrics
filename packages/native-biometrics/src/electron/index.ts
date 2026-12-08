@@ -27,8 +27,14 @@ interface WebContentsLike {
   id: number;
   once(event: "destroyed", listener: () => void): void;
 }
+/** The frame that sent an IPC message (Electron's `event.senderFrame`; null when it has already gone). */
+export interface SenderFrameLike {
+  url: string;
+  parent: SenderFrameLike | null;
+}
 interface IpcMainInvokeEventLike {
   sender: WebContentsLike;
+  senderFrame?: SenderFrameLike | null;
 }
 interface BrowserWindowLike {
   isDestroyed(): boolean;
@@ -61,8 +67,13 @@ interface ElectronMainLike {
 export interface RegisterBiometricsIpcOptions {
   /** The client to use (e.g. `biometrics`, or one created with `createBiometrics({ isolation: "process" })`). */
   client: BiometricsClient;
-  /** Return true only for your own windows' webContents. Calls from anything else are refused. */
-  isTrustedSender: (webContents: WebContentsLike) => boolean;
+  /**
+   * Return true only for your own windows' webContents. Calls from anything else are refused.
+   * The second argument is the frame that sent the message (`event.senderFrame`; `undefined`
+   * when Electron gives none): check `frame.parent === null` and its `url` when a trusted
+   * window can embed other content. A function that throws counts as "not trusted".
+   */
+  isTrustedSender: (webContents: WebContentsLike, senderFrame?: SenderFrameLike) => boolean;
   /** Runs in the main process after a successful verification, before the renderer is answered. */
   onVerified?: (webContents: WebContentsLike) => void | Promise<void>;
   /** Receives every non-ok result with the full error (for your logs). */
@@ -90,6 +101,16 @@ export function registerBiometricsIpc(options: RegisterBiometricsIpcOptions): ()
     options.electron ?? (createRequire(import.meta.url)("electron") as ElectronMainLike);
   const { ipcMain, BrowserWindow, app, powerMonitor } = electron;
 
+  // The app's check runs on renderer-triggered calls: if it throws, the answer is "refused",
+  // never a rejected invoke() carrying the error text to the renderer.
+  const trusted = (event: IpcMainInvokeEventLike): boolean => {
+    try {
+      return isTrustedSender(event.sender, event.senderFrame ?? undefined) === true;
+    } catch {
+      return false;
+    }
+  };
+
   // One controller per webContents with a prompt open.
   const controllers = new Map<number, AbortController>();
   const abortAll = () => {
@@ -97,7 +118,7 @@ export function registerBiometricsIpc(options: RegisterBiometricsIpcOptions): ()
   };
 
   ipcMain.handle(`${prefix}:is-available`, async (event): Promise<RendererAvailability> => {
-    if (!isTrustedSender(event.sender))
+    if (!trusted(event))
       return { available: false, reason: "unknown", message: "Request refused." };
     const result = await client.isAvailable();
     return result.available
@@ -107,7 +128,7 @@ export function registerBiometricsIpc(options: RegisterBiometricsIpcOptions): ()
 
   ipcMain.handle(`${prefix}:verify`, async (event, request): Promise<RendererVerifyResult> => {
     const sender = event.sender;
-    if (!isTrustedSender(sender)) {
+    if (!trusted(event)) {
       return { ok: false, code: "invalid_argument", message: "Request refused." };
     }
     // Renderer input is untrusted: validate here and answer instead of throwing.
@@ -169,7 +190,12 @@ export function registerBiometricsIpc(options: RegisterBiometricsIpcOptions): ()
     }
 
     if (result.ok) {
-      await onVerified?.(sender);
+      try {
+        await onVerified?.(sender);
+      } catch {
+        // The app's own step failed: fail closed, and keep its error text away from the renderer.
+        return { ok: false, code: "unknown", message: "The unlock step failed in the app." };
+      }
       return { ok: true };
     }
     try {
@@ -181,7 +207,7 @@ export function registerBiometricsIpc(options: RegisterBiometricsIpcOptions): ()
   });
 
   ipcMain.handle(`${prefix}:cancel`, async (event): Promise<void> => {
-    if (!isTrustedSender(event.sender)) return;
+    if (!trusted(event)) return;
     controllers.get(event.sender.id)?.abort();
   });
 
