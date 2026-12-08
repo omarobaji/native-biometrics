@@ -39,8 +39,8 @@ Done once, before the first real release:
 
 1. **Release PR.** On a branch:
    ```bash
-   node scripts/set-version.mjs 0.1.0-beta.0
-   node scripts/check-versions.mjs
+   node scripts/build/set-version.mjs 0.1.0-beta.0
+   node scripts/check/check-versions.mjs
    ```
    This sets the version in the main package, the three binding packages, `Cargo.toml` and `Cargo.lock`. Add the changelog entry, open the PR, wait for CI, merge.
 2. **Dry run from `main`:** Actions → Release → Run workflow → branch `main`, dry run checked. Inspect the `release-packages` artifact and the job summary.

@@ -15,8 +15,8 @@ import { type BiometricsClient, Client } from "./client.js";
 import type { FailureCode, UnavailableReason } from "./codes.js";
 import type { Driver, DriverAvailability, DriverVerify, IfWindowHidden } from "./driver.js";
 import { helperError, loadError } from "./make-error.js";
-import type { BiometricsLogger } from "./validate.js";
-import { DEFAULT_HELPER_STARTUP_TIMEOUT_MS } from "./validate.js";
+import type { BiometricsLogger } from "./options/validate.js";
+import { DEFAULT_HELPER_STARTUP_TIMEOUT_MS } from "./options/validate.js";
 
 /** What the OS "answers" to a verify. Client-side codes (timeout, aborted, already_in_progress) come from the client itself. */
 export type MockOutcome =

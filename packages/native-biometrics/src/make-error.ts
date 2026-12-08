@@ -5,7 +5,7 @@ import {
   type BiometricErrorJSON,
   formatHresult,
 } from "./errors.js";
-import { fill, HELPER_MESSAGES, LOAD_MESSAGES, MESSAGES } from "./messages.js";
+import { fill, HELPER_MESSAGES, LOAD_MESSAGES, MESSAGES } from "./messages/index.js";
 
 type SimpleCode = keyof typeof MESSAGES;
 type Values = Record<string, string | number | undefined>;

@@ -17,7 +17,7 @@ import { createRequire } from "node:module";
 import type { BiometricsClient, VerifyResult } from "../client.js";
 import type { FailureCode, UnavailableReason } from "../codes.js";
 import { invalidArgument } from "../make-error.js";
-import { reasonTooLongMessage } from "../validate.js";
+import { reasonTooLongMessage } from "../options/validate.js";
 import { CHANNEL_PREFIX, type RendererAvailability, type RendererVerifyResult } from "./shared.js";
 
 export type { RendererAvailability, RendererVerifyResult } from "./shared.js";

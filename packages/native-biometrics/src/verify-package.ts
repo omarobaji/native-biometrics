@@ -2,7 +2,7 @@
 // binary for the target platform/CPU outside the ASAR archive (RE2, PLAN 7.2).
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { binaryFileName, SUPPORTED_TARGETS } from "./loader.js";
+import { binaryFileName, SUPPORTED_TARGETS } from "./loader/index.js";
 
 /** Result of the command: the exit code (0 ok, 1 fail, 2 usage) and the lines to print. */
 export interface VerifyPackageOutcome {

@@ -9,27 +9,23 @@
 mod authenticator;
 #[cfg(any(windows, test, feature = "mock"))]
 mod completion;
-#[cfg(any(windows, test))]
-mod hresult;
 #[cfg(any(test, feature = "mock"))]
 mod mock;
+mod platform;
 mod types;
-mod unsupported;
-#[cfg(windows)]
-mod windows_hello;
 
 use std::sync::Arc;
 
 pub use authenticator::{Authenticator, AvailabilityCallback, PendingVerification, VerifyCallback};
 #[cfg(any(test, feature = "mock"))]
 pub use mock::{MockAuthenticator, MockScript};
+pub use platform::UnsupportedAuthenticator;
+#[cfg(windows)]
+pub use platform::WindowsAuthenticator;
 pub use types::{
     Availability, CoreError, HiddenWindowPolicy, OsError, Outcome, Verification, VerifyRequest,
     WindowHandle, WindowProblem,
 };
-pub use unsupported::UnsupportedAuthenticator;
-#[cfg(windows)]
-pub use windows_hello::WindowsAuthenticator;
 
 /// How this copy of the crate was built.
 ///
@@ -62,14 +58,7 @@ pub const fn build_info() -> BuildInfo {
 /// The authenticator for this OS.
 #[must_use]
 pub fn system_authenticator() -> Arc<dyn Authenticator> {
-    #[cfg(windows)]
-    {
-        Arc::new(WindowsAuthenticator::new())
-    }
-    #[cfg(not(windows))]
-    {
-        Arc::new(UnsupportedAuthenticator)
-    }
+    platform::system_authenticator()
 }
 
 #[cfg(test)]

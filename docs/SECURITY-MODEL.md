@@ -23,7 +23,7 @@ user, or modify your app, is outside what it defends against.
   Reporting `verified` when the OS did not verify the user is in scope for
   vulnerability reports ([SECURITY.md](../SECURITY.md#scope-what-counts-as-a-vulnerability)).
 - Never writes the `reason` text, user names or file paths to logs by default
-  (checked by `test/logging.test.ts` for the events it exercises).
+  (checked by `test/unit/logging.test.ts` for the events it exercises).
 - In the Electron helper, only handles calls from `webContents` your app marks as
   trusted through `isTrustedSender`.
 
@@ -63,8 +63,8 @@ user, or modify your app, is outside what it defends against.
 ## Electron helper: review (EL3)
 
 Reviewed from the source and covered by tests in
-`test/electron-security.test.ts`, `test/preload-unit.test.ts` and
-`test/preload-sandbox.test.ts`. This is a code review of the helper, not an
+`test/electron/electron-security.test.ts`, `test/electron/preload-unit.test.ts` and
+`test/electron/preload-sandbox.test.ts`. This is a code review of the helper, not an
 audit of your app.
 
 | Property | State |

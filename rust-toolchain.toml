@@ -1,10 +1,17 @@
 # Pinned on purpose. Bump deliberately (PLAN.md Phase 14: once a quarter) and
 # note the bump in the journal. rustup installs this toolchain, the components
 # and the Windows targets automatically; run `rustup toolchain install` once.
-# The Windows targets are listed so that Linux CI can run
-# `cargo check --target x86_64-pc-windows-msvc` (compile check, no linking).
+# The Windows and Apple targets are listed so that Linux CI can run
+# `cargo check --target x86_64-pc-windows-msvc` and `--target aarch64-apple-darwin`
+# (compile checks, no linking; Apple targets since decision 0022, MAC-006).
 [toolchain]
 channel = "1.100.0"
 components = ["rustfmt", "clippy"]
-targets = ["x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc", "i686-pc-windows-msvc"]
+targets = [
+  "x86_64-pc-windows-msvc",
+  "aarch64-pc-windows-msvc",
+  "i686-pc-windows-msvc",
+  "aarch64-apple-darwin",
+  "x86_64-apple-darwin",
+]
 profile = "minimal"

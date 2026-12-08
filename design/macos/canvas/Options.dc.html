@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Options and repository layout</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#15171C}
+a{color:#2557D6}a:hover{color:#1A3F9E}
+</style>
+</helmet>
+<div style="width: 1280px; height: 2060px; box-sizing: border-box; padding: 56px 64px; background: #F6F5F1; display: flex; flex-direction: column; gap: 28px">
+  <div style="display: flex; flex-direction: column; gap: 10px">
+    <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: #5A5F6B">Options · repository layout</div>
+    <h1 style="margin: 0; font-size: 36px; line-height: 1.15; font-weight: 700; letter-spacing: -0.01em">The app that installs the package sets policy once; calls adjust only what it leaves open</h1>
+    <p style="margin: 0; font-size: 16px; line-height: 1.5; color: #3F434C; max-width: 1060px">Four layers resolve every <code style="font-family: 'JetBrains Mono', monospace; font-size: 14px">verify()</code> and <code style="font-family: 'JetBrains Mono', monospace; font-size: 14px">isAvailable()</code>: a later layer wins unless the app locked the option. The renderer only sends what the main process allow-lists. Configuration is code only: no package.json field, no environment variable.</p>
+  </div>
+
+  <div style="display: grid; grid-template-columns: minmax(0, 1fr) 520px; gap: 20px; align-items: start">
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <sc-for list="{{layers}}" as="l" hint-placeholder-count="4">
+        <div style="background: #FFFFFF; border: 1px solid {{l.border}}; border-radius: 12px; padding: 14px 18px; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 12px; align-items: start">
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 20px; color: #2557D6">{{l.n}}</span>
+          <span style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 16px; font-weight: 700">{{l.t}}</span><span style="font-size: 13px; line-height: 1.45; color: #3F434C">{{l.d}}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #1E46B4">{{l.ex}}</span></span>
+        </div>
+      </sc-for>
+      <div style="background: #FBEBDD; border: 1px solid #EED3BA; border-radius: 12px; padding: 14px 18px; font-size: 13px; line-height: 1.45; color: #5C2A06"><b>lock</b> pins an option: a call with a different value throws <code style="font-family: 'JetBrains Mono', monospace">invalid_argument</code>; through Electron IPC it resolves <code style="font-family: 'JetBrains Mono', monospace">invalid_argument</code>. <b>onUnsupportedOption</b> decides what happens when the OS cannot honour a setting (biometrics-only on Windows): <b>"fail"</b> (recommended) answers <code style="font-family: 'JetBrains Mono', monospace">unsupported_platform</code> without prompting; <b>"warn"</b> prompts and logs.</div>
+    </div>
+    <pre style="margin: 0; background: #15171C; color: #E8E6E1; border-radius: 12px; padding: 18px 20px; font-family: 'JetBrains Mono', monospace; font-size: 12.5px; line-height: 1.6; white-space: pre-wrap">// main.ts: decided once by the app
+export const biometrics = createBiometrics({
+  isolation: "process",
+  defaults: {
+    allowDevicePassword: false,
+    reason: {
+      default: "Unlock your vault",
+      macos: "unlock your vault",
+    },
+  },
+  platforms: {
+    darwin: { fallbackTitle: "" },
+    win32: { focusAssist: true },
+  },
+  lock: ["allowDevicePassword"],
+  onUnsupportedOption: "fail",
+});
+
+registerBiometricsIpc({
+  client: biometrics,
+  isTrustedSender,
+  rendererOptions: ["reason", "timeoutMs"],
+  resolveOptions: (wc) =&gt; settingsWindow(wc)
+    ? { timeoutMs: 30_000 } : {},
+});
+
+biometrics.verify({ timeoutMs: 60_000 });   // ok
+biometrics.verify({ allowDevicePassword: true });
+// → throws invalid_argument (locked)</pre>
+  </div>
+
+  <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; overflow: hidden">
+    <div style="display: grid; grid-template-columns: 300px repeat(4, minmax(0, 1fr)); gap: 12px; padding: 12px 20px; background: #EEEDE8; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #43464E"><span>Option</span><span>defaults / platforms</span><span>Lockable</span><span>Per call</span><span>Renderer</span></div>
+    <sc-for list="{{opts}}" as="o" hint-placeholder-count="8">
+      <div style="display: grid; grid-template-columns: 300px repeat(4, minmax(0, 1fr)); gap: 12px; padding: 9px 20px; border-top: 1px solid #ECEAE4; font-size: 14px; line-height: 1.4">
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">{{o.name}}</span><span style="color: #3F434C">{{o.d}}</span><span style="color: #3F434C">{{o.l}}</span><span style="color: #3F434C">{{o.c}}</span><span style="color: #3F434C">{{o.r}}</span>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 12px">
+    <div style="font-size: 20px; font-weight: 700">Repository layout: one platform folder per layer, moved before any macOS code</div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start">
+      <pre style="margin: 0; background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 12px; padding: 16px 18px; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.6; color: #2B2E35; white-space: pre">crates/
+├─ core/src/
+│  ├─ lib.rs  authenticator.rs  types.rs
+│  ├─ completion.rs  mock.rs
+│  └─ platform/
+│     ├─ mod.rs          only cfg(target_os) here
+│     ├─ unsupported.rs
+│     ├─ windows/        mod, winrt_thread,
+│     │                  window, hresult
+│     └─ macos/          mod, la_thread, laerror
+└─ node/                 build.rs, src/lib.rs
+packages/native-biometrics/
+├─ src/
+│  ├─ index  client  codes  driver  errors …
+│  ├─ options/           validate, resolve
+│  ├─ loader/            index, targets, classify
+│  ├─ messages/          common, win32, darwin
+│  ├─ isolation/  electron/
+│  └─ cli  self-check  testing  native.d.ts
+└─ test/
+   ├─ unit/  loader/  isolation/  electron/
+   ├─ platform/win32/  platform/darwin/
+   └─ types/</pre>
+      <pre style="margin: 0; background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 12px; padding: 16px 18px; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.6; color: #2B2E35; white-space: pre">npm/
+├─ win32-x64-msvc/  win32-arm64-msvc/
+├─ win32-ia32-msvc/
+└─ darwin-universal/
+scripts/
+├─ build/    build-native, inject-bindings,
+│            sync-package-docs
+├─ check/    check-pe, check-macho, check-size,
+│            check-versions, check-workflows,
+│            check-package (+ *.test.mjs)
+├─ device/   smoke-native, probe-cancel, la-probe
+└─ setup/    check-prereqs.ps1,
+             check-prereqs-macos.sh
+docs/
+├─ ERRORS  PACKAGING  MIGRATING…  INTEGRATION…
+├─ platforms/        windows.md, macos.md
+└─ device-testing/   windows.md, macos.md
+spikes/              windows/, macos/
+examples/  design/  local/   unchanged
+.github/workflows/   ci, binaries (win + mac)</pre>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
+      <sc-for list="{{rules}}" as="r" hint-placeholder-count="4">
+        <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 12px; padding: 12px 14px; font-size: 13px; line-height: 1.45; color: #2B2E35"><b style="color: #15171C">{{r.t}}</b><br>{{r.d}}</div>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2060}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      layers: [
+        { n: '1', t: 'Built-in defaults', d: 'What the package ships. The default biometrics export uses only these.', ex: 'allowDevicePassword: true · ifWindowHidden: "restore" · no timeout', border: '#E2E0DA' },
+        { n: '2', t: 'defaults', d: 'The integrating app, once, in createBiometrics().', ex: 'defaults: { allowDevicePassword: false, reason }', border: '#C9D6F5' },
+        { n: '3', t: 'platforms.win32 / platforms.darwin', d: 'Same keys, per OS; wins over defaults.', ex: 'darwin: { fallbackTitle: "" } · win32: { focusAssist: true }', border: '#C9D6F5' },
+        { n: '4', t: 'Per call', d: 'verify() / isAvailable() options; wins over everything not locked.', ex: 'verify({ timeoutMs: 30_000 })', border: '#E2E0DA' }
+      ],
+      opts: [
+        { name: 'allowDevicePassword', d: 'Yes', l: 'Yes', c: 'Unless locked', r: 'No' },
+        { name: 'reason (string or per OS)', d: 'Yes', l: 'Yes', c: 'Yes; required somewhere', r: 'Yes' },
+        { name: 'timeoutMs', d: 'Yes', l: 'Yes', c: 'Yes', r: 'If allow-listed (default)' },
+        { name: 'ifWindowHidden', d: 'Yes', l: 'Yes', c: 'Yes', r: 'No' },
+        { name: 'fallbackTitle, cancelTitle', d: 'Yes (darwin)', l: 'No', c: 'Yes', r: 'No' },
+        { name: 'focusAssist', d: 'Yes (win32)', l: 'Yes', c: 'Yes', r: 'No' },
+        { name: 'onUnsupportedOption', d: 'Client config only', l: '—', c: 'No', r: 'No' },
+        { name: 'isolation, logger, helper timeout', d: 'Client config only', l: '—', c: 'No', r: 'No' }
+      ],
+      rules: [
+        { t: 'OS code in one place', d: 'Only under platform/<os>/, or a file named for the OS (messages/darwin.ts).' },
+        { t: 'Pure tables test anywhere', d: 'HRESULT and LAError mappings are OS-independent, so Linux CI runs them.' },
+        { t: 'Tests mirror src', d: 'A new source folder gets a matching test folder; platform rows under test/platform/<os>/.' },
+        { t: 'Moves-only PR first', d: 'git mv, every path reference updated, CI green, decision 0023. Linux later = pure addition.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
