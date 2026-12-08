@@ -446,7 +446,7 @@ Versioning: semver. During `0.x`, a minor version may contain breaking changes, 
 
 **Goal:** a secret that can only be released after the OS prompt succeeds (ARCHITECTURE §9), for apps that need more than a UI gate.
 
-- [ ] **Threat model first** (`docs/SECURITY-MODEL.md`): what consent mode protects, what key-bound mode adds, what neither protects against (malware running as the user while the app is unlocked).
+- [ ] **Threat model first** (`docs/SECURITY-MODEL.md`; consent-mode part written, key-bound part waits for Phase 12): what consent mode protects, what key-bound mode adds, what neither protects against (malware running as the user while the app is unlocked).
 - [ ] API proposal (feature file, public RFC issue for feedback):
   - `createProtectedKey(id, { reason, window })`
   - `unlockProtectedKey(id, { reason, window }) → { ok: true, key: Uint8Array(32) } | { ok: false, code, error }`

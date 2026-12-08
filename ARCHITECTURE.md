@@ -132,6 +132,8 @@ Set per client: `createBiometrics({ isolation })`.
 
 ## 9. Security model
 
+The full threat model is in [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md).
+
 - **Consent mode (v1)** answers "did the device owner just confirm?". It is a UI gate. Code that can already modify your app (patched JS, malware in the user session) can skip it. Fine for "confirm before showing the password" or "unlock the screen of an already-decrypted app".
 - **Key-bound mode (v1.x)** ties a secret to the biometric: on Windows a TPM-backed key from `KeyCredentialManager` signs a challenge; on macOS a Keychain item with an access control that requires biometrics. The secret cannot be released without the OS prompt succeeding.
 - The `reason` text is shown to the user and is never logged by default.
