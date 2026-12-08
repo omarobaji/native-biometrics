@@ -21,7 +21,7 @@ import {
   reasonLength,
   toOwnerHandle,
   type VerifyOptions,
-} from "./validate.js";
+} from "./options/validate.js";
 
 /** Result of `isAvailable()`. Never throws. */
 export type Availability =

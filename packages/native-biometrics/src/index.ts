@@ -20,16 +20,16 @@ export { RESULT_CODES } from "./codes.js";
 export type { IfWindowHidden } from "./driver.js";
 export type { BiometricErrorDetails, BiometricErrorJSON } from "./errors.js";
 export { BiometricError } from "./errors.js";
-export type { SelfCheckReport } from "./self-check.js";
-export { selfCheck } from "./self-check.js";
 export type {
   BiometricsConfig,
   BiometricsLogEvent,
   BiometricsLogger,
   VerifyOptions,
   WindowLike,
-} from "./validate.js";
-export { MAX_REASON_LENGTH } from "./validate.js";
+} from "./options/validate.js";
+export { MAX_REASON_LENGTH } from "./options/validate.js";
+export type { SelfCheckReport } from "./self-check.js";
+export { selfCheck } from "./self-check.js";
 
 /** Package name, used in every log line and error message prefix. */
 export const PACKAGE_NAME = "native-biometrics" as const;

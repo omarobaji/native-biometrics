@@ -8,7 +8,7 @@ import {
   type LoadResult,
   loadBinding,
   type NativeBinding,
-} from "./loader.js";
+} from "./loader/index.js";
 import { osError } from "./make-error.js";
 import type { NativeAvailabilityResult, NativeInfo, NativeVerifyResult } from "./native.js";
 

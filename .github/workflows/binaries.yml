@@ -64,7 +64,7 @@ jobs:
       - run: npm ci
 
       - name: Release build
-        run: node scripts/build-native.mjs --release --target ${{ matrix.target }}
+        run: node scripts/build/build-native.mjs --release --target ${{ matrix.target }}
 
       - name: DLL imports and size (decision 0004, budget 1.5 MB)
         shell: pwsh
@@ -74,11 +74,11 @@ jobs:
           $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -Last 1
           & $dumpbin.FullName /dependents $file | Out-File -Encoding utf8 dependents.txt
           Get-Content dependents.txt
-          # Fail on any import outside the allow-list in scripts/check-deps.mjs
+          # Fail on any import outside the allow-list in scripts/check/check-pe.mjs
           # (this includes vcruntime / msvcp / vccorlib), then on the size budget.
-          node scripts/check-deps.mjs dependents.txt
+          node scripts/check/check-pe.mjs dependents.txt
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          node scripts/check-size.mjs $file
+          node scripts/check/check-size.mjs $file
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Version resource (product name and version, decision 0020)
@@ -100,7 +100,7 @@ jobs:
           architecture: ${{ matrix.node-arch }}
       - name: Load the binary and check crtStatic
         if: matrix.node-arch != ''
-        run: node scripts/smoke-native.mjs
+        run: node scripts/device/smoke-native.mjs
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -11,7 +11,7 @@ import { vault } from "./vault"; // your encrypted store; not part of this examp
 // log file; they never contain the reason text or any secret.
 const write = (level: string) => (event: object) =>
   process.stderr.write(`[biometrics] ${level.padEnd(5)} ${JSON.stringify(event)}\n`);
-// Device-test switches (docs/DEVICE-TESTING.md §2). All optional; unset = normal app.
+// Device-test switches (docs/device-testing/windows.md §2). All optional; unset = normal app.
 //   EXAMPLE_ISOLATION=process      run Windows Hello in the helper process (E12)
 //   EXAMPLE_PROMPT_AFTER_MS=8000   main prompts by itself after N ms, like an auto-lock
 //                                  timer; minimize or cover the window meanwhile (E2)

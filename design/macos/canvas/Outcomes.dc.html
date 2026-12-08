@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>macOS outcomes and policies</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#15171C}
+a{color:#2557D6}a:hover{color:#1A3F9E}
+</style>
+</helmet>
+<div style="width: 1280px; height: 2120px; box-sizing: border-box; padding: 56px 64px; background: #F6F5F1; display: flex; flex-direction: column; gap: 28px">
+  <div style="display: flex; flex-direction: column; gap: 10px">
+    <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: #5A5F6B">Error contract · macOS rows</div>
+    <h1 style="margin: 0; font-size: 36px; line-height: 1.15; font-weight: 700; letter-spacing: -0.01em">Every LAError gets a name you already ship</h1>
+    <p style="margin: 0; font-size: 16px; line-height: 1.5; color: #3F434C; max-width: 1040px">No new verify() codes are needed. Two additive fields carry the macOS detail: <code style="font-family: 'JetBrains Mono', monospace; font-size: 14px">details.osCode</code> + <code style="font-family: 'JetBrains Mono', monospace; font-size: 14px">details.osDomain</code> (raw values, principle 3) and a sub-reason where one code covers several causes. Numeric codes are from LAError.h; confirm each on a device in spike S1.</p>
+  </div>
+
+  
+
+  <div style="display: flex; flex-direction: column; gap: 12px">
+    <div style="font-size: 20px; font-weight: 700">allowDevicePassword picks the LAPolicy, for isAvailable() and verify() alike</div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+      <div style="background: #FFFFFF; border: 1px solid #C9D6F5; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; gap: 10px; align-items: baseline"><span style="font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 500">true</span><span style="font-size: 12px; font-weight: 700; color: #1E46B4">RECOMMENDED DEFAULT</span></div>
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #2557D6">.deviceOwnerAuthentication</div>
+        <div style="font-size: 14px; line-height: 1.5; color: #3F434C">Touch ID, the Mac login password, and Apple Watch where the user turned it on. Lockout falls back to the password inside the same dialog. A docked MacBook with the lid closed still answers <b>available</b> (password only), and <code style="font-family: 'JetBrains Mono', monospace; font-size: 13px">biometryType</code> tells the app whether Touch ID is usable right now. Same promise as Windows, where Hello always allows the PIN.</div>
+      </div>
+      <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; gap: 10px; align-items: baseline"><span style="font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 500">false</span><span style="font-size: 12px; font-weight: 700; color: #9A4108">TOUCH ID ONLY</span></div>
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #2557D6">.deviceOwnerAuthenticationWithBiometrics</div>
+        <div style="font-size: 14px; line-height: 1.5; color: #3F434C">Fingerprint only. After a failed scan macOS shows a fallback button; pressing it ends the prompt with <code style="font-family: 'JetBrains Mono', monospace; font-size: 13px">userFallback</code> (resolved as <b>canceled</b>, <code style="font-family: 'JetBrains Mono', monospace; font-size: 13px">details.userFallback</code>), so the app shows its own password field. <code style="font-family: 'JetBrains Mono', monospace; font-size: 13px">fallbackTitle: ""</code> hides the button. Lockout and clamshell become visible as <b>retries_exhausted</b> / <b>device_not_present</b>. On Windows this option cannot be enforced (D-M2).</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; overflow: hidden">
+    <div style="display: grid; grid-template-columns: 230px minmax(0, 1fr) 300px 110px; gap: 16px; padding: 12px 20px; background: #EEEDE8; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #43464E">
+      <span>LAError (code)</span><span>When it happens on a Mac</span><span>Result code · details</span><span>Owner</span>
+    </div>
+    <sc-for list="{{errors}}" as="e" hint-placeholder-count="16">
+      <div style="display: grid; grid-template-columns: 230px minmax(0, 1fr) 300px 110px; gap: 16px; padding: 11px 20px; border-top: 1px solid #ECEAE4; font-size: 14px; line-height: 1.4; align-items: start">
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #15171C">{{e.la}}</span>
+        <span style="color: #3F434C">{{e.when}}</span>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #1E46B4">{{e.code}}</span>
+        <span style="font-size: 13px; font-weight: 600; color: {{e.ownerColor}}">{{e.owner}}</span>
+      </div>
+    </sc-for>
+  </div><div style="display: flex; flex-direction: column; gap: 12px">
+    <div style="font-size: 20px; font-weight: 700">Same API, different OS behaviour</div>
+    <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; overflow: hidden">
+      <div style="display: grid; grid-template-columns: 220px repeat(2, minmax(0, 1fr)); gap: 16px; padding: 12px 20px; background: #EEEDE8; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #43464E">
+        <span>Topic</span><span>Windows Hello (today)</span><span>macOS LocalAuthentication</span>
+      </div>
+      <sc-for list="{{diffs}}" as="r" hint-placeholder-count="10">
+        <div style="display: grid; grid-template-columns: 220px repeat(2, minmax(0, 1fr)); gap: 16px; padding: 10px 20px; border-top: 1px solid #ECEAE4; font-size: 14px; line-height: 1.4">
+          <span style="font-weight: 600">{{r.topic}}</span><span style="color: #3F434C">{{r.win}}</span><span style="color: #3F434C">{{r.mac}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2120}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const owner = { App: '#9A4108', OS: '#43464E', Package: '#1E46B4' };
+    const rows = [
+      ['success', 'Touch ID, password or Watch accepted', 'verified (ok: true)', 'App'],
+      ['userCancel (−2)', 'User pressed Cancel or Esc', 'canceled', 'App'],
+      ['userFallback (−3)', 'Touch ID-only policy, user clicked the fallback button', 'canceled · userFallback: true', 'App'],
+      ['systemCancel (−4)', 'The system ended it: screen locked, user switched, another system prompt took over', 'canceled · canceledBy: "system"', 'OS'],
+      ['appCancel (−9)', 'Our own invalidate() after timeout, abort or quit', 'none: TS already resolved timeout / aborted; logged as late reply', 'Package'],
+      ['authenticationFailed (−1)', 'Repeated wrong fingerprint or password; the dialog gave up', 'retries_exhausted · lockedOut: false', 'OS'],
+      ['biometryLockout (−8)', 'Too many failures across prompts; Touch ID locked until the password is used (Touch ID-only policy)', 'retries_exhausted · lockedOut: true', 'OS'],
+      ['biometryNotEnrolled (−7)', 'Sensor present, no fingerprints enrolled', 'not_configured · subReason: "no_fingerprints"', 'OS'],
+      ['passcodeNotSet (−5)', 'Account has no login password (blank password)', 'not_configured · subReason: "no_password"', 'OS'],
+      ['biometryNotAvailable (−6)', 'No sensor, lid closed on an external display, virtual or CI Mac, possibly MDM', 'device_not_present', 'OS'],
+      ['biometryNotPaired (−12)', 'Desktop Mac with no Magic Keyboard with Touch ID paired', 'device_not_present · subReason: "keyboard_not_paired"', 'OS'],
+      ['biometryDisconnected (−13)', 'The Touch ID keyboard is off or disconnected', 'device_not_present · subReason: "keyboard_disconnected"', 'OS'],
+      ['companionNotAvailable (−11)', 'Watch / companion policy and no device nearby', 'device_not_present', 'OS'],
+      ['notInteractive (−1004)', 'No UI possible: SSH session, launch agent, no logged-in GUI session', 'device_not_present · subReason: "no_ui"', 'OS'],
+      ['invalidContext (−10), invalidDimensions (−14)', 'A reused or invalidated context: a bug in this package', 'unknown (osCode, osDomain kept)', 'Package'],
+      ['any other NSError', 'Not in LAErrorDomain, or a code added in a later macOS', 'unknown (raw domain, code, message)', 'Package']
+    ];
+    return {
+      errors: rows.map(([la, when, code, o]) => ({ la, when, code, owner: o, ownerColor: owner[o] })),
+      diffs: [
+        { topic: 'Dialog placement', win: 'Owned by your HWND on Windows 11 (modal); unowned on Windows 10', mac: 'Placed by the system; no owner window parameter exists' },
+        { topic: 'Timeout / abort', win: 'Stops waiting; the dialog stays until the user closes it (decision 0018)', mac: 'invalidate() closes the dialog and ends it with appCancel' },
+        { topic: 'prompt_still_open', win: 'Returned while a stale dialog is on screen', mac: 'Never returned' },
+        { topic: 'Device password', win: 'Hello PIN is always offered', mac: 'Only with allowDevicePassword (default true)' },
+        { topic: 'Reason text', win: 'Shown as given', mac: 'Rendered as "App" is trying to <reason>: write it as a verb phrase' },
+        { topic: 'Lockout', win: 'RetriesExhausted from the dialog', mac: 'biometryLockout, only visible with the Touch ID-only policy' },
+        { topic: 'Remote session', win: 'RDP: device_not_present', mac: 'Screen Sharing: dialog shows on the Mac; a remote user can type the password if allowed' },
+        { topic: 'Raw code in details', win: 'hresult as hex', mac: 'osCode (number) + osDomain' },
+        { topic: 'Background app', win: 'Dialog opens behind the active window (prompt.behind)', mac: 'To measure in spike S4 (focus with full-screen Spaces is a known rough edge)' },
+        { topic: 'Binary', win: '3 packages, static CRT, VERSIONINFO, SignPath', mac: '1 universal package, ad-hoc signed, minimum macOS 11.0' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

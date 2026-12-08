@@ -1,4 +1,4 @@
-import type { BiometricsLogEvent, BiometricsLogger } from "./validate.js";
+import type { BiometricsLogEvent, BiometricsLogger } from "./options/validate.js";
 
 type Level = "debug" | "info" | "warn" | "error";
 

@@ -56,7 +56,7 @@ One screen, one control per scenario, nothing hidden:
 
 ### 3.2 Runbook (session 1, PIN-only machine)
 
-Scenario IDs come from `design/SCENARIOS.md` and the experiments in `docs/DEVICE-TESTING.md`.
+Scenario IDs come from `design/SCENARIOS.md` and the experiments in `docs/device-testing/windows.md`.
 
 | # | Scenario | Setup | Action | Expected |
 |---|---|---|---|---|
@@ -95,8 +95,8 @@ Later sessions (need extra setup; optional, and never by changing your own accou
 ### 3.3 Stage 2 exit criteria
 
 - Rows 1–16 pass, or every difference has an issue, a fix or a decision record.
-- The MVP gate holds: owned dialog (row 3), user cancel and timeout answer correctly without stacking dialogs (rows 5–6), no runtime DLLs (`docs/DEVICE-TESTING.md` §0).
-- `docs/DEVICE-TESTING.md` results table filled in for this machine.
+- The MVP gate holds: owned dialog (row 3), user cancel and timeout answer correctly without stacking dialogs (rows 5–6), no runtime DLLs (`docs/device-testing/windows.md` §0).
+- `docs/device-testing/windows.md` results table filled in for this machine.
 
 ## 4. Stage 3: automation, in layers
 

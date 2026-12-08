@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>macOS support overview</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#15171C}
+a{color:#2557D6}a:hover{color:#1A3F9E}
+</style>
+</helmet>
+<div style="width: 1280px; height: 1480px; box-sizing: border-box; padding: 56px 64px; background: #F6F5F1; display: flex; flex-direction: column; gap: 28px">
+  <div style="display: flex; flex-direction: column; gap: 12px">
+    <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: #5A5F6B">macOS plan · Phase 11 · design v0</div>
+    <h1 style="margin: 0; font-size: 44px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; max-width: 1040px">Touch ID fits the existing architecture: one new authenticator, mostly additive changes</h1>
+    <p style="margin: 0; font-size: 17px; line-height: 1.5; color: #3F434C; max-width: 1000px">The repo already has the seams macOS needs: the <code style="font-family: 'JetBrains Mono', monospace; font-size: 15px">Authenticator</code> trait, <code style="font-family: 'JetBrains Mono', monospace; font-size: 15px">OsError.code</code> documented for <code style="font-family: 'JetBrains Mono', monospace; font-size: 15px">LAError</code>, a platform-keyed loader and an error contract that already names macOS. The hard parts are outside the code: real Touch ID hardware, how the dialog is attributed from a helper or CLI, and Apple's entitlement wall for key-bound secrets.</p>
+  </div>
+
+  <div style="display: flex; gap: 12px; flex-wrap: wrap">
+    <span style="padding: 6px 12px; border-radius: 999px; background: #E3EAFB; color: #1E46B4; font-size: 13px; font-weight: 600">Package handles</span>
+    <span style="padding: 6px 12px; border-radius: 999px; background: #FBEBDD; color: #9A4108; font-size: 13px; font-weight: 600">App decides</span>
+    <span style="padding: 6px 12px; border-radius: 999px; background: #E6E6E3; color: #43464E; font-size: 13px; font-weight: 600">OS limit — report clearly</span>
+    <span style="padding: 6px 12px; border-radius: 999px; background: #EDE6F7; color: #5A3A99; font-size: 13px; font-weight: 600">Spike on a real Mac first</span>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px">
+    <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+      <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #1E46B4">VERDICT</div>
+      <div style="font-size: 20px; font-weight: 700">Feasible, and clean</div>
+      <div style="font-size: 14px; line-height: 1.5; color: #3F434C">LocalAuthentication is async, callback-based and thread-agnostic, like the WinRT path. A <b>MacAuthenticator</b> slots in behind the trait; the TS client, isolation modes and Electron helpers keep working unchanged.</div>
+    </div>
+    <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+      <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #1E46B4">BETTER THAN WINDOWS</div>
+      <div style="font-size: 20px; font-weight: 700">Cancel actually closes the dialog</div>
+      <div style="font-size: 14px; line-height: 1.5; color: #3F434C"><code style="font-family: 'JetBrains Mono', monospace; font-size: 13px">LAContext.invalidate()</code> dismisses an open prompt and ends it with <code style="font-family: 'JetBrains Mono', monospace; font-size: 13px">appCancel</code>. Timeout and abort really end the prompt, so <code style="font-family: 'JetBrains Mono', monospace; font-size: 13px">prompt_still_open</code> never happens on a Mac.</div>
+    </div>
+    <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+      <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9A4108">HARD LIMITS</div>
+      <div style="font-size: 20px; font-weight: 700">Three things code can't fix</div>
+      <div style="font-size: 14px; line-height: 1.5; color: #3F434C">No owner window (the system places the dialog). No Touch ID in CI or cloud Macs. Key-bound secrets need the data-protection keychain, which needs entitlements from a provisioning profile: plain Node and unsigned apps can't use it.</div>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 12px">
+    <div style="font-size: 20px; font-weight: 700">What changes, layer by layer</div>
+    <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px">
+      <sc-for list="{{layers}}" as="layer" hint-placeholder-count="5">
+        <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+          <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #2557D6">{{layer.path}}</div>
+          <div style="font-size: 16px; font-weight: 700">{{layer.title}}</div>
+          <div style="display: flex; flex-direction: column; gap: 7px">
+            <sc-for list="{{layer.items}}" as="it" hint-placeholder-count="4">
+              <div style="display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.4; color: #2B2E35"><span style="width: 6px; height: 6px; border-radius: 999px; background: #2557D6; margin-top: 6px; flex-shrink: 0"></span><span>{{it}}</span></div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 12px">
+    <div style="font-size: 20px; font-weight: 700">Decisions for the owner (recommendation first)</div>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+      <sc-for list="{{decisions}}" as="d" hint-placeholder-count="8">
+        <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; gap: 8px; align-items: baseline"><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9A4108">{{d.id}}</span><span style="font-size: 14px; font-weight: 700">{{d.q}}</span></div>
+          <div style="font-size: 13px; line-height: 1.4; color: #3F434C">{{d.rec}}</div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1480}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      layers: [
+        { path: 'crates/core', title: 'MacAuthenticator', items: [
+          'objc2-local-authentication 0.3.x (+ block2, objc2-foundation)',
+          'One "native-biometrics-la" thread owns every LAContext call, each job in an autorelease pool',
+          'LAError → Outcome / Availability; OsError gains a domain',
+          'Reply block: catch_unwind, then Completion (exactly once)',
+          'system_authenticator() returns it on macOS'
+        ]},
+        { path: 'crates/node', title: 'Bindings', items: [
+          'No new exports: startVerify / cancel / availability stay',
+          'Policy argument (allowDevicePassword) on availability + startVerify',
+          'NativeError: osCode + osDomain next to hresult',
+          'build.rs already skips VERSIONINFO off Windows'
+        ]},
+        { path: 'packages/native-biometrics', title: 'TypeScript', items: [
+          'Loader: darwin-x64 / darwin-arm64 → darwin-universal',
+          'Options: allowDevicePassword, reason per platform',
+          'Platform-aware messages, ERRORS.md macOS rows',
+          'Availability: biometryType; lockout reason',
+          'New loadReason for rejected code signatures'
+        ]},
+        { path: 'src/electron', title: 'Electron helpers', items: [
+          'IPC handler unchanged; window passed but ignored on macOS',
+          'Restore/show via BrowserWindow still useful before prompting',
+          'Abort on suspend / lock-screen now closes the dialog',
+          'Helper (utilityProcess) attribution: spike first'
+        ]},
+        { path: '.github + scripts', title: 'Build, CI, release', items: [
+          'macos-15 / macos-26 arm64 builds both slices; lipo → universal',
+          'MACOSX_DEPLOYMENT_TARGET=11.0, gated by vtool',
+          'otool -L allow-list (check-deps for Mach-O)',
+          'cargo check apple targets on Linux; deny.toml targets',
+          'macos-15-intel for the x64 load test (to Aug 2027)'
+        ]}
+      ],
+      decisions: [
+        { id: 'D-M1', q: 'Who sets allowDevicePassword', rec: 'The app, in createBiometrics() defaults, lockable. Built-in default true (matches Windows PIN). See the Options board.' },
+        { id: 'D-M2', q: 'allowDevicePassword: false on Windows', rec: 'Cannot be enforced (Hello always offers PIN). onUnsupportedOption "fail" (default) answers unsupported_platform; "warn" prompts and logs.' },
+        { id: 'D-M3', q: 'One universal macOS package', rec: 'Yes: @native-biometrics/binding-darwin-universal. Cross-arch and universal Electron builds just work; ~2× a single slice.' },
+        { id: 'D-M4', q: 'Developer ID signing of the .node', rec: 'Not for v1: arm64 linker ad-hoc signs; apps re-sign nested code when they notarize. Revisit if load errors appear.' },
+        { id: 'D-M5', q: 'Reason text per platform', rec: 'Accept reason: string | { default, macos }. macOS renders "App" is trying to <reason>.' },
+        { id: 'D-M6', q: 'Minimum macOS', rec: '11.0 (Node 22 floor). Electron 42–43 need 12, 44+ need 13, so apps raise it themselves.' },
+        { id: 'D-M7', q: 'isolation: "process" on macOS', rec: 'Supported, but decide the recommended default after spike S3 (dialog name/icon from an Electron Helper).' },
+        { id: 'D-M8', q: 'Key-bound mode on macOS (v1.x)', rec: 'Ship only for apps signed with a provisioning profile; plain Node gets a typed "needs entitlement" error.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

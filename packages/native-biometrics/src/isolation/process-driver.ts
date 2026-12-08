@@ -16,7 +16,7 @@ import type {
 } from "../driver.js";
 import type { SafeLogger } from "../logger.js";
 import { helperError } from "../make-error.js";
-import type { NormalizedConfig } from "../validate.js";
+import type { NormalizedConfig } from "../options/validate.js";
 import {
   type HelperMessage,
   type ParentMessage,

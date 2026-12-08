@@ -1,7 +1,7 @@
 // Messages between the client (parent) and the helper process. Versioned: an
 // unknown version or type is a `helper_failed`, never a crash (PLAN.md Phase 6).
 import type { DriverAvailability, DriverInfo, DriverVerify, IfWindowHidden } from "../driver.js";
-import type { BiometricsLogEvent } from "../validate.js";
+import type { BiometricsLogEvent } from "../options/validate.js";
 
 export const PROTOCOL_VERSION = 1;
 

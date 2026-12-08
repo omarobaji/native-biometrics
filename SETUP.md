@@ -10,7 +10,7 @@ This is for **working on** the package. Apps that **use** it need none of this: 
 |---|---|---|
 | Node.js | **26 LTS (recommended, pinned in `.nvmrc`)**; `^22.18` and `^24.11` still work | TypeScript build, tests, napi-rs CLI. Node 26 is the Active LTS (since 2026-10-28). Users of the package only need Node ≥ 22 (decision 0014) |
 | npm | ≥ 11 (ships with Node 24 and 26; on Node 22 run `npm install -g npm@11`) | npm 10 crashes when it regenerates this lockfile. `npm install` fails fast on npm 10 (`engine-strict`) |
-| Rust (via [rustup](https://rustup.rs)) | pinned in `rust-toolchain.toml` (1.100.0) | Builds `crates/core` and `crates/node`. Run `rustup toolchain install` once in the repo: it installs the pinned toolchain, clippy, rustfmt and the three Windows targets (x64, arm64, ia32) |
+| Rust (via [rustup](https://rustup.rs)) | pinned in `rust-toolchain.toml` (1.100.0) | Builds `crates/core` and `crates/node`. Run `rustup toolchain install` once in the repo: it installs the pinned toolchain, clippy, rustfmt, the three Windows targets (x64, arm64, ia32) and the two Apple targets (arm64, x64; compile checks only until macOS builds land) |
 | git | latest | Source control |
 | **Windows only:** Visual Studio 2022 or 2026 Build Tools: workload "Desktop development with C++" **plus** the component "MSVC ARM64/ARM64EC build tools" | latest | Microsoft's linker and the Windows SDK for Rust's MSVC targets; the ARM64 component is needed for `npm run build:arm64`. Only contributors need this; users never do |
 | **macOS only (Phase 11):** Xcode Command Line Tools | latest | Apple linker and SDK |
@@ -20,7 +20,7 @@ This is for **working on** the package. Apps that **use** it need none of this: 
 From the repository root in PowerShell:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\check-prereqs.ps1
+powershell -ExecutionPolicy Bypass -File scripts\setup\check-prereqs.ps1
 ```
 
 It only reads; for each missing item it prints the install command, for example:
@@ -40,7 +40,7 @@ Version managers (fnm, nvm, nvm-windows, Volta) and CI read the development Node
 ```bash
 git clone https://github.com/omarobaji/native-biometrics.git
 cd native-biometrics
-rustup toolchain install   # once: pinned Rust + Windows targets (reads rust-toolchain.toml)
+rustup toolchain install   # once: pinned Rust + Windows and Apple targets (reads rust-toolchain.toml)
 npm install                # JS dev dependencies only; compiles nothing
 npm run build              # Windows: release .node into npm/<platform>/ + TypeScript. Linux/macOS: TypeScript only
 npm test                   # Rust core tests + TypeScript tests (mock driver); any OS
@@ -71,10 +71,10 @@ On Linux and macOS the native step prints `Skipping the native build: … has no
 | `npm run check:package` | publint + are-the-types-wrong on the package (needs `build:ts` first) |
 | `npm run smoke:native` | Loads the locally built `.node`, prints its build facts and **fails if the C runtime is not static**. Interim until `self-check` |
 | `npm run changeset` | Describe a change for the changelog (see `.changeset/README.md`) |
-| `npm run test:device` | Release build, then a **real** Windows Hello prompt (unowned) through the package; prints the result or the full error. Needs a human. See [docs/DEVICE-TESTING.md](docs/DEVICE-TESTING.md) |
+| `npm run test:device` | Release build, then a **real** Windows Hello prompt (unowned) through the package; prints the result or the full error. Needs a human. See [docs/device-testing/windows.md](docs/device-testing/windows.md) |
 | `npm run test:device:process` | Same through isolation `"process"` (helper process) |
-| `npm run check:release` | Unit tests for `scripts/set-version.mjs` (one version across packages, bindings and crates) and `scripts/release-guard.mjs` (release preconditions). Release steps: [docs/RELEASING.md](docs/RELEASING.md) |
-| `npm run check:gates` | Unit tests for the release gates `scripts/check-deps.mjs` (DLL import allow-list) and `scripts/check-size.mjs` (1.5 MB budget). Run on a Windows binary by hand: `dumpbin /dependents <file>.node \| node scripts/check-deps.mjs -` and `node scripts/check-size.mjs <file>.node` |
+| `npm run check:release` | Unit tests for `scripts/build/set-version.mjs` (one version across packages, bindings and crates) and `scripts/check/release-guard.mjs` (release preconditions). Release steps: [docs/RELEASING.md](docs/RELEASING.md) |
+| `npm run check:gates` | Unit tests for the release gates `scripts/check/check-pe.mjs` (DLL import allow-list) and `scripts/check/check-size.mjs` (1.5 MB budget). Run on a Windows binary by hand: `dumpbin /dependents <file>.node \| node scripts/check/check-pe.mjs -` and `node scripts/check/check-size.mjs <file>.node` |
 | `npm run self-check` | Loads the binary through the package loader and prints the diagnostic report (JSON) |
 | `npm run example:electron` | Installs and starts `examples/electron-unlock` against your local build (run `npm run build` first; Windows) |
 
@@ -100,7 +100,7 @@ Three ways to verify it, from quickest to most thorough:
    dumpbin /dependents .\npm\win32-x64-msvc\native-biometrics.win32-x64-msvc.node
    ```
 
-   Expected: only the Windows system DLLs on the allow-list in `scripts/check-deps.mjs` (pipe the output into `node scripts/check-deps.mjs -` to check it). Any `VCRUNTIME140.dll`, `MSVCP140.dll` or `VCCORLIB140.DLL` means the setting is missing. Without the setting, the binary fails to load on any machine that lacks the Visual C++ redistributable.
+   Expected: only the Windows system DLLs on the allow-list in `scripts/check/check-pe.mjs` (pipe the output into `node scripts/check/check-pe.mjs -` to check it). Any `VCRUNTIME140.dll`, `MSVCP140.dll` or `VCCORLIB140.DLL` means the setting is missing. Without the setting, the binary fails to load on any machine that lacks the Visual C++ redistributable.
 
 ## 5. Testing on a clean Windows machine
 
@@ -130,7 +130,7 @@ To test packaging (ASAR, unpacking, signing), see [docs/PACKAGING.md](docs/PACKA
 | `npm error engine Unsupported engine … "npm":">=11"` | npm 10 (Node 22's default) | `npm install -g npm@11` |
 | `[build-native] Rust is not installed or cargo is not on PATH` | rustup missing, or terminal opened before installing | Install rustup, open a new terminal, run `rustup toolchain install` |
 | `error: toolchain '1.100.0-…' is not installed` | Pinned toolchain not installed yet | `rustup toolchain install` in the repo root |
-| `link.exe not found` / `LINK : fatal error LNK1181` | C++ workload or Windows SDK missing | Run `scripts\check-prereqs.ps1` and follow its fix lines |
+| `link.exe not found` / `LINK : fatal error LNK1181` | C++ workload or Windows SDK missing | Run `scripts\setup\check-prereqs.ps1` and follow its fix lines |
 | `build:arm64` fails to link | ARM64 compiler component missing | Visual Studio Installer → Modify → Individual components → "MSVC … ARM64/ARM64EC build tools (Latest)" |
 | `cannot find Windows.Security.Credentials.UI` types | `windows` crate feature not enabled | Add the feature in `crates/core/Cargo.toml` |
 | Example loads an old binary | Stale build in `npm/` | `npm run build` again; check `smoke:native` / `self-check` output path |

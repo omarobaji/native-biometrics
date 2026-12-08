@@ -1,6 +1,6 @@
 # native-biometrics
 
-> **Status: `0.1.0-beta.1` pre-release, Windows only.** Install with `npm install native-biometrics`. Tested on real Windows 11 x64 hardware with a PIN; Windows 10, arm64 devices and fingerprint/face readers are not yet verified ([docs/DEVICE-TESTING.md](docs/DEVICE-TESTING.md)). The binaries are not code-signed yet (see [Code signing policy](#code-signing-policy)). Changes: [CHANGELOG.md](CHANGELOG.md).
+> **Status: `0.1.0-beta.1` pre-release, Windows only.** Install with `npm install native-biometrics`. Tested on real Windows 11 x64 hardware with a PIN; Windows 10, arm64 devices and fingerprint/face readers are not yet verified ([docs/device-testing/windows.md](docs/device-testing/windows.md)). The binaries are not code-signed yet (see [Code signing policy](#code-signing-policy)). Changes: [CHANGELOG.md](CHANGELOG.md).
 
 Biometric and device-owner verification for Node.js and Electron apps: **Windows Hello** and **Touch ID** behind one small, typed API.
 
@@ -120,7 +120,7 @@ Client config (`createBiometrics`):
 
 ### Logging
 
-The `logger` receives structured events (`{ event: "prompt.end", code, durationMs, ... }`). By default it never receives the `reason` text, user names or file paths; a test (`test/logging.test.ts`) fails if one of the events it exercises gains a field that is not on its list of documented fields. Events: `availability`, `prompt.start`, `prompt.end`, `prompt.unowned`, `prompt.long_reason` (length only), `prompt.late_reply`, `prompt.behind`, `prompt.owner_ignored`, `focus_assist.unavailable`, `helper.ready`, `helper.exit`, `helper.start_timeout`, `helper.spawn_failed`, `helper.bad_message`, `helper.error` (error text from inside the helper), `shutdown`, `reload`. Operating-system error text (`helper.spawn_failed.message`, `error.details.osMessage`) is passed through as the OS gave it.
+The `logger` receives structured events (`{ event: "prompt.end", code, durationMs, ... }`). By default it never receives the `reason` text, user names or file paths; a test (`test/unit/logging.test.ts`) fails if one of the events it exercises gains a field that is not on its list of documented fields. Events: `availability`, `prompt.start`, `prompt.end`, `prompt.unowned`, `prompt.long_reason` (length only), `prompt.late_reply`, `prompt.behind`, `prompt.owner_ignored`, `focus_assist.unavailable`, `helper.ready`, `helper.exit`, `helper.start_timeout`, `helper.spawn_failed`, `helper.bad_message`, `helper.error` (error text from inside the helper), `shutdown`, `reload`. Operating-system error text (`helper.spawn_failed.message`, `error.details.osMessage`) is passed through as the OS gave it.
 
 Without a `logger`, nothing is written. To see the events on stderr while debugging, start the app with `NATIVE_BIOMETRICS_DEBUG=1` (exactly `1`); a `logger` you pass replaces that output.
 
@@ -152,7 +152,7 @@ Each one, with cause, owner and recommended UX: [`docs/ERRORS.md`](docs/ERRORS.m
 - [docs/PACKAGING.md](docs/PACKAGING.md): Electron packaging, ASAR, bundlers, cross-CPU builds
 - [docs/RELEASING.md](docs/RELEASING.md): how a version is built, (signed,) published to npm, and rolled back
 - [docs/MIGRATING-FROM-NODERT.md](docs/MIGRATING-FROM-NODERT.md)
-- [docs/DEVICE-TESTING.md](docs/DEVICE-TESTING.md): manual checks on real Windows Hello hardware
+- [docs/device-testing/windows.md](docs/device-testing/windows.md): manual checks on real Windows Hello hardware
 - [docs/INTEGRATION-TESTING.md](docs/INTEGRATION-TESTING.md): the Test Bench plan, from manual sessions to automated integration tests
 
 ## Code signing policy
