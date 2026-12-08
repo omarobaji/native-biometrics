@@ -51,6 +51,10 @@ function readmeCodes(markdown: string): string[] {
   const section = /^## Result codes\s*$([\s\S]*?)(?=^## )/m.exec(markdown)?.[1] ?? "";
   return [...section.matchAll(/`([a-z][a-z_]*)`/g)].map((m) => m[1] ?? "");
 }
+const troubleshooting = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "docs", "TROUBLESHOOTING.md"),
+  "utf8",
+);
 const documentedCodes = new Set([...docs.matchAll(/^### `([a-z_]+)`$/gm)].map((m) => m[1]));
 
 const FIELDS = ["name", "code", "message", "why", "fix", "docsUrl", "details"] as const;
@@ -116,6 +120,26 @@ describe("every code is documented, and every documented code exists", () => {
     expect(extra, `README.md "## Result codes" lists unknown codes: ${extra.join(", ")}`).toEqual(
       [],
     );
+  });
+
+  it("docs/TROUBLESHOOTING.md has a `### code` section for every code and no others (DOC4)", () => {
+    const sections = [...troubleshooting.matchAll(/^### `([a-z_]+)`$/gm)].map((m) => m[1] ?? "");
+    const known = new Set<string>(RESULT_CODES);
+    const missing = RESULT_CODES.filter((code) => !sections.includes(code));
+    const extra = sections.filter((code) => !known.has(code));
+    expect(missing, `TROUBLESHOOTING.md is missing: ${missing.join(", ")}`).toEqual([]);
+    expect(extra, `TROUBLESHOOTING.md has unknown codes: ${extra.join(", ")}`).toEqual([]);
+  });
+
+  it("docs/ERRORS.md links to TROUBLESHOOTING.md, and its ERRORS.md anchors exist (DOC4)", () => {
+    expect(docs).toContain("(TROUBLESHOOTING.md)");
+    const own = headingAnchors(troubleshooting);
+    for (const m of troubleshooting.matchAll(/\]\(ERRORS\.md#([^)]+)\)/g)) {
+      expect(anchors.has(m[1] ?? ""), `ERRORS.md has no anchor #${m[1]}`).toBe(true);
+    }
+    for (const m of troubleshooting.matchAll(/\]\(#([^)]+)\)/g)) {
+      expect(own.has(m[1] ?? ""), `TROUBLESHOOTING.md has no anchor #${m[1]}`).toBe(true);
+    }
   });
 
   it("every code except `verified` has a message entry (simple, load or helper)", () => {

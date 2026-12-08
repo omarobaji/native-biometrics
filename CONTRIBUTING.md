@@ -20,7 +20,7 @@ Every failure the package produces is a `BiometricError` with:
 `error.toString()` prints all of it on separate lines. The format is fixed in [`docs/ERRORS.md`](docs/ERRORS.md#message-format).
 
 Checklist for any new error:
-- [ ] The code is added to `docs/ERRORS.md` with cause, owner and recommended UX.
+- [ ] The code is added to `docs/ERRORS.md` with cause, owner and recommended UX, and to `docs/TROUBLESHOOTING.md` (a test requires both).
 - [ ] `why` and `fix` are written for the app developer, not for us. No internal function names.
 - [ ] Raw OS information (HRESULT, OS message) is kept in `details`, never thrown away.
 - [ ] No secrets, user names or the `reason` text appear in the message or details.

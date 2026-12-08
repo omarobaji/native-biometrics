@@ -128,7 +128,7 @@ Without a `logger`, nothing is written. To see the events on stderr while debugg
 
 `verified` (as `ok: true`) · `canceled` · `retries_exhausted` · `device_busy` · `not_configured` · `disabled_by_policy` · `device_not_present` · `unsupported_platform` · `timeout` · `aborted` · `already_in_progress` · `prompt_still_open` · `window_unavailable` · `native_load_failed` · `helper_failed` · `unknown` · `invalid_argument` (thrown).
 
-Each one, with cause, owner and recommended UX: [`docs/ERRORS.md`](docs/ERRORS.md).
+Each one, with cause, owner and recommended UX: [`docs/ERRORS.md`](docs/ERRORS.md). When one shows up in practice: [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md).
 
 ## Platforms
 
@@ -147,6 +147,7 @@ Each one, with cause, owner and recommended UX: [`docs/ERRORS.md`](docs/ERRORS.m
 - [SETUP.md](SETUP.md): local development setup, build, test, release
 - [CONTRIBUTING.md](CONTRIBUTING.md): the project rules, including documentation duties
 - [docs/ERRORS.md](docs/ERRORS.md): the error contract
+- [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md): what each result code usually means in practice
 - [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md): what `verify()` protects and what it does not, threat model
 - [docs/PACKAGING.md](docs/PACKAGING.md): Electron packaging, ASAR, bundlers, cross-CPU builds
 - [docs/RELEASING.md](docs/RELEASING.md): how a version is built, (signed,) published to npm, and rolled back
