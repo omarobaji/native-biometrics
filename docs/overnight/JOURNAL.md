@@ -135,3 +135,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Needs owner: no new items (RC11 negative check optional)
 - Next: RE4 dry run needs the owner; otherwise RC2 stays partial, EL3/EL4/DOC1/DOC2 are the next doable tasks
 
+
+## 2026-12-08 (UTC) · run 17
+- Tasks: DOC1 ✅ (a12e3c6). Branch already contained main; draft PR #20 open.
+- CI: green on a12e3c6 (TypeScript 22/24/26, Rust fmt/clippy/core, MSRV, machete, deny, CodeQL JS/TS and Rust, Windows).
+- Changed: new docs/SECURITY-MODEL.md (what consent-mode `verify()` does and does not protect, threat table, Electron helper limits, key-bound mode as not shipped); linked from README, SECURITY.md, ARCHITECTURE §9 and PLAN.md. It says the helper checks the sender `webContents` only, not the frame; EL3 (full review) is still open.
+- Needs owner: no new items. Worth a read in review: the threat table is conservative and says "not assessed" for dialog spoofing.
+- Next: DOC2 (README snippet check), EL3/EL4

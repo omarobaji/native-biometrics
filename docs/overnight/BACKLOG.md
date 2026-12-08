@@ -86,7 +86,7 @@ What already holds, so nothing below should regress it:
 - [ ] EL5 · Make `examples/*` build and typecheck in CI against the built package; examples have their own README run instructions verified. · Check: CI job green.
 
 ### Docs
-- [ ] DOC1 · `docs/SECURITY-MODEL.md`: what consent-mode unlock does and does not protect (it is a local user-presence check, not a cryptographic key; an attacker with code execution as the user is out of scope), threat model table, what key-bound mode would add (Phase 12, not shipped). Be explicit and conservative; do not overclaim. · Check: doc exists, README links it, SECURITY.md links it.
+- [x] DOC1 (a12e3c6, CI https://github.com/omarobaji/native-biometrics/actions/runs/47952576743) · `docs/SECURITY-MODEL.md`: what consent-mode unlock does and does not protect (it is a local user-presence check, not a cryptographic key; an attacker with code execution as the user is out of scope), threat model table, what key-bound mode would add (Phase 12, not shipped). Be explicit and conservative; do not overclaim. · Check: doc exists, README links it, SECURITY.md links it.
 - [ ] DOC2 · README code snippets are extracted and typechecked against the built package in CI. · Check: `scripts/check-readme-snippets.mjs` passes.
 - [ ] DOC3 · Link checker (lychee) on all Markdown, internal anchors included. · Check: CI green.
 - [ ] DOC4 · `docs/TROUBLESHOOTING.md`: one section per error code with the real-world cause (packaged app, VM, RDP, locked-out, CI runner image change), linked from every `docsUrl`. Do not assert unverified Windows behaviour; mark unverified items "unconfirmed, see manual checklist". · Check: every code in `codes.ts` has a section (test from TS2).
