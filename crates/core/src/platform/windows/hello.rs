@@ -34,7 +34,8 @@ use crate::authenticator::{
 };
 use crate::completion::Completion;
 use crate::types::{
-    Availability, CoreError, OsError, Outcome, Verification, VerifyRequest, WindowHandle,
+    Availability, AvailabilityReport, BiometryKind, CoreError, OsError, Outcome, OutcomeDetails,
+    Policy, Verification, VerifyRequest, WindowHandle,
 };
 
 type VerifyOperation = IAsyncOperation<UserConsentVerificationResult>;
@@ -57,14 +58,21 @@ impl WindowsAuthenticator {
 }
 
 impl Authenticator for WindowsAuthenticator {
-    fn availability(&self, done: AvailabilityCallback) {
+    fn availability(&self, _policy: &Policy, done: AvailabilityCallback) {
+        // Windows Hello always offers the PIN: a biometrics-only policy cannot be
+        // honoured, which the report says (`biometrics_only_supported: false`).
         let completion = Completion::new(done);
         let job_completion = completion.clone();
         let job: Job = Box::new(move || {
             let started = UserConsentVerifier::CheckAvailabilityAsync().and_then(|op| {
                 let on_done = job_completion.clone();
                 op.when(move |result| {
-                    on_done.complete(result.map_err(os_error).and_then(map_availability));
+                    on_done.complete(
+                        result
+                            .map_err(os_error)
+                            .and_then(map_availability)
+                            .map(windows_report),
+                    );
                 })
             });
             if let Err(e) = started {
@@ -164,6 +172,7 @@ fn run_verify_job(job: VerifyJob) {
             owned: owner.is_some(),
             window_restored,
             owner_in_background: false,
+            details: OutcomeDetails::default(),
         }));
         return;
     }
@@ -175,6 +184,7 @@ fn run_verify_job(job: VerifyJob) {
         owned,
         window_restored,
         owner_in_background,
+        details: OutcomeDetails::default(),
     };
     let (op, owned) = match start_verification(owner, &message) {
         Ok(started) => started,
@@ -281,7 +291,23 @@ pub(super) fn os_error(e: windows::core::Error) -> CoreError {
     CoreError::Os(OsError {
         code: e.code().0,
         message: e.message(),
+        domain: None,
     })
+}
+
+/// Windows answers availability only; the rest of the report is fixed.
+fn windows_report(availability: Availability) -> AvailabilityReport {
+    AvailabilityReport {
+        availability,
+        biometry: if availability == Availability::Available {
+            BiometryKind::WindowsHello
+        } else {
+            BiometryKind::None
+        },
+        biometrics_only_supported: false,
+        sub_reason: None,
+        locked_out: false,
+    }
 }
 
 fn map_availability(value: UserConsentVerifierAvailability) -> Result<Availability, CoreError> {
@@ -365,7 +391,8 @@ mod tests {
     #[ignore = "needs a Windows machine with Windows Hello set up"]
     fn device_availability_answers() {
         let (tx, rx) = mpsc::channel();
-        WindowsAuthenticator::new().availability(Box::new(move |r| tx.send(r).unwrap()));
+        WindowsAuthenticator::new()
+            .availability(&Policy::default(), Box::new(move |r| tx.send(r).unwrap()));
         let result = rx.recv_timeout(std::time::Duration::from_secs(10)).unwrap();
         println!("availability: {result:?}");
         assert!(result.is_ok());

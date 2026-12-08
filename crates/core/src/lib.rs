@@ -1,13 +1,14 @@
 //! Platform code for `native-biometrics`, with no Node.js dependency.
 //!
 //! [`system_authenticator`] returns the implementation for this OS: Windows
-//! Hello on Windows, [`UnsupportedAuthenticator`] elsewhere (macOS in v1).
+//! Hello on Windows, Touch ID (LocalAuthentication) on macOS,
+//! [`UnsupportedAuthenticator`] elsewhere.
 //! Every call is non-blocking and delivers exactly one result to its callback.
 
 #![warn(missing_docs)]
 
 mod authenticator;
-#[cfg(any(windows, test, feature = "mock"))]
+#[cfg(any(windows, target_os = "macos", test, feature = "mock"))]
 mod completion;
 #[cfg(any(test, feature = "mock"))]
 mod mock;
@@ -19,12 +20,15 @@ use std::sync::Arc;
 pub use authenticator::{Authenticator, AvailabilityCallback, PendingVerification, VerifyCallback};
 #[cfg(any(test, feature = "mock"))]
 pub use mock::{MockAuthenticator, MockScript};
+#[cfg(target_os = "macos")]
+pub use platform::MacAuthenticator;
 pub use platform::UnsupportedAuthenticator;
 #[cfg(windows)]
 pub use platform::WindowsAuthenticator;
 pub use types::{
-    Availability, CoreError, HiddenWindowPolicy, OsError, Outcome, Verification, VerifyRequest,
-    WindowHandle, WindowProblem,
+    Availability, AvailabilityReport, BiometryKind, CoreError, HiddenWindowPolicy, OsError,
+    Outcome, OutcomeDetails, Policy, SubReason, Verification, VerifyRequest, WindowHandle,
+    WindowProblem,
 };
 
 /// How this copy of the crate was built.
@@ -80,11 +84,27 @@ mod tests {
         assert!(build_info().crt_static);
     }
 
-    #[cfg(not(windows))]
+    #[test]
+    fn dispatches_to_the_authenticator_for_this_os() {
+        let expected = if cfg!(windows) {
+            "WindowsAuthenticator"
+        } else if cfg!(target_os = "macos") {
+            "MacAuthenticator"
+        } else {
+            "UnsupportedAuthenticator"
+        };
+        assert_eq!(format!("{:?}", system_authenticator()), expected);
+    }
+
+    #[cfg(not(any(windows, target_os = "macos")))]
     #[test]
     fn other_platforms_are_unsupported() {
         let (tx, rx) = std::sync::mpsc::channel();
-        system_authenticator().availability(Box::new(move |r| tx.send(r).unwrap()));
-        assert_eq!(rx.recv().unwrap(), Ok(Availability::Unsupported));
+        system_authenticator()
+            .availability(&Policy::default(), Box::new(move |r| tx.send(r).unwrap()));
+        assert_eq!(
+            rx.recv().unwrap(),
+            Ok(AvailabilityReport::basic(Availability::Unsupported))
+        );
     }
 }

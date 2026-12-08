@@ -53,11 +53,13 @@ mod tests {
         let unknown = OsError {
             code: 0x8123_4567_u32.cast_signed(),
             message: "made-up".to_owned(),
+            domain: None,
         };
         assert_eq!(unknown.to_string(), "0x81234567: made-up");
         let zero = OsError {
             code: 0,
             message: String::new(),
+            domain: None,
         };
         assert_eq!(zero.to_string(), "0x00000000: ");
     }

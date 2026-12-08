@@ -8,15 +8,22 @@ use crate::authenticator::{
     Authenticator, AvailabilityCallback, PendingVerification, VerifyCallback,
 };
 use crate::completion::Completion;
-use crate::types::{Availability, CoreError, Outcome, Verification, VerifyRequest};
+use crate::types::{
+    Availability, AvailabilityReport, CoreError, Outcome, OutcomeDetails, Policy, Verification,
+    VerifyRequest,
+};
 
 /// What the mock answers next.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MockScript {
-    /// Answer to `availability()`.
-    pub availability: Result<Availability, CoreError>,
+    /// Answer to `availability()`: a full report, so tests can script the
+    /// macOS fields (biometry, sub-reason, lockout).
+    pub availability: Result<AvailabilityReport, CoreError>,
     /// Answer to `verify()`, delivered after `delay`.
     pub verify: Result<Outcome, CoreError>,
+    /// Details delivered with a `verify` outcome (fallback button, system
+    /// cancel, lockout, sub-reason). Ignored when `verify` is an error.
+    pub details: OutcomeDetails,
     /// Simulated time the user takes at the sensor.
     pub delay: Duration,
 }
@@ -24,8 +31,9 @@ pub struct MockScript {
 impl Default for MockScript {
     fn default() -> Self {
         Self {
-            availability: Ok(Availability::Available),
+            availability: Ok(AvailabilityReport::basic(Availability::Available)),
             verify: Ok(Outcome::Verified),
+            details: OutcomeDetails::default(),
             delay: Duration::ZERO,
         }
     }
@@ -75,7 +83,7 @@ impl MockAuthenticator {
 }
 
 impl Authenticator for MockAuthenticator {
-    fn availability(&self, done: AvailabilityCallback) {
+    fn availability(&self, _policy: &Policy, done: AvailabilityCallback) {
         done(self.script().availability);
     }
 
@@ -88,6 +96,7 @@ impl Authenticator for MockAuthenticator {
             owned,
             window_restored: false,
             owner_in_background: false,
+            details: script.details,
         });
 
         if script.delay.is_zero() {
@@ -138,6 +147,7 @@ mod tests {
             owner: owner.and_then(WindowHandle::new),
             message: "Unlock your workspace".into(),
             if_hidden: HiddenWindowPolicy::Restore,
+            policy: Policy::default(),
         }
     }
 
@@ -201,6 +211,7 @@ mod tests {
         let err = CoreError::Os(OsError {
             code: 0x8007_0005_u32.cast_signed(),
             message: "Access is denied.".into(),
+            domain: None,
         });
         mock.set_script(MockScript {
             verify: Err(err.clone()),
@@ -284,5 +295,40 @@ mod tests {
             assert!(rx.recv_timeout(Duration::from_millis(50)).is_err());
         }
         wait_for_no_workers(&probe);
+    }
+
+    #[test]
+    fn scripts_macos_reports_and_details() {
+        // A Mac whose Touch ID is locked: the password still works.
+        let mock = MockAuthenticator::new();
+        let report = AvailabilityReport {
+            availability: Availability::Available,
+            biometry: crate::BiometryKind::None,
+            biometrics_only_supported: true,
+            sub_reason: None,
+            locked_out: true,
+        };
+        let details = OutcomeDetails {
+            user_fallback: true,
+            ..OutcomeDetails::default()
+        };
+        mock.set_script(MockScript {
+            availability: Ok(report),
+            verify: Ok(Outcome::Canceled),
+            details,
+            ..MockScript::default()
+        });
+        let (tx, rx) = mpsc::channel();
+        mock.availability(
+            &Policy::default(),
+            Box::new(move |r| {
+                let _ = tx.send(r);
+            }),
+        );
+        assert_eq!(rx.recv().unwrap(), Ok(report));
+        let (_pending, rx) = verify_blocking(&mock, request(None));
+        let answer = rx.recv().unwrap().unwrap();
+        assert_eq!(answer.outcome, Outcome::Canceled);
+        assert_eq!(answer.details, details);
     }
 }
