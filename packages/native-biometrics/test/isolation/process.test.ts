@@ -15,7 +15,11 @@ import {
   ProcessDriver,
 } from "../../src/isolation/process-driver.js";
 import type { ParentMessage } from "../../src/isolation/protocol.js";
+import { SUPPORTED_TARGETS } from "../../src/loader/index.js";
 import { SafeLogger } from "../../src/logger.js";
+
+/** True where this package has a binary (Windows, macOS): the real client may load it. */
+const supportedHost = SUPPORTED_TARGETS[`${process.platform}-${process.arch}`] !== undefined;
 
 /** The default policy: Touch ID or the device password. */
 const POLICY = { allowDevicePassword: true } as const;
@@ -358,8 +362,13 @@ describe.skipIf(!helperBuilt)("real helper process (child_process.fork of dist/h
   it("runs the loader in the helper and answers through IPC", async () => {
     const client = createBiometrics({ isolation: "process", helperStartupTimeoutMs: 10_000 });
     const availability = await client.isAvailable();
-    if (process.platform !== "win32") {
+    if (!supportedHost) {
       expect(availability).toMatchObject({ available: false, reason: "unsupported_platform" });
+    } else {
+      // Windows or macOS: the helper loaded the binary (or reported why not), and the
+      // answer came back through IPC as a typed result.
+      expect(typeof availability.available).toBe("boolean");
+      if (!availability.available) expect(availability.error.code).toBe(availability.reason);
     }
     await client.shutdown();
   });
