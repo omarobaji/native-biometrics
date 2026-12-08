@@ -107,6 +107,12 @@ jobs:
         run: cargo check --workspace --all-targets --target x86_64-pc-windows-msvc
       - name: cargo clippy (x86_64-pc-windows-msvc)
         run: cargo clippy --workspace --all-targets --target x86_64-pc-windows-msvc -- -D warnings
+      # Same for macOS (decision 0022, MAC-006): both Apple targets compile without
+      # linking; the macos job below links and runs them.
+      - name: cargo check (aarch64-apple-darwin)
+        run: cargo check --workspace --all-targets --target aarch64-apple-darwin
+      - name: cargo check (x86_64-apple-darwin)
+        run: cargo check --workspace --all-targets --target x86_64-apple-darwin
       # The real napi binding, built with the `mock` feature, driven by the TS tests.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -147,6 +153,37 @@ jobs:
       - name: cargo check (i686-pc-windows-msvc, 32-bit)
         run: cargo check --workspace --target i686-pc-windows-msvc
 
+  macos:
+    name: macOS · debug build, Rust tests, availability smoke
+    # Apple silicon. No Touch ID on runners: the core's device tests stay
+    # ignored, and availability answers a reason instead of prompting.
+    runs-on: macos-26
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc # the Active LTS used for development
+          cache: npm
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: npm ci
+      - name: Build (native debug for this Mac's CPU + TypeScript)
+        run: npm run build:debug
+      - name: Load the binary
+        run: npm run smoke:native
+      # Links and runs the macOS code for real: the LocalAuthentication thread
+      # with its autorelease pool, and input checks with no prompt.
+      - name: Rust core tests
+        run: npm run test:rust
+      - name: TypeScript tests (incl. real binding with mock authenticator)
+        run: npm run test:native-mock
+      - name: Availability through the real binary (answers within 10 s, never prompts)
+        run: node scripts/device/smoke-native.mjs --availability
+
   deny:
     name: Rust · cargo-deny (advisories, licenses, bans, sources)
     runs-on: ubuntu-latest
@@ -174,14 +211,17 @@ jobs:
       # Must match `rust-version` in Cargo.toml. The pinned toolchain in
       # rust-toolchain.toml is bypassed on purpose by `cargo +1.88`.
       - name: Install MSRV toolchain
-        run: rustup toolchain install 1.88 --profile minimal --target x86_64-pc-windows-msvc
+        run: rustup toolchain install 1.88 --profile minimal --target x86_64-pc-windows-msvc --target aarch64-apple-darwin
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: cargo check (MSRV)
         run: cargo +1.88 check --workspace --all-features --locked
-      # crates/core/src/windows_hello.rs is not compiled on Linux, so also check the
+      # crates/core/src/platform/windows/hello.rs is not compiled on Linux, so also check the
       # Windows target: an API stabilized after 1.88 would otherwise slip through (RC11).
       - name: cargo check (MSRV, x86_64-pc-windows-msvc)
         run: cargo +1.88 check --workspace --all-targets --target x86_64-pc-windows-msvc --locked
+      # The same for macOS-only code (crates/core/src/platform/macos/, from MAC-011).
+      - name: cargo check (MSRV, aarch64-apple-darwin)
+        run: cargo +1.88 check --workspace --all-targets --target aarch64-apple-darwin --locked
 
   machete:
     name: Rust · unused dependencies (cargo-machete)

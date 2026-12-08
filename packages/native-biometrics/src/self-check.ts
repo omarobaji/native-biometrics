@@ -1,7 +1,9 @@
+import { release } from "node:os";
 import { type BiometricsClient, Client, createBiometrics } from "./client.js";
 import type { Isolation } from "./codes.js";
 import type { BiometricErrorJSON } from "./errors.js";
 import type { NativeInfo } from "./native.js";
+import type { ClientOptions } from "./options/types.js";
 
 declare const __PACKAGE_VERSION__: string;
 
@@ -12,12 +14,22 @@ export interface SelfCheckReport {
     platform: string;
     arch: string;
     node: string;
+    /** OS version, e.g. "macOS 27 (Darwin 26.0.0)" or "Windows 10.0.26300". */
+    osVersion: string;
     electron?: string;
     processType?: string;
   };
   isolation: Isolation;
+  /** The client's resolved policy (`client.options`); user-visible text shows only as `"<set>"`. */
+  options: ClientOptions;
   binary: { loaded: boolean; path?: string; native?: NativeInfo; error?: BiometricErrorJSON };
-  availability: { available: boolean; reason?: string; error?: BiometricErrorJSON };
+  availability: {
+    available: boolean;
+    /** When available: the biometric method the OS would offer (`"none"`: only the device password right now). */
+    biometryType?: string;
+    reason?: string;
+    error?: BiometricErrorJSON;
+  };
   createdAt: string;
 }
 
@@ -30,6 +42,7 @@ export async function selfCheck(
     platform: process.platform,
     arch: process.arch,
     node: process.versions.node,
+    osVersion: osVersion(process.platform, release()),
   };
   if (process.versions["electron"] !== undefined) runtime.electron = process.versions["electron"];
   const processType = (process as { type?: string }).type;
@@ -63,6 +76,8 @@ export async function selfCheck(
   const availability: SelfCheckReport["availability"] = answer.available
     ? { available: true }
     : { available: false, reason: answer.reason, error: answer.error.toJSON() };
+  if (answer.available && answer.biometryType !== undefined)
+    availability.biometryType = answer.biometryType;
 
   return {
     package: {
@@ -71,8 +86,27 @@ export async function selfCheck(
     },
     runtime,
     isolation: client.isolation,
+    options: client.options,
     binary,
     availability,
     createdAt: new Date().toISOString(),
   };
+}
+
+/**
+ * A readable OS version. Node reports the kernel version; on macOS that is the
+ * Darwin version: Darwin 20 to 24 are macOS 11 to 15, and from Darwin 25 Apple
+ * numbers macOS one above the kernel (Darwin 25 = macOS 26).
+ */
+export function osVersion(platform: string, kernel: string): string {
+  if (platform === "darwin") {
+    const darwin = Number.parseInt(kernel, 10);
+    if (Number.isInteger(darwin) && darwin >= 20) {
+      const macos = darwin >= 25 ? darwin + 1 : darwin - 9;
+      return `macOS ${macos} (Darwin ${kernel})`;
+    }
+    return `Darwin ${kernel}`;
+  }
+  if (platform === "win32") return `Windows ${kernel}`;
+  return `${platform} ${kernel}`;
 }

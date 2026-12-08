@@ -22,3 +22,7 @@ npx tsx deploy-guard.ts production
 ```
 
 > This confirms presence and consent; it is not a substitute for real access control on the deploy target.
+
+## On macOS
+
+The prompt works from a terminal (spike S2: Terminal, and a child process of Node). The dialog is centred on screen and names the executable that asks, so a script run with `node` shows "node is trying to …" with a generic icon; the package can't change either. Over SSH there is no dialog: `isAvailable()` answers `device_not_present` with `details.subReason: "no_ui"`.

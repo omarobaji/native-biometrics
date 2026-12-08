@@ -1,17 +1,28 @@
 // Messages between the client (parent) and the helper process. Versioned: an
 // unknown version or type is a `helper_failed`, never a crash (PLAN.md Phase 6).
-import type { DriverAvailability, DriverInfo, DriverVerify, IfWindowHidden } from "../driver.js";
-import type { BiometricsLogEvent } from "../validate.js";
+import type {
+  DriverAvailability,
+  DriverInfo,
+  DriverVerify,
+  IfWindowHidden,
+  NativePolicy,
+} from "../driver.js";
+import type { BiometricsLogEvent } from "../options/validate.js";
 
 export const PROTOCOL_VERSION = 1;
 
 export type ParentMessage =
-  | { v: 1; id: number; type: "availability" }
+  | { v: 1; id: number; type: "availability"; payload: { policy: NativePolicy } }
   | {
       v: 1;
       id: number;
       type: "verify";
-      payload: { owner: string | null; message: string; ifHidden: IfWindowHidden };
+      payload: {
+        owner: string | null;
+        message: string;
+        ifHidden: IfWindowHidden;
+        policy: NativePolicy;
+      };
     }
   | { v: 1; id: number; type: "cancel"; payload: { verifyId: number } }
   | { v: 1; id: number; type: "info" };
@@ -52,14 +63,18 @@ export function parseParentMessage(value: unknown): ParentMessage | undefined {
   if (message["v"] !== PROTOCOL_VERSION || typeof message["id"] !== "number") return undefined;
   const payload = message["payload"] as Record<string, unknown> | undefined;
   switch (message["type"]) {
-    case "availability":
     case "info":
       return message as unknown as ParentMessage;
+    case "availability":
+      return payload !== undefined && isPolicy(payload["policy"])
+        ? (message as unknown as ParentMessage)
+        : undefined;
     case "verify":
       return payload !== undefined &&
         (payload["owner"] === null || typeof payload["owner"] === "string") &&
         typeof payload["message"] === "string" &&
-        ["restore", "fail", "unowned"].includes(String(payload["ifHidden"]))
+        ["restore", "fail", "unowned"].includes(String(payload["ifHidden"])) &&
+        isPolicy(payload["policy"])
         ? (message as unknown as ParentMessage)
         : undefined;
     case "cancel":
@@ -69,4 +84,17 @@ export function parseParentMessage(value: unknown): ParentMessage | undefined {
     default:
       return undefined;
   }
+}
+
+/** `{ allowDevicePassword: boolean, fallbackTitle?: string, cancelTitle?: string }`. */
+function isPolicy(value: unknown): value is NativePolicy {
+  if (typeof value !== "object" || value === null) return false;
+  const policy = value as Record<string, unknown>;
+  const optionalString = (key: string) =>
+    policy[key] === undefined || typeof policy[key] === "string";
+  return (
+    typeof policy["allowDevicePassword"] === "boolean" &&
+    optionalString("fallbackTitle") &&
+    optionalString("cancelTitle")
+  );
 }

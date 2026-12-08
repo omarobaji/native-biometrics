@@ -5,7 +5,15 @@ import {
   type BiometricErrorJSON,
   formatHresult,
 } from "./errors.js";
-import { fill, HELPER_MESSAGES, LOAD_MESSAGES, MESSAGES } from "./messages.js";
+import {
+  fill,
+  HELPER_MESSAGES,
+  LOAD_MESSAGES,
+  MESSAGES,
+  messagesFor,
+  UNSUPPORTED_OPTION_MESSAGES,
+} from "./messages/index.js";
+import type { UnsupportedOption } from "./options/types.js";
 
 type SimpleCode = keyof typeof MESSAGES;
 type Values = Record<string, string | number | undefined>;
@@ -23,9 +31,11 @@ export function errorFor(
     isolation?: Isolation;
     values?: Values;
     details?: Partial<BiometricErrorDetails>;
+    /** Whose wording to use (`process.platform` values). Default: this process's platform. */
+    platform?: string;
   } = {},
 ): BiometricError {
-  const entry = MESSAGES[code];
+  const entry = messagesFor(options.platform ?? process.platform)[code];
   const values = options.values ?? {};
   return new BiometricError({
     code,
@@ -55,7 +65,11 @@ export function loadError(
 /** `helper_failed` with its `helperReason`. */
 export function helperError(
   reason: HelperReason,
-  options: { values?: Values; details?: Partial<BiometricErrorDetails> } = {},
+  options: {
+    values?: Values;
+    details?: Partial<BiometricErrorDetails>;
+    isolation?: "process" | "worker";
+  } = {},
 ): BiometricError {
   const entry = HELPER_MESSAGES[reason];
   const values = options.values ?? {};
@@ -64,19 +78,45 @@ export function helperError(
     message: fill(entry.message, values),
     why: fill(entry.why, values),
     fix: fill(entry.fix, values),
-    details: { ...baseDetails("process"), helperReason: reason, ...options.details },
+    details: {
+      ...baseDetails(options.isolation ?? "process"),
+      helperReason: reason,
+      ...options.details,
+    },
+  });
+}
+
+/** `unsupported_platform` for an option this OS cannot honour (`onUnsupportedOption: "fail"`). */
+export function unsupportedOptionError(
+  option: UnsupportedOption,
+  isolation: Isolation | undefined,
+): BiometricError {
+  const entry = UNSUPPORTED_OPTION_MESSAGES[option];
+  return new BiometricError({
+    code: "unsupported_platform",
+    message: entry.message,
+    why: entry.why,
+    fix: entry.fix,
+    details: { ...baseDetails(isolation), unsupportedOption: option },
   });
 }
 
 /** `unknown` for an OS error, keeping the raw HRESULT and message (principle 3). */
+/** An OS error code: a Windows HRESULT (a number), or a macOS `NSError` code with its domain. */
+export type OsCode = number | { code: number; domain: string };
+
 export function osError(
-  hresult: number | undefined,
+  os: OsCode | undefined,
   osMessage: string | undefined,
   isolation: Isolation | undefined,
 ): BiometricError {
   const message = osMessage?.trim() || "no message from the OS";
   const details: Partial<BiometricErrorDetails> = { osMessage: message };
-  if (hresult !== undefined) details.hresult = formatHresult(hresult);
+  if (typeof os === "number") details.hresult = formatHresult(os);
+  else if (os !== undefined) {
+    details.osCode = os.code;
+    details.osDomain = os.domain;
+  }
   return errorFor("unknown", {
     ...(isolation === undefined ? {} : { isolation }),
     values: { osMessage: message },

@@ -23,7 +23,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 }
 
 fn embed_version_resource() -> Result<(), Box<dyn Error>> {
-    // The workspace version; scripts/check-versions.mjs keeps it equal to the
+    // The workspace version; scripts/check/check-versions.mjs keeps it equal to the
     // npm package version, so the binary and the package always agree.
     let version = env::var("CARGO_PKG_VERSION")?;
     let path = PathBuf::from(env::var("OUT_DIR")?).join("version.rc");

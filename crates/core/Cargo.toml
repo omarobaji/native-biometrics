@@ -1,6 +1,6 @@
 [package]
 name = "native-biometrics-core"
-description = "Platform code for native-biometrics: Windows Hello (and later Touch ID) consent checks, with no Node.js dependency."
+description = "Platform code for native-biometrics: Windows Hello and Touch ID consent checks, with no Node.js dependency."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,7 +9,7 @@ repository.workspace = true
 authors.workspace = true
 readme = "README.md"
 keywords = ["windows-hello", "biometrics", "touch-id"]
-categories = ["authentication", "os::windows-apis"]
+categories = ["authentication", "os::windows-apis", "os::macos-apis"]
 # Not published before v0.1 (PLAN.md Phase 9). Remove when ready.
 publish = false
 
@@ -26,6 +26,21 @@ windows = { version = "0.101", features = [
   "Win32_System_WinRT",
   "Win32_UI_WindowsAndMessaging",
 ] }
+
+# Touch ID through LocalAuthentication (decision 0022). Plain Rust bindings: no
+# Swift, no C shim, no SDK headers at build time. The same crates and features
+# built the la-probe that ran spikes S1 and S2 on a real Mac.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString", "NSError"] }
+objc2-local-authentication = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "block2",
+  "LAContext",
+  "LAError",
+  "LABiometryType",
+] }
+block2 = "0.6.2"
 
 [features]
 # Phase 2: a scriptable MockAuthenticator for tests on any OS.

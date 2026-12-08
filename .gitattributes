@@ -17,3 +17,4 @@ package-lock.json linguist-generated=true -diff
 Cargo.lock linguist-generated=true
 packages/native-biometrics/src/native.d.ts linguist-generated=true
 design/snapshots/** linguist-generated=true
+design/*/snapshots/** linguist-generated=true

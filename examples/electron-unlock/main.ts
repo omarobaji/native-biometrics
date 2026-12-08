@@ -11,7 +11,7 @@ import { vault } from "./vault"; // your encrypted store; not part of this examp
 // log file; they never contain the reason text or any secret.
 const write = (level: string) => (event: object) =>
   process.stderr.write(`[biometrics] ${level.padEnd(5)} ${JSON.stringify(event)}\n`);
-// Device-test switches (docs/DEVICE-TESTING.md §2). All optional; unset = normal app.
+// Device-test switches (docs/device-testing/windows.md §2). All optional; unset = normal app.
 //   EXAMPLE_ISOLATION=process      run Windows Hello in the helper process (E12)
 //   EXAMPLE_PROMPT_AFTER_MS=8000   main prompts by itself after N ms, like an auto-lock
 //                                  timer; minimize or cover the window meanwhile (E2)
@@ -22,7 +22,14 @@ const write = (level: string) => (event: object) =>
 //                                  while the first dialog is still open, checklist M17)
 const env = process.env;
 const biometrics = createBiometrics({
-  isolation: env["EXAMPLE_ISOLATION"] === "process" ? "process" : "none",
+  // EXAMPLE_ISOLATION=process | worker | none (default)
+  isolation:
+    env["EXAMPLE_ISOLATION"] === "process" || env["EXAMPLE_ISOLATION"] === "worker"
+      ? env["EXAMPLE_ISOLATION"]
+      : "none",
+  // One reason for every prompt. macOS shows "<App> is trying to <reason>." and
+  // adds the period, so its wording is a lower-case verb phrase.
+  defaults: { reason: { default: "Unlock your workspace", macos: "unlock your workspace" } },
   logger: {
     debug: write("debug"),
     info: write("info"),
@@ -82,7 +89,6 @@ async function promptFromMain(round = 1) {
   const timeoutMs =
     Number(env["EXAMPLE_TIMEOUT_MS"]) > 0 ? Number(env["EXAMPLE_TIMEOUT_MS"]) : undefined;
   const result = await biometrics.verify({
-    reason: "Unlock your workspace",
     window,
     ifWindowHidden,
     timeoutMs,

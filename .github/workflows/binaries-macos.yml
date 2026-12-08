@@ -1,0 +1,100 @@
+# Builds the universal macOS binary (x86_64 + arm64 in one file, decision
+# 0022 D-M3) the way a release will, checks it, and loads it on both CPUs.
+# Lets contributors test without a Mac toolchain.
+#
+# Separate from binaries.yml so each can run on its own; release.yml calls
+# both (workflow_call) and packs the artifact uploaded here into
+# @native-biometrics/binding-darwin-universal (MAC-047).
+name: Binaries · macOS
+
+on:
+  workflow_dispatch:
+  workflow_call:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "crates/**"
+      - "Cargo.lock"
+      - "scripts/build/build-native.mjs"
+      - "scripts/check/check-macho.mjs"
+      - "scripts/check/check-size.mjs"
+      - "scripts/device/smoke-native.mjs"
+      - ".github/workflows/binaries-macos.yml"
+
+# Least privilege: nothing by default; each job asks for what it needs.
+permissions: {}
+
+# github.workflow is the caller's name when called, so a release never shares
+# (and cancels) the group of a push or pull-request run on the same ref.
+concurrency:
+  group: binaries-macos-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  build:
+    name: Release build · darwin-universal (Apple silicon)
+    runs-on: macos-26
+    permissions:
+      contents: read
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install pinned Rust toolchain (incl. both Apple targets)
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: darwin-universal
+      - run: npm ci
+
+      - name: Release build (both slices, lipo, ad-hoc signed)
+        run: node scripts/build/build-native.mjs --release --universal
+
+      - name: Slices, linked libraries and minimum macOS (check-macho)
+        run: node scripts/check/check-macho.mjs npm/darwin-universal/native-biometrics.darwin-universal.node
+
+      - name: Size budget per slice (1.5 MB each)
+        run: |
+          file=npm/darwin-universal/native-biometrics.darwin-universal.node
+          for arch in x86_64 arm64; do
+            lipo -thin "$arch" -output "$RUNNER_TEMP/slice-$arch.node" "$file"
+            node scripts/check/check-size.mjs "$RUNNER_TEMP/slice-$arch.node"
+          done
+
+      - name: Load with arm64 Node, ask availability (never prompts)
+        run: node scripts/device/smoke-native.mjs --availability
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-biometrics-darwin-universal
+          path: npm/darwin-universal/*.node
+          if-no-files-found: error
+
+  load-intel:
+    name: Load on Intel (x64 Node)
+    needs: build
+    runs-on: macos-15-intel
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-biometrics-darwin-universal
+          path: npm/darwin-universal
+      - name: The same file loads on x86_64, ask availability (never prompts)
+        run: |
+          node -p "process.arch"
+          node scripts/device/smoke-native.mjs --availability

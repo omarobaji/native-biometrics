@@ -7,8 +7,10 @@ fix); this page is the field guide and never overrides it.
 **How to read it.** Statements about Windows behaviour are only made where they
 come from [ERRORS.md](ERRORS.md) or were observed on a real device (device A in
 the run log of [the manual checklist](overnight/MANUAL-WINDOWS-CHECKLIST.md):
-Windows 11 build 26300, x64, PIN only, unpackaged Electron app). Anything else
-is marked **unconfirmed** and names the checklist row that would settle it.
+Windows 11 build 26300, x64, PIN only, unpackaged Electron app). **macOS** lines
+come from the Touch ID spikes on a MacBookPro18,1 with macOS 27.0.1
+([device-testing/macos.md](device-testing/macos.md), rows S1/S2). Anything else
+is marked **unconfirmed** and names the row that would settle it.
 
 **First step for any problem you cannot place:**
 
@@ -32,6 +34,11 @@ ignored, it never unlocks anything.
   responsive (checklist M3).
 - **Check:** nothing is broken. Show your password field; do not re-prompt
   automatically.
+- **macOS:** Cancel and Esc both give `canceled` (S1.5, S1.6).
+  `details.userFallback: true` means the user clicked the password button of a
+  biometrics-only prompt (S1.7): show your own password field right away.
+  `details.canceledBy: "system"` means the screen locked or the user switched
+  (unconfirmed, S7.1 to S7.3): prompting again when they're back is fine.
 
 ### `retries_exhausted`
 - **Usual cause:** repeated failed biometric attempts; the OS locks biometric
@@ -39,6 +46,12 @@ ignored, it never unlocks anything.
 - **Check:** fall back to the password and say why in one line.
 - **Unconfirmed:** the exact lockout behaviour and the result seen on a real
   machine (checklist M6; not run, it would lock out the tester's PIN).
+- **macOS:** a finger that isn't enrolled, until the dialog gives up, gives
+  `lockedOut: false` (S1.8); Touch ID locked across prompts gives
+  `lockedOut: true` (S1.9). Typing the Mac password unlocks Touch ID again
+  (S1.10). With `allowDevicePassword: false`, `isAvailable()` answers
+  `retries_exhausted` while it's locked; with the password allowed it answers
+  `available` and `biometryType: "none"`.
 
 ### `device_busy`
 - **Usual cause:** another prompt owns the sensor (a Windows sign-in or a UAC
@@ -54,6 +67,12 @@ ignored, it never unlocks anything.
   and optionally link to `ms-settings:signinoptions`.
 - **Unconfirmed:** that an account with nothing set up produces exactly this
   code (checklist M5, not run).
+- **macOS:** `details.subReason` says `no_fingerprints` (Touch ID has no
+  finger enrolled) or `no_password` (the account has no login password).
+  System Settings → Touch ID & Password; link to
+  `x-apple.systempreferences:com.apple.Touch-ID-Settings.extension` (S1.17).
+  With the password allowed, a Mac without fingerprints still answers
+  `available` and `biometryType: "none"` (unconfirmed, S1.16).
 
 ### `disabled_by_policy`
 - **Usual cause:** an organization policy (Group Policy, Intune, MDM) turned
@@ -69,11 +88,21 @@ ignored, it never unlocks anything.
   regains focus.
 - **Unconfirmed:** the result inside RDP sessions and VMs (checklist M7, M8, not
   run), including whether PIN-only machines report this code.
+- **macOS:** `details.subReason` is `keyboard_not_paired` or
+  `keyboard_disconnected` on a desktop Mac whose Touch ID keyboard is missing or
+  off, and `no_ui` when no dialog is possible (an SSH session, S2.4, or a launch
+  agent). A MacBook closed on an external display has no usable sensor
+  (unconfirmed, S1.15); with the password allowed it still answers `available`.
 
 ### `unsupported_platform`
-- **Usual cause:** the OS or CPU has no implementation (Linux, macOS, or Windows
-  before 10). No native load is attempted.
+- **Usual cause:** the OS or CPU has no implementation (Linux, a 32-bit Mac, or
+  Windows before 10). No native load is attempted.
 - **Check:** do not show the option on that platform.
+- **`details.unsupportedOption` is set:** the platform is supported, but the
+  app asked for something it cannot do: `allowDevicePassword: false` on Windows,
+  where Hello always offers the PIN, with `onUnsupportedOption: "fail"` (the
+  default). Allow the PIN for `win32`, or choose `"warn"` to prompt anyway.
+  `client.options.unsupported` lists it without prompting.
 
 ## Raised by the package
 
@@ -84,12 +113,14 @@ ignored, it never unlocks anything.
 - **Check:** the Windows dialog stays open after a timeout (observed, checklist
   M4); an answer given there is ignored. Prefer no `timeoutMs`; see
   [Windows keeps the dialog open](ERRORS.md#windows-keeps-the-dialog-open).
+  On macOS the dialog closes at once (S1.14).
 
 ### `aborted`
 - **Usual cause:** your `AbortSignal` fired (window closed, logout, navigation)
   or the app is quitting. Observed on device A: locking the PC with the prompt
   open returned `aborted` (checklist M11).
-- **Check:** nothing to show. The dialog may stay open until the user closes it.
+- **Check:** nothing to show. On Windows the dialog may stay open until the
+  user closes it; on macOS it closes (S1.14).
 
 ### `already_in_progress`
 - **Usual cause:** `verify()` called again before the first call settled, most
@@ -125,26 +156,36 @@ Read `error.details.loadReason` first.
   and check a build with `npx native-biometrics verify-package <dir>`.
 - **`wrong_arch`:** an x64 binary in an arm64 app or the reverse. See
   [cross-CPU builds](PACKAGING.md#cross-cpu-builds).
-- **`load_blocked`:** Windows refused to load the file, usually antivirus or
+- **`load_blocked`:** the OS refused to load the file, usually antivirus or
   application control. Check the security product's log and allow the file; see
   [Code signing and antivirus](PACKAGING.md#code-signing-and-antivirus). Defender
   real-time protection did not block the binary on device A (checklist M14); that
   says nothing about other products.
+- **`signature_rejected`** (macOS): the app runs with the hardened runtime and
+  library validation, and the `.node` file from npm is only ad-hoc signed. Sign
+  the app so nested code is re-signed with your Team ID (electron-builder and
+  Forge do it when signing is configured); see [PACKAGING.md](PACKAGING.md#macos).
+  `codesign -dv <file.node>` shows which signature the file has.
+- **`load_blocked` on macOS:** Gatekeeper quarantine, typically on a binary
+  copied from a download instead of installed from npm. `xattr -l <file.node>`
+  shows `com.apple.quarantine`.
 - **`other`:** read `details.osMessage` and run `self-check`.
 - **Unconfirmed:** the exact OS text for each broken-file case (checklist M16),
   and behaviour on a clean machine without the VC++ redistributable (M12).
 
 ### `helper_failed`
-Only with `isolation: "process"`. Read `error.details.helperReason`.
+Only with `isolation: "process"` or `"worker"`. Read `error.details.helperReason`.
 
-- **`start_timeout`:** a slow or busy machine, or antivirus delaying the new
-  process. Raise `helperStartupTimeoutMs`.
+- **`start_timeout`:** a slow or busy machine, or antivirus delaying the load of
+  the native binary. Raise `helperStartupTimeoutMs`. In `"worker"` mode this is
+  also how a load that hangs shows up: the main thread kept running.
 - **`crashed`:** the helper exited unexpectedly. The next call restarts it (at
   most 3 restarts per minute, then `reload()`). Your app was protected by the
   isolation. Killing the helper mid-prompt returned a typed result on device A
-  (checklist M13).
-- **`spawn_failed`:** the OS or a policy refused to start the process, or the
-  helper script is missing from the package. Check that the app may start child
+  (checklist M13). A native crash inside a `"worker"` still ends the whole
+  process; use `"process"` if that matters.
+- **`spawn_failed`:** the OS or a policy refused to start the process or worker,
+  or the helper script is missing from the package. Check that the app may start child
   processes and that the package was installed completely.
 
 ### `unknown`

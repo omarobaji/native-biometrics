@@ -2,14 +2,17 @@
 #
 #   guard → test ┐
 #   guard → build (binaries.yml: release builds + DLL/size/version gates) → collect
-#   collect → sign (only when the repo variable SIGNPATH_ENABLED is "true")
+#   guard → build-macos (binaries-macos.yml: universal build, Mach-O/size gates,
+#           load on Apple silicon and Intel) ─────────────────────────┘
+#   collect → sign (only when the repo variable SIGNPATH_ENABLED is "true";
+#             Windows binaries only, the macOS one is ad-hoc signed, 0022 D-M4)
 #   → pack (bindings get their .node, main package gets optionalDependencies,
 #           tarballs + SBOM + SHA256SUMS as an artifact)
 #   → publish (real runs only: protected `release` environment, npm trusted
 #              publishing with provenance, no npm token anywhere)
 #
 # A dry run (the default) does everything except publish, from any ref. A real
-# run must start from the tag v<version> (scripts/release-guard.mjs).
+# run must start from the tag v<version> (scripts/check/release-guard.mjs).
 name: Release
 
 on:
@@ -53,11 +56,11 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           if [ "$DRY_RUN" = "true" ]; then dry="--dry-run"; else dry=""; fi
-          node scripts/release-guard.mjs --ref "$REF" --npm-tag "$NPM_TAG" $dry
+          node scripts/check/release-guard.mjs --ref "$REF" --npm-tag "$NPM_TAG" $dry
       - name: Versions agree across packages and crates
-        run: node scripts/check-versions.mjs
+        run: node scripts/check/check-versions.mjs
       - name: Workflows are least-privilege and SHA-pinned
-        run: node scripts/check-workflows.mjs
+        run: node scripts/check/check-workflows.mjs
 
   test:
     name: Tests (TypeScript + Rust mock binary)
@@ -88,9 +91,16 @@ jobs:
       contents: read
     uses: ./.github/workflows/binaries.yml
 
+  build-macos:
+    name: Binaries · macOS
+    needs: guard
+    permissions:
+      contents: read
+    uses: ./.github/workflows/binaries-macos.yml
+
   collect:
-    name: Collect the three binaries
-    needs: [build, test]
+    name: Collect the binaries
+    needs: [build, build-macos, test]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -110,7 +120,18 @@ jobs:
             test -f "binaries/native-biometrics.$f.node" || { echo "::error::missing native-biometrics.$f.node"; exit 1; }
           done
           test "$(ls binaries | wc -l)" -eq 3 || { echo "::error::unexpected files in binaries/"; exit 1; }
-      # One artifact holding all three: one signing request, one approval per release.
+      # The macOS binary is checked here but never sent for signing: SignPath
+      # signs Windows binaries (Authenticode); the macOS one is ad-hoc signed in
+      # its build job (0022 D-M4). Pack downloads it on its own.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-biometrics-darwin-universal
+          path: darwin
+      - name: The universal macOS binary is there
+        run: |
+          ls -l darwin
+          test -f darwin/native-biometrics.darwin-universal.node || { echo "::error::missing native-biometrics.darwin-universal.node"; exit 1; }
+      # One artifact holding the three Windows binaries: one signing request, one approval per release.
       - id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -168,6 +189,10 @@ jobs:
         with:
           name: ${{ needs.sign.result == 'success' && 'signed-binaries' || 'unsigned-binaries' }}
           path: binaries
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-biometrics-darwin-universal
+          path: binaries
       - name: Put each binary into its binding package
         env:
           SIGNED: ${{ needs.sign.result == 'success' }}
@@ -176,15 +201,16 @@ jobs:
             folder=$(basename "$dir")
             cp "binaries/native-biometrics.$folder.node" "$dir"
           done
-          if [ "$SIGNED" = "true" ]; then echo "Binaries: **signed** (SignPath Foundation)" >> "$GITHUB_STEP_SUMMARY";
-          else echo "Binaries: **unsigned** (signing is off)" >> "$GITHUB_STEP_SUMMARY"; fi
+          if [ "$SIGNED" = "true" ]; then echo "Windows binaries: **signed** (SignPath Foundation)" >> "$GITHUB_STEP_SUMMARY";
+          else echo "Windows binaries: **unsigned** (signing is off)" >> "$GITHUB_STEP_SUMMARY"; fi
+          echo "macOS binary: **ad-hoc signed** (no Developer ID, 0022 D-M4)" >> "$GITHUB_STEP_SUMMARY"
       - run: npm ci
       - run: npm run build:ts
       - name: Make the main package publishable (decision 0021, PK2)
         run: |
           npm pkg delete private --workspace native-biometrics
-          node scripts/inject-bindings.mjs
-          node scripts/check-versions.mjs --release
+          node scripts/build/inject-bindings.mjs
+          node scripts/check/check-versions.mjs --release
       - name: Pack all packages
         run: |
           mkdir -p release
@@ -195,7 +221,7 @@ jobs:
           done
           ls -l release
       - name: Package shape (exact file list, size)
-        run: node scripts/check-package.mjs
+        run: node scripts/check/check-package.mjs
       # Same command line as the publish job, without provenance or auth, so a
       # dry run proves npm accepts every tarball argument as a local file.
       - name: npm publish --dry-run (every tarball)
@@ -239,7 +265,7 @@ jobs:
         env:
           REF: ${{ github.ref }}
           NPM_TAG: ${{ inputs.npm_tag }}
-        run: node scripts/release-guard.mjs --ref "$REF" --npm-tag "$NPM_TAG"
+        run: node scripts/check/release-guard.mjs --ref "$REF" --npm-tag "$NPM_TAG"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-packages

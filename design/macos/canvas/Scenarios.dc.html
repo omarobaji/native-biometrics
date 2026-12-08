@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>macOS scenarios and limitations</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#15171C}
+a{color:#2557D6}a:hover{color:#1A3F9E}
+</style>
+</helmet>
+<div style="width: 1280px; height: 2640px; box-sizing: border-box; padding: 56px 64px; background: #F6F5F1; display: flex; flex-direction: column; gap: 28px">
+  <div style="display: flex; flex-direction: column; gap: 10px">
+    <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: #5A5F6B">Scenario map · macOS additions to design/SCENARIOS.md</div>
+    <h1 style="margin: 0; font-size: 36px; line-height: 1.15; font-weight: 700; letter-spacing: -0.01em">Every Mac situation we can name, and who owns it</h1>
+    <p style="margin: 0; font-size: 16px; line-height: 1.5; color: #3F434C; max-width: 1040px">IDs use an M prefix so they sit next to the Windows rows. Purple rows are answered only by a spike on real hardware; each spike lands as a row in docs/DEVICE-TESTING.md before code depends on it.</p>
+  </div>
+  <sc-for list="{{groups}}" as="g" hint-placeholder-count="5">
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; gap: 12px; align-items: baseline"><span style="font-size: 20px; font-weight: 700">{{g.title}}</span><span style="font-size: 14px; color: #5A5F6B">{{g.sub}}</span></div>
+      <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; overflow: hidden">
+        <sc-for list="{{g.rows}}" as="r" hint-placeholder-count="6">
+          <div style="display: grid; grid-template-columns: 64px 300px minmax(0, 1fr) 132px; gap: 16px; padding: 11px 20px; border-top: 1px solid #ECEAE4; font-size: 14px; line-height: 1.4; align-items: start; background: {{r.bg}}">
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #2557D6">{{r.id}}</span>
+            <span style="font-weight: 600">{{r.s}}</span>
+            <span style="color: #3F434C">{{r.d}}</span>
+            <span style="justify-self: start; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: {{r.chipBg}}; color: {{r.chipFg}}">{{r.o}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2640}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const chips = {
+      Package: ['#E3EAFB', '#1E46B4'], App: ['#FBEBDD', '#9A4108'],
+      OS: ['#E6E6E3', '#43464E'], Spike: ['#EDE6F7', '#5A3A99']
+    };
+    const row = (id, s, d, o) => ({ id, s, d, o, chipBg: chips[o][0], chipFg: chips[o][1], bg: o === 'Spike' ? '#FBF9FE' : '#FFFFFF' });
+    return {
+      groups: [
+        { title: 'Load and install', sub: 'the binary is found and loaded', rows: [
+          row('ML1', 'Any Mac: Apple silicon, Intel, x64 Node under Rosetta', 'Loader maps darwin-x64 and darwin-arm64 to one universal binary; Rosetta runs its x86_64 slice.', 'Package'),
+          row('ML2', 'Universal Electron build', 'The same already-universal .node is in both builds, so @electron/universal keeps it as it is: no singleArchFiles setting.', 'Package'),
+          row('ML3', '.node inside app.asar', 'Existing binary_in_asar check; macOS cannot dlopen from the archive either.', 'Package'),
+          row('ML4', 'Hardened-runtime app, .node signed by another team', 'dlopen reports different Team IDs: native_load_failed with a new loadReason signature_rejected; fix is the app re-signing nested code.', 'App'),
+          row('ML5', 'macOS older than 11.0', 'dlopen fails: native_load_failed, OS message kept, minimum stated in README.', 'OS'),
+          row('ML6', 'File copied by hand and quarantined', 'Gatekeeper refusal maps to load_blocked with macOS wording (today the text says "Windows refused").', 'OS')
+        ]},
+        { title: 'Check', sub: 'can this Mac prompt right now?', rows: [
+          row('MC1', 'Touch ID enrolled', 'available, biometryType: "touch_id".', 'Package'),
+          row('MC2', 'Sensor, but no fingerprints', 'Touch ID only: not_configured. With password: available, biometryType "none".', 'OS'),
+          row('MC3', 'MacBook closed on an external display', 'Touch ID unavailable; password still works. Re-check on focus, like Windows.', 'OS'),
+          row('MC4', 'Desktop Mac, Touch ID keyboard unpaired or off', 'device_not_present with subReason keyboard_not_paired / keyboard_disconnected.', 'OS'),
+          row('MC5', 'Intel Mac without Touch ID, VM, CI runner, cloud Mac', 'Touch ID only: device_not_present. CI can test this path, never a real prompt.', 'OS'),
+          row('MC6', 'SSH session, launch agent, no GUI session', 'notInteractive: device_not_present, subReason no_ui.', 'OS'),
+          row('MC7', 'First call right after login fails', 'Reported on Apple’s forums. Spike S6: if real, retry the availability check once.', 'Spike'),
+          row('MC8', 'Touch ID locked out', 'isAvailable() answers retries_exhausted (added to UnavailableReason) with the Touch ID-only policy.', 'OS')
+        ]},
+        { title: 'Prompt', sub: 'the system dialog is shown', rows: [
+          row('MR1', 'Prompt from an Electron main process', 'Dialog shows the app name and icon from its bundle; reason follows "is trying to".', 'Package'),
+          row('MR2', 'Plain Node CLI, no app bundle', 'Which name and icon appear, and whether it shows at all (node-mac-auth warns it may not). Spike S2.', 'Spike'),
+          row('MR3', 'isolation: "process" helper (Electron Helper bundle)', 'Name and icon may be the Helper’s. Spike S3 decides the recommended isolation on macOS.', 'Spike'),
+          row('MR4', 'App in the background, another Space, full screen', 'Focus is a known rough edge. Spike S4; the Electron helper restores and focuses the window first.', 'Spike'),
+          row('MR5', 'Timeout, AbortSignal, app quit', 'invalidate() closes the dialog; resolves timeout / aborted; the appCancel reply is dropped.', 'Package'),
+          row('MR6', 'Second verify() on the same client', 'already_in_progress, unchanged.', 'Package'),
+          row('MR7', 'Two clients or two apps prompt at once', 'Spike S5: queued, or the first ends with systemCancel. Mapped either way.', 'Spike'),
+          row('MR8', 'Empty or malformed reason', 'TS throws invalid_argument; Rust re-checks, because an NSInvalidArgumentException would crash the process.', 'Package'),
+          row('MR9', 'Long or translated reason', 'Keep the 250-character cap; measure where macOS truncates in spike S1.', 'Package')
+        ]},
+        { title: 'Session and window', sub: 'what the user and the system do meanwhile', rows: [
+          row('MW1', 'Screen lock or sleep with the dialog open', 'Electron helper aborts on lock-screen / suspend, which now closes the dialog; otherwise systemCancel.', 'Package'),
+          row('MW2', 'Fast user switching', 'systemCancel or notInteractive, both mapped.', 'OS'),
+          row('MW3', 'Screen Sharing / remote support', 'Dialog appears on the Mac; with allowDevicePassword a remote user who knows the password can pass. Documented trade-off.', 'App'),
+          row('MW4', 'Window minimized, hidden, tray-only', 'No owner on macOS. "restore" still restores through Electron; "fail" still fails; "unowned" changes nothing.', 'App'),
+          row('MW5', 'Mac App Store sandbox', 'LocalAuthentication needs no entitlement for consent mode; confirm in the device matrix.', 'Package'),
+          row('MW6', 'Daemons, lock screen, authorization plug-ins', 'Apple supports Touch ID only from a standard app context: unsupported, documented.', 'OS')
+        ]},
+        { title: 'Key-bound secrets (v1.x)', sub: 'the entitlement wall', rows: [
+          row('MK1', 'Secret in the Keychain behind biometryCurrentSet', 'Needs the data-protection keychain: keychain-access-groups / application-identifier entitlements authorised by a provisioning profile.', 'OS'),
+          row('MK2', 'Plain Node, unsigned or ad-hoc-signed app', 'errSecMissingEntitlement (−34018): a typed needs_entitlement error. Consent mode keeps working.', 'OS'),
+          row('MK3', 'Fingerprints added or removed', 'biometryCurrentSet invalidates the item; the app enrols again. Detect early with the domain state.', 'App'),
+          row('MK4', 'LARight / LARightStore (macOS 13+)', 'Simpler API backed by the Secure Enclave and the keychain; expect the same entitlement rules. Spike before choosing.', 'Spike')
+        ]}
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

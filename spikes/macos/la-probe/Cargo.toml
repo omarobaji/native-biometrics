@@ -1,0 +1,24 @@
+# Throwaway LocalAuthentication probe for the macOS hardware spikes S1–S8
+# (docs/plans/MACOS-RUNBOOK.md, MAC-007). Not a workspace member, never
+# imported, never published. macOS only: on other systems objc2 stops the
+# build with "only works on Apple platforms".
+[package]
+name = "la-probe"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+# Own workspace, so the repository workspace (crates/*) neither builds nor
+# lints this crate.
+[workspace]
+
+[dependencies]
+# Same crates and features as MAC-011 plans for crates/core.
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSError"] }
+objc2-local-authentication = { version = "0.3", default-features = false, features = ["std", "block2", "LAContext", "LAError", "LABiometryType"] }
+block2 = "0.6"
+
+[profile.release]
+strip = true

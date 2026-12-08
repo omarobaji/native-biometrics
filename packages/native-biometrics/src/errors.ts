@@ -1,4 +1,13 @@
 import type { HelperReason, Isolation, LoadReason, ResultCode } from "./codes.js";
+import type { UnsupportedOption } from "./options/types.js";
+
+/** macOS: why Touch ID can't be used, more precisely than the result code. */
+export type SubReason =
+  | "no_fingerprints"
+  | "no_password"
+  | "keyboard_not_paired"
+  | "keyboard_disconnected"
+  | "no_ui";
 
 const DOCS_BASE = "https://github.com/omarobaji/native-biometrics/blob/main/docs/ERRORS.md";
 
@@ -8,10 +17,24 @@ export interface BiometricErrorDetails {
   arch: string;
   /** Windows HRESULT as hex, e.g. `"0x80070005"`. */
   hresult?: string;
-  /** macOS `LAError` code. */
+  /** macOS: the `NSError` code (an `LAError` code for LocalAuthentication). */
   osCode?: number;
+  /** macOS: the `NSError` domain, e.g. `"com.apple.LocalAuthentication"`. */
+  osDomain?: string;
   /** Raw OS message. */
   osMessage?: string;
+  /**
+   * macOS: a more precise cause for `not_configured` (`no_fingerprints`,
+   * `no_password`) or `device_not_present` (`keyboard_not_paired`,
+   * `keyboard_disconnected`, `no_ui`).
+   */
+  subReason?: SubReason;
+  /** macOS, `canceled`: the user chose the password button in a biometrics-only prompt. */
+  userFallback?: boolean;
+  /** macOS, `canceled`: `"system"` when the screen locked or the user switched, not the user's choice. */
+  canceledBy?: "user" | "system";
+  /** macOS, `retries_exhausted`: Touch ID stays locked until the Mac password is used. */
+  lockedOut?: boolean;
   loadReason?: LoadReason;
   helperReason?: HelperReason;
   /** `window_unavailable`: `destroyed`, `minimized`, `hidden` or `not_shown`. */
@@ -19,6 +42,8 @@ export interface BiometricErrorDetails {
   pathsTried?: string[];
   durationMs?: number;
   isolation?: Isolation;
+  /** `unsupported_platform`: the option this OS cannot honour (`onUnsupportedOption: "fail"`). */
+  unsupportedOption?: UnsupportedOption;
 }
 
 /** Fields needed to build a {@link BiometricError}. */

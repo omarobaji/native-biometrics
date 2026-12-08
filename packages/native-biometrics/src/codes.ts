@@ -32,6 +32,7 @@ export type UnavailableReason = Extract<
   | "disabled_by_policy"
   | "device_not_present"
   | "device_busy"
+  | "retries_exhausted"
   | "unsupported_platform"
   | "native_load_failed"
   | "helper_failed"
@@ -45,9 +46,10 @@ export type LoadReason =
   | "binary_in_asar"
   | "wrong_arch"
   | "load_blocked"
+  | "signature_rejected"
   | "other";
 
-/** Why the helper process failed (`helper_failed`, isolation `"process"`). */
+/** Why the helper failed (`helper_failed`, isolation `"process"` or `"worker"`). */
 export type HelperReason = "start_timeout" | "crashed" | "spawn_failed";
 
 /** Where native code runs. See ARCHITECTURE.md §7. */

@@ -56,8 +56,8 @@
 | M2 | 0.1.0-alpha.N | Windows core + bindings + TS layer + Electron helpers, local builds | Phases 2–5 done |
 | M3 | 0.1.0-beta.N | Process isolation + CI-built, signed binaries on npm (prerelease tag) | Phases 6–7 done |
 | M4 | 0.1.0 | Dogfooded in a reference app and by early adopters, public release | Phases 8–9 done |
-| M5 | 0.2.0 | Focus assist, worker mode, fixes from real-world reports | Phase 10 done |
-| M6 | 1.0.0 | macOS, API frozen, stable in production | Phase 11 done |
+| M5 | 0.2.0 | Focus assist, worker mode, option layers and locks (decision 0022), fixes from real-world reports | Phase 10 done |
+| M6 | 0.3.0-beta.N → 1.0.0 | macOS (betas on `next`), then API frozen, stable in production | Phase 11 done |
 | M7 | 1.x | Key-bound secrets (experimental first) | Phase 12 done |
 | M8 | later | Linux | Phase 13 |
 
@@ -141,7 +141,7 @@ Versioning: semver. During `0.x`, a minor version may contain breaking changes, 
 
 **Goal:** answer, on real hardware, the questions that could change the design, before investing in clean code. Spike code lives in `spikes/` and is thrown away.
 
-> **2026-12-05:** run against the real implementation instead of a spike (decision 0016). Checklist and results table: [docs/DEVICE-TESTING.md](docs/DEVICE-TESTING.md). Boxes stay open until the owner runs it on hardware (PIN-only machine: E9 and E17 cannot run there).
+> **2026-12-05:** run against the real implementation instead of a spike (decision 0016). Checklist and results table: [docs/device-testing/windows.md](docs/device-testing/windows.md). Boxes stay open until the owner runs it on hardware (PIN-only machine: E9 and E17 cannot run there).
 
 ### 1.1 Build the spike
 - [ ] Minimal napi-rs function `spike_check()` calling `UserConsentVerifier::CheckAvailabilityAsync`.
@@ -338,7 +338,7 @@ Versioning: semver. During `0.x`, a minor version may contain breaking changes, 
 - [ ] macOS jobs added in Phase 11.
 
 ### 7.2 Gates (all release-blocking)
-- [x] `scripts/check-deps`: parses `dumpbin /dependents` output and fails on any import outside an allow-list of Windows system DLLs, which includes `vcruntime*`, `msvcp*`, `vccorlib*` (D7, I4). Run by `binaries.yml`; parsing is unit-tested on Linux.
+- [x] `scripts/check/check-pe.mjs` (was `scripts/check-deps.mjs`, renamed in decision 0023): parses `dumpbin /dependents` output and fails on any import outside an allow-list of Windows system DLLs, which includes `vcruntime*`, `msvcp*`, `vccorlib*` (D7, I4). Run by `binaries.yml`; parsing is unit-tested on Linux.
 - [x] `scripts/check-size`: fail above 1.5 MB per binary. Run by `binaries.yml`.
 - [ ] Clean-machine smoke test: a Windows Server Core container (or similar image confirmed **not** to contain the VC++ redistributable) loads the binary with a portable Node and runs `self-check` (D8, E15).
 - [ ] Packaged-app fixtures built in CI: electron-builder with `asarUnpack`, Forge with auto-unpack-natives; run the packaged app with a `--self-check` flag that prints JSON and exits; assert the binary loads from `app.asar.unpacked` (D11, D12, I3).
@@ -397,10 +397,11 @@ Versioning: semver. During `0.x`, a minor version may contain breaking changes, 
 ## Phase 10: v0.2 hardening (focus assist, worker mode)
 
 - [ ] **Focus assist** (W4, R3): feature file first. Detect the credential dialog window owned by the system's credential UI process, bring it forward using documented Win32 calls, retry briefly, log every attempt and outcome. Opt-in `focusAssist: true`. Written from Microsoft documentation only (decision 0009).
-- [ ] **Worker mode** (`isolation: "worker"`): load and run the binary in a `worker_thread`; confirm Node-API environment cleanup on worker exit.
-- [ ] `reason` length handling based on E13 results.
+- [x] **Worker mode** (`isolation: "worker"`): load and run the binary in a `worker_thread`; confirm Node-API environment cleanup on worker exit. (2026-12-08: the process helper over a `worker_threads` spawner, same watchdog and restarts; cleanup tested with the mock binding; feature 0006.)
+- [x] `reason` length handling based on E13 results (decision 0019: capped at 250 characters; 250 also fit in full on macOS, spike S1.13).
 - [ ] Fixes and new HRESULT mappings from dogfood telemetry and public issues.
 - [ ] Optional: combined Windows binary package (x64 + arm64) if cross-CPU confusion shows up in issues (decision 0003 follow-up).
+- [x] **Option layers and locks** (decision 0022, D-M12): `createBiometrics({ defaults, platforms, lock, onUnsupportedOption })`, `isAvailable({ allowDevicePassword })`, per-platform `reason`, `registerBiometricsIpc({ rendererOptions, resolveOptions })`, `client.options`. Tickets MAC-030 to MAC-036 in [`docs/plans/MACOS-RUNBOOK.md`](docs/plans/MACOS-RUNBOOK.md); design in `local/features/0004-macos-touch-id.md`. Ships on Windows first so adopters move before macOS adds platform keys.
 
 **Exit gate:** `0.2.0` released; focus assist validated on the machines that showed the bug.
 
@@ -408,28 +409,14 @@ Versioning: semver. During `0.x`, a minor version may contain breaking changes, 
 
 ## Phase 11: macOS and v1.0
 
-### 11.1 Implementation
-- [ ] `MacAuthenticator` in `crates/core` using LocalAuthentication through the `objc2` family of crates (check current crate names and versions).
-- [ ] Policy option: `deviceOwnerAuthenticationWithBiometrics` (biometrics only) or `deviceOwnerAuthentication` (allows Mac password); expose as `allowDevicePassword` (default true; record decision).
-- [ ] Error mapping (verify each on a real Mac):
+The macOS work has its own plan and runbook; they replace the task list that was here (the old draft LAError table is superseded by the error contract in the plan).
 
-  | LAError | Result code |
-  |---|---|
-  | userCancel | `canceled` |
-  | userFallback | `canceled` (details: user chose password) |
-  | systemCancel, appCancel | `aborted` |
-  | biometryLockout | `retries_exhausted` |
-  | biometryNotEnrolled, passcodeNotSet | `not_configured` |
-  | biometryNotAvailable (e.g. lid closed) | `device_not_present` |
-  | authenticationFailed | `retries_exhausted` or `unknown` (decide after testing) |
-  | others | `unknown` with code and message |
-
-- [ ] Cancel via `LAContext.invalidate()`.
-- [ ] Build `darwin-x64` and `darwin-arm64` packages; optional universal binary.
-- [ ] Code signing with a Developer ID certificate; confirm apps that sign and notarise themselves are unaffected.
-
-### 11.2 Tests
-- [ ] Apple silicon and Intel Macs; clamshell mode with an external display (no Touch ID); lockout; no enrolled fingers; app quit mid-prompt.
+- **Plan:** [`docs/plans/MACOS.md`](docs/plans/MACOS.md): architecture, API changes, option layers, error contract, scenarios, packaging, phases M0–M8, spikes S1–S8, risks.
+- **Tickets:** [`docs/plans/MACOS-RUNBOOK.md`](docs/plans/MACOS-RUNBOOK.md): MAC-001 to MAC-052, one PR each, ticked there.
+- **Design:** [`design/macos/`](design/macos/README.md). **Competitors:** [`docs/research/COMPETITIVE.md`](docs/research/COMPETITIVE.md).
+- **Decisions:** 0022 (macOS platform, release placement), 0023 (repository layout v2). **Feature:** `local/features/0004-macos-touch-id.md`.
+- **Progress:** MAC-001 to MAC-019 merged (PRs #21 to #23); MAC-020 to MAC-050 in the single `0.2.0-beta.0` PR. Live status: the runbook's Progress section.
+- **Releases (0022, D-M12, amended 2026-12-08):** everything ships as `0.2.0-beta.0` on `next` for a whole-package test; `0.2.0` stable waits for Phase 10's exit gate; macOS leaves beta after the device matrix (MAC-051); then `1.0.0`.
 
 ### 11.3 1.0 criteria
 - [ ] API reviewed and frozen; deprecated names removed.
@@ -591,7 +578,11 @@ Back up `local/` (private repo or synced folder) since git ignores it.
 | Q7 | Which code-signing route | Phase 7, code-signing decision record |
 | Q8 | Public or private repo until v0.1 | Phase 0 |
 | Q9 | Can the KeyCredentialManager signing prompt be owned by a window? | Phase 12 research |
-| Q10 | `allowDevicePassword` default on macOS | Phase 11 decision |
+| Q10 | `allowDevicePassword` default on macOS | Answered 2026-12-08: `true`, set and lockable by the app (decision 0022, D-M1) |
+| Q11 | Does the dialog show, and with which name and icon, from a plain Node CLI? | macOS spike S2 (MAC-008) |
+| Q12 | Does a `utilityProcess` prompt show the app's or the Electron Helper's name? | macOS spike S3 (MAC-008); decides D-M7 |
+| Q13 | Does `LARightStore` (macOS 13+) need the same entitlements as a keychain item with `biometryCurrentSet`? | Phase 12 research (KB0) |
+| Q14 | Should `timeoutMs` get a macOS-only default, now that cancel closes the dialog there? | Recommendation: no, one behaviour on every platform; confirm in M4 |
 
 ---
 
@@ -612,8 +603,8 @@ Assumes about 10 hours per week of focused work. Treat as a planning aid, not a 
 | **Subtotal to 0.1.0-beta** | **125–185** | **~3–4.5 months** |
 | 8 Dogfood | 15–25 + waiting for feedback | ~4–6 weeks |
 | 9 Public 0.1.0 | 5–10 | ~1 week |
-| 10 v0.2 | 20–30 | ~2.5 weeks |
-| 11 macOS + 1.0 | 30–45 | ~4 weeks |
+| 10 v0.2 (incl. option layers, MAC-030 to MAC-036: 8–11 h) | 28–41 | ~3.5 weeks |
+| 11 macOS + 1.0 (`docs/plans/MACOS.md`: 60–85 h, less the option layers above) | 52–74 | ~6–7 weeks + dogfood time |
 | 12 Key-bound mode | 40–60 | ~5 weeks |
 
 Biggest uncertainties: Phase 1 findings (could add or remove work in 2, 5, 6, 10) and code signing lead time.

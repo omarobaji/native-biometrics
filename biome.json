@@ -17,6 +17,8 @@
       "!local",
       "!design/canvas",
       "!design/snapshots",
+      "!design/*/canvas",
+      "!design/*/snapshots",
       "!packages/native-biometrics/src/native.d.ts"
     ]
   },

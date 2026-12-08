@@ -1,0 +1,23 @@
+# Packaging this example (electron-builder). Not a dependency of the example:
+#   npx electron-builder --mac          # universal app (x64 + arm64), docs/PACKAGING.md#macos
+#   npx electron-builder --win --x64    # see docs/PACKAGING.md#cross-cpu-builds for arm64
+appId: dev.native-biometrics.example.unlock
+productName: Biometrics Unlock Example
+files:
+  - dist/**
+  - index.html
+  - package.json
+# Native files can't load from inside app.asar.
+asarUnpack:
+  - "**/node_modules/@native-biometrics/**/*.node"
+mac:
+  # One app for both Mac CPUs. The binding is already universal and identical in
+  # both builds, so the merge keeps it as it is (no singleArchFiles needed).
+  target:
+    - target: dmg
+      arch: universal
+  hardenedRuntime: true
+win:
+  target:
+    - target: nsis
+      arch: x64

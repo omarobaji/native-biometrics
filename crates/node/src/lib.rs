@@ -19,8 +19,8 @@ use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use napi::bindgen_prelude::{Env, JsObjectValue, Object, Result};
 use napi_derive::napi;
 use native_biometrics_core::{
-    Authenticator, Availability, CoreError, HiddenWindowPolicy, PendingVerification, Verification,
-    VerifyRequest, WindowHandle,
+    Authenticator, AvailabilityReport, CoreError, HiddenWindowPolicy, PendingVerification, Policy,
+    Verification, VerifyRequest, WindowHandle,
 };
 
 /// Build facts about the loaded binary, for `self-check` and support logs.
@@ -39,15 +39,43 @@ pub struct NativeInfo {
     pub mock: bool,
 }
 
+/// How the OS may confirm the user. Resolved by the TypeScript layer from
+/// `defaults`, `platforms` and the call (option layers, decision 0022).
+#[napi(object)]
+#[derive(Debug, Clone)]
+pub struct NativePolicy {
+    /// `false`: biometrics only (macOS). Windows Hello always offers the PIN;
+    /// the TypeScript layer refuses `false` there before calling.
+    pub allow_device_password: bool,
+    /// macOS fallback button title; `""` hides the button. Ignored on Windows.
+    pub fallback_title: Option<String>,
+    /// macOS cancel button title. Ignored on Windows.
+    pub cancel_title: Option<String>,
+}
+
+impl From<NativePolicy> for Policy {
+    fn from(policy: NativePolicy) -> Self {
+        Self {
+            allow_device_password: policy.allow_device_password,
+            fallback_title: policy.fallback_title,
+            cancel_title: policy.cancel_title,
+        }
+    }
+}
+
 /// A failure that is not an OS answer. `kind` decides which fields are set.
 #[napi(object)]
 #[derive(Debug, Clone)]
 pub struct NativeError {
     /// `os` | `window_unavailable` | `unsupported` | `canceled` | `internal`.
     pub kind: String,
-    /// `os`: the HRESULT (Windows) or `LAError` code (macOS).
+    /// `os`, Windows: the HRESULT (also in `osCode`).
     pub hresult: Option<i32>,
-    /// `os`: the OS's message for `hresult`.
+    /// `os`: the OS error code (HRESULT on Windows, `LAError` code on macOS).
+    pub os_code: Option<i32>,
+    /// `os`, macOS: the `NSError` domain (`com.apple.LocalAuthentication`).
+    pub os_domain: Option<String>,
+    /// `os`: the OS's message for the code.
     pub os_message: Option<String>,
     /// `window_unavailable`: `destroyed` | `minimized` | `hidden`.
     pub window_problem: Option<String>,
@@ -62,6 +90,14 @@ pub struct NativeAvailabilityResult {
     pub ok: bool,
     /// `available` | `not_configured` | `disabled_by_policy` | `device_not_present` | `device_busy` | `unsupported_platform`.
     pub availability: Option<String>,
+    /// `none` | `touch_id` | `windows_hello`: the biometric method the OS would offer.
+    pub biometry_type: Option<String>,
+    /// `false` where the OS can't restrict a prompt to biometrics (Windows Hello always offers the PIN).
+    pub biometrics_only_supported: Option<bool>,
+    /// macOS: `no_fingerprints` | `no_password` | `keyboard_not_paired` | `keyboard_disconnected` | `no_ui`.
+    pub sub_reason: Option<String>,
+    /// Touch ID is locked until the Mac password is used.
+    pub locked_out: Option<bool>,
     pub error: Option<NativeError>,
 }
 
@@ -78,6 +114,14 @@ pub struct NativeVerifyResult {
     pub window_restored: Option<bool>,
     /// The owner window was not in the foreground: the dialog opened behind the active window.
     pub owner_in_background: Option<bool>,
+    /// macOS: a more precise cause for `not_configured` / `device_not_present` (see `NativeAvailabilityResult`).
+    pub sub_reason: Option<String>,
+    /// macOS: `canceled` because the user chose the password button in biometrics-only mode.
+    pub user_fallback: Option<bool>,
+    /// macOS: `canceled` by the system (screen locked, user switched), not by the user.
+    pub canceled_by_system: Option<bool>,
+    /// macOS, `retries_exhausted`: whether Touch ID is now locked until the password is used.
+    pub locked_out: Option<bool>,
     pub error: Option<NativeError>,
 }
 
@@ -100,19 +144,26 @@ pub fn native_info() -> NativeInfo {
 /// # Errors
 /// Only if Node-API itself fails to create the promise.
 #[napi(catch_unwind, ts_return_type = "Promise<NativeAvailabilityResult>")]
-pub fn availability(env: &Env) -> Result<Object<'_>> {
+pub fn availability(env: &Env, policy: NativePolicy) -> Result<Object<'_>> {
     let (deferred, promise) = env.create_deferred()?;
-    authenticator().availability(Box::new(move |result| {
-        let value = match result {
-            Ok(availability) => availability_ok(availability),
-            Err(error) => NativeAvailabilityResult {
-                ok: false,
-                availability: None,
-                error: Some(to_native_error(&error)),
-            },
-        };
-        deferred.resolve(move |_| Ok(value));
-    }));
+    authenticator().availability(
+        &Policy::from(policy),
+        Box::new(move |result| {
+            let value = match result {
+                Ok(report) => availability_ok(report),
+                Err(error) => NativeAvailabilityResult {
+                    ok: false,
+                    availability: None,
+                    biometry_type: None,
+                    biometrics_only_supported: None,
+                    sub_reason: None,
+                    locked_out: None,
+                    error: Some(to_native_error(&error)),
+                },
+            };
+            deferred.resolve(move |_| Ok(value));
+        }),
+    );
     Ok(promise)
 }
 
@@ -121,8 +172,8 @@ pub fn availability(env: &Env) -> Result<Object<'_>> {
 ///
 /// `owner` is the window handle as a decimal string (the TS layer converts
 /// `BrowserWindow.getNativeWindowHandle()` / `bigint`), or `null` for unowned.
-/// `ifHidden` is `restore` | `fail` | `unowned`. Invalid arguments throw:
-/// the TS layer validates first, so reaching that is a bug.
+/// `ifHidden` is `restore` | `fail` | `unowned`; `policy` as for `availability()`.
+/// Invalid arguments throw: the TS layer validates first, so reaching that is a bug.
 ///
 /// # Errors
 /// Invalid `owner` or `ifHidden`, or a Node-API failure creating the result.
@@ -135,6 +186,7 @@ pub fn start_verify(
     owner: Option<String>,
     message: String,
     if_hidden: String,
+    policy: NativePolicy,
 ) -> Result<Object<'_>> {
     let owner = match owner {
         None => None,
@@ -145,6 +197,7 @@ pub fn start_verify(
         owner,
         message,
         if_hidden,
+        policy: Policy::from(policy),
     };
 
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
@@ -191,9 +244,13 @@ pub fn cancel(id: u32) -> bool {
 
 /// Test build only: sets what the mock answers next.
 ///
-/// `availability`: an availability name or `os_error`. `outcome`: an outcome
-/// name, `os_error`, `window_destroyed`, `window_minimized`, `window_hidden`,
-/// `internal`. `delayMs`: simulated time at the sensor.
+/// `availability`: an availability name, a macOS name (`lockout`,
+/// `no_fingerprints`, `no_password`, `keyboard_not_paired`, `not_interactive`)
+/// or `os_error`. `outcome`: an outcome name, a macOS name (`user_fallback`,
+/// `system_cancel`, `lockout`, `not_interactive`, `no_fingerprints`,
+/// `no_password`, `keyboard_not_paired`), `os_error`, `window_destroyed`,
+/// `window_minimized`, `window_hidden`, `internal`. `delayMs`: simulated time
+/// at the sensor.
 ///
 /// Either name may also be `panic`: the very next `availability()` or
 /// `startVerify()` call then panics inside the binding, to prove the panic
@@ -290,10 +347,14 @@ fn parse_hidden_policy(text: &str) -> Result<HiddenWindowPolicy> {
     }
 }
 
-fn availability_ok(availability: Availability) -> NativeAvailabilityResult {
+fn availability_ok(report: AvailabilityReport) -> NativeAvailabilityResult {
     NativeAvailabilityResult {
         ok: true,
-        availability: Some(availability.as_str().to_owned()),
+        availability: Some(report.availability.as_str().to_owned()),
+        biometry_type: Some(report.biometry.as_str().to_owned()),
+        biometrics_only_supported: Some(report.biometrics_only_supported),
+        sub_reason: report.sub_reason.map(|s| s.as_str().to_owned()),
+        locked_out: Some(report.locked_out),
         error: None,
     }
 }
@@ -306,6 +367,10 @@ fn verify_result(result: std::result::Result<Verification, CoreError>) -> Native
             owned: Some(v.owned),
             window_restored: Some(v.window_restored),
             owner_in_background: Some(v.owner_in_background),
+            sub_reason: v.details.sub_reason.map(|s| s.as_str().to_owned()),
+            user_fallback: v.details.user_fallback.then_some(true),
+            canceled_by_system: v.details.canceled_by_system.then_some(true),
+            locked_out: v.details.locked_out,
             error: None,
         },
         Err(e) => NativeVerifyResult {
@@ -314,6 +379,10 @@ fn verify_result(result: std::result::Result<Verification, CoreError>) -> Native
             owned: None,
             window_restored: None,
             owner_in_background: None,
+            sub_reason: None,
+            user_fallback: None,
+            canceled_by_system: None,
+            locked_out: None,
             error: Some(to_native_error(&e)),
         },
     }
@@ -323,6 +392,8 @@ fn to_native_error(error: &CoreError) -> NativeError {
     let mut native = NativeError {
         kind: String::new(),
         hresult: None,
+        os_code: None,
+        os_domain: None,
         os_message: None,
         window_problem: None,
         detail: None,
@@ -330,7 +401,12 @@ fn to_native_error(error: &CoreError) -> NativeError {
     match error {
         CoreError::Os(os) => {
             "os".clone_into(&mut native.kind);
-            native.hresult = Some(os.code);
+            native.os_code = Some(os.code);
+            native.os_domain.clone_from(&os.domain);
+            // Windows reports a bare HRESULT (no domain); keep the field it always had.
+            if os.domain.is_none() {
+                native.hresult = Some(os.code);
+            }
             native.os_message = Some(os.message.clone());
         }
         CoreError::WindowUnavailable(problem) => {
@@ -354,8 +430,8 @@ mod mock {
     use std::time::Duration;
 
     use native_biometrics_core::{
-        Authenticator, Availability, CoreError, MockAuthenticator, MockScript, OsError, Outcome,
-        WindowProblem,
+        Authenticator, Availability, AvailabilityReport, BiometryKind, CoreError,
+        MockAuthenticator, MockScript, OsError, Outcome, OutcomeDetails, SubReason, WindowProblem,
     };
 
     static MOCK: LazyLock<MockAuthenticator> = LazyLock::new(MockAuthenticator::new);
@@ -404,27 +480,122 @@ mod mock {
             CoreError::Os(OsError {
                 code: hresult.unwrap_or(-2_147_467_259), // 0x80004005 E_FAIL
                 message: os_message.clone().unwrap_or_default(),
+                domain: None,
             })
         };
-        let availability = match availability {
-            "available" => Ok(Availability::Available),
-            "not_configured" => Ok(Availability::NotConfigured),
-            "disabled_by_policy" => Ok(Availability::DisabledByPolicy),
-            "device_not_present" => Ok(Availability::DeviceNotPresent),
-            "device_busy" => Ok(Availability::DeviceBusy),
-            "unsupported_platform" => Ok(Availability::Unsupported),
+        let availability = scripted_availability(availability, os)?;
+        let verify = scripted_verify(outcome, os)?;
+        let (verify, details) = match verify {
+            Ok((outcome, details)) => (Ok(outcome), details),
+            Err(error) => (Err(error), OutcomeDetails::default()),
+        };
+        MOCK.set_script(MockScript {
+            availability,
+            verify,
+            details,
+            delay: Duration::from_millis(u64::from(delay_ms)),
+        });
+        Ok(())
+    }
+
+    /// The scripted availability answer for `name`.
+    fn scripted_availability(
+        name: &str,
+        os: impl Fn() -> CoreError,
+    ) -> napi::Result<std::result::Result<AvailabilityReport, CoreError>> {
+        let basic = |availability| Ok(AvailabilityReport::basic(availability));
+        let mac = |availability, sub_reason, locked_out| {
+            Ok(AvailabilityReport {
+                availability,
+                biometry: BiometryKind::None,
+                biometrics_only_supported: true,
+                sub_reason,
+                locked_out,
+            })
+        };
+        Ok(match name {
+            "available" => basic(Availability::Available),
+            "not_configured" => basic(Availability::NotConfigured),
+            "disabled_by_policy" => basic(Availability::DisabledByPolicy),
+            "device_not_present" => basic(Availability::DeviceNotPresent),
+            "device_busy" => basic(Availability::DeviceBusy),
+            "unsupported_platform" => basic(Availability::Unsupported),
+            // macOS (MAC-021): what canEvaluatePolicy answers on a real Mac.
+            "lockout" => mac(Availability::DeviceNotPresent, None, true),
+            "no_fingerprints" => mac(
+                Availability::NotConfigured,
+                Some(SubReason::NoFingerprints),
+                false,
+            ),
+            "no_password" => mac(
+                Availability::NotConfigured,
+                Some(SubReason::NoPassword),
+                false,
+            ),
+            "keyboard_not_paired" => mac(
+                Availability::DeviceNotPresent,
+                Some(SubReason::KeyboardNotPaired),
+                false,
+            ),
+            "not_interactive" => mac(Availability::DeviceNotPresent, Some(SubReason::NoUi), false),
             "os_error" => Err(os()),
             other => return Err(invalid("availability", other)),
+        })
+    }
+
+    /// The scripted verify answer and its details for `name`.
+    fn scripted_verify(
+        name: &str,
+        os: impl Fn() -> CoreError,
+    ) -> napi::Result<std::result::Result<(Outcome, OutcomeDetails), CoreError>> {
+        let plain = |outcome| Ok((outcome, OutcomeDetails::default()));
+        let detailed = |outcome, details| Ok((outcome, details));
+        let sub_reason = |outcome, sub_reason| {
+            Ok((
+                outcome,
+                OutcomeDetails {
+                    sub_reason: Some(sub_reason),
+                    ..OutcomeDetails::default()
+                },
+            ))
         };
-        let verify = match outcome {
-            "verified" => Ok(Outcome::Verified),
-            "canceled" => Ok(Outcome::Canceled),
-            "retries_exhausted" => Ok(Outcome::RetriesExhausted),
-            "device_busy" => Ok(Outcome::DeviceBusy),
-            "not_configured" => Ok(Outcome::NotConfigured),
-            "disabled_by_policy" => Ok(Outcome::DisabledByPolicy),
-            "device_not_present" => Ok(Outcome::DeviceNotPresent),
-            "prompt_still_open" => Ok(Outcome::PromptStillOpen),
+        Ok(match name {
+            "verified" => plain(Outcome::Verified),
+            "canceled" => plain(Outcome::Canceled),
+            "retries_exhausted" => plain(Outcome::RetriesExhausted),
+            "device_busy" => plain(Outcome::DeviceBusy),
+            "not_configured" => plain(Outcome::NotConfigured),
+            "disabled_by_policy" => plain(Outcome::DisabledByPolicy),
+            "device_not_present" => plain(Outcome::DeviceNotPresent),
+            "prompt_still_open" => plain(Outcome::PromptStillOpen),
+            // macOS (MAC-021): the LAError answers with their details.
+            "user_fallback" => detailed(
+                Outcome::Canceled,
+                OutcomeDetails {
+                    user_fallback: true,
+                    ..OutcomeDetails::default()
+                },
+            ),
+            "system_cancel" => detailed(
+                Outcome::Canceled,
+                OutcomeDetails {
+                    canceled_by_system: true,
+                    ..OutcomeDetails::default()
+                },
+            ),
+            "lockout" => detailed(
+                Outcome::RetriesExhausted,
+                OutcomeDetails {
+                    locked_out: Some(true),
+                    ..OutcomeDetails::default()
+                },
+            ),
+            "not_interactive" => sub_reason(Outcome::DeviceNotPresent, SubReason::NoUi),
+            "no_fingerprints" => sub_reason(Outcome::NotConfigured, SubReason::NoFingerprints),
+            "no_password" => sub_reason(Outcome::NotConfigured, SubReason::NoPassword),
+            "keyboard_not_paired" => {
+                sub_reason(Outcome::DeviceNotPresent, SubReason::KeyboardNotPaired)
+            }
             "os_error" => Err(os()),
             "window_destroyed" => Err(CoreError::WindowUnavailable(WindowProblem::Destroyed)),
             "window_minimized" => Err(CoreError::WindowUnavailable(WindowProblem::Minimized)),
@@ -432,13 +603,7 @@ mod mock {
             "unsupported" => Err(CoreError::Unsupported),
             "internal" => Err(CoreError::Internal("scripted internal error".to_owned())),
             other => return Err(invalid("outcome", other)),
-        };
-        MOCK.set_script(MockScript {
-            availability,
-            verify,
-            delay: Duration::from_millis(u64::from(delay_ms)),
-        });
-        Ok(())
+        })
     }
 
     fn invalid(what: &str, value: &str) -> napi::Error {

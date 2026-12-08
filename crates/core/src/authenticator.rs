@@ -1,9 +1,10 @@
 //! The `Authenticator` trait and the handle for a pending verification.
 
-use crate::types::{Availability, CoreError, Verification, VerifyRequest};
+use crate::types::{AvailabilityReport, CoreError, Policy, Verification, VerifyRequest};
 
 /// Receives the result of [`Authenticator::availability`]. Called exactly once.
-pub type AvailabilityCallback = Box<dyn FnOnce(Result<Availability, CoreError>) + Send + 'static>;
+pub type AvailabilityCallback =
+    Box<dyn FnOnce(Result<AvailabilityReport, CoreError>) + Send + 'static>;
 
 /// Receives the result of [`Authenticator::verify`]. Called exactly once, from any thread.
 pub type VerifyCallback = Box<dyn FnOnce(Result<Verification, CoreError>) + Send + 'static>;
@@ -11,8 +12,8 @@ pub type VerifyCallback = Box<dyn FnOnce(Result<Verification, CoreError>) + Send
 /// Asks the OS whether the device owner is present. Implementations never block
 /// the calling thread and never panic; every outcome reaches the callback.
 pub trait Authenticator: Send + Sync + std::fmt::Debug {
-    /// Checks whether a prompt can be shown right now.
-    fn availability(&self, done: AvailabilityCallback);
+    /// Checks whether a prompt can be shown right now with `policy`.
+    fn availability(&self, policy: &Policy, done: AvailabilityCallback);
 
     /// Starts a verification. The callback receives exactly one result: the OS
     /// answer, an error, or [`CoreError::Canceled`] after [`PendingVerification::cancel`].

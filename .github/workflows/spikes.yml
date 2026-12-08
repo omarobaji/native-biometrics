@@ -1,0 +1,57 @@
+name: Spikes · macOS probe
+
+# Builds spikes/macos/la-probe (MAC-007) as one universal binary for the macOS
+# hardware spikes, so the probe needs no Rust or Xcode on the test Mac. Never
+# shows a prompt: runners have no Touch ID, and only `info` and `availability` run.
+on:
+  pull_request:
+    paths:
+      - "spikes/macos/**"
+      - ".github/workflows/spikes.yml"
+  workflow_dispatch:
+
+# Least privilege: nothing by default; each job asks for what it needs.
+permissions: {}
+
+concurrency:
+  group: spikes-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  la-probe:
+    name: macOS · la-probe (universal)
+    runs-on: macos-26
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Installs the toolchain and the Apple targets pinned in rust-toolchain.toml.
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install
+      - name: Build both slices and merge
+        working-directory: spikes/macos/la-probe
+        run: |
+          cargo build --release --locked --target aarch64-apple-darwin
+          cargo build --release --locked --target x86_64-apple-darwin
+          mkdir -p out
+          lipo -create -output out/la-probe \
+            target/aarch64-apple-darwin/release/la-probe \
+            target/x86_64-apple-darwin/release/la-probe
+          codesign -s - --force out/la-probe
+          codesign -v out/la-probe
+          lipo -info out/la-probe
+      - name: Run without a prompt (info, availability)
+        working-directory: spikes/macos/la-probe
+        run: |
+          out/la-probe info
+          out/la-probe availability
+          # The x86_64 slice under Rosetta, where the runner image has it.
+          arch -x86_64 out/la-probe info || echo "Rosetta is not available on this runner; x86_64 slice not run"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: la-probe-universal
+          path: spikes/macos/la-probe/out/la-probe
+          retention-days: 14

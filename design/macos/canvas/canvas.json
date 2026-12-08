@@ -1,0 +1,76 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Flow.dc.html": {
+      "h": 960,
+      "title": "verify() on macOS — threads and cancel",
+      "w": 1280,
+      "x": 1360,
+      "y": 0
+    },
+    "Main.dc.html": {
+      "h": 1480,
+      "title": "Overview — is a clean macOS port feasible?",
+      "w": 1280,
+      "x": 0,
+      "y": 0
+    },
+    "Outcomes.dc.html": {
+      "h": 2120,
+      "title": "LAError → result codes, policies, Windows vs macOS",
+      "w": 1280,
+      "x": 0,
+      "y": 1600
+    },
+    "Scenarios.dc.html": {
+      "h": 2640,
+      "title": "macOS scenarios and limitations",
+      "w": 1280,
+      "x": 1360,
+      "y": 1600
+    },
+    "Ship.dc.html": {
+      "h": 1480,
+      "title": "Build, package, sign, test",
+      "w": 1280,
+      "x": 0,
+      "y": 3840
+    },
+    "Options.dc.html": {
+      "h": 2060,
+      "title": "Options (who decides) and repository layout",
+      "w": 1280,
+      "x": 1360,
+      "y": 4360
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-07T12:45:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "maptitle": {
+      "kind": "title1",
+      "maxW": 2640,
+      "text": "native-biometrics · macOS Touch ID support — design",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Flow.dc.html",
+    "Outcomes.dc.html",
+    "Scenarios.dc.html",
+    "Ship.dc.html",
+    "Options.dc.html"
+  ],
+  "pages": [],
+  "title": "native-biometrics — macOS Touch ID design"
+}

@@ -94,10 +94,10 @@ and on demand).
 
 - [ ] Rules 1–3 above are met.
 - [ ] `npm run check` passes (lint, types, Rust clippy, tests).
-- [ ] If you change what gets published (`files`, `exports`, build outputs): `npm run build:ts && npm run check:package` passes. It lints the package (publint), checks type resolution (are-the-types-wrong) and asserts the exact tarball file list and size budget in `scripts/check-package.mjs`; a new output file needs a deliberate edit to `EXPECTED_FILES` there.
-- [ ] If you change the README's TypeScript examples or the public API: `npm run build:ts && npm run check:readme` passes. It extracts every `ts` block from the README and typechecks it against the built package (`electron` and the app's `vault` are small stubs in `scripts/check-readme-snippets.mjs`). Mark a block that is deliberately not compilable with `<!-- snippet: skip -->` on the line above its fence.
+- [ ] If you change what gets published (`files`, `exports`, build outputs): `npm run build:ts && npm run check:package` passes. It lints the package (publint), checks type resolution (are-the-types-wrong) and asserts the exact tarball file list and size budget in `scripts/check/check-package.mjs`; a new output file needs a deliberate edit to `EXPECTED_FILES` there.
+- [ ] If you change the README's TypeScript examples or the public API: `npm run build:ts && npm run check:readme` passes. It extracts every `ts` block from the README and typechecks it against the built package (`electron` and the app's `vault` are small stubs in `scripts/check/check-readme-snippets.mjs`). Mark a block that is deliberately not compilable with `<!-- snippet: skip -->` on the line above its fence.
 - [ ] If you add or change anything in `examples/`: `npm run build:ts && npm run check:examples` passes. It typechecks the plain Node examples (listed in `examples/tsconfig.plain.json`) and, for each example with its own `package.json`, runs `npm ci --ignore-scripts`, `typecheck` and `build` against the built package. A new example folder must be one or the other, have a README, and every `npm start` / `npm run <script>` its README mentions must exist.
-- [ ] On Windows changes: `npm run check:deps` shows no `vcruntime*`, `msvcp*` or `vccorlib*`.
+- [ ] On Windows changes: `dumpbin /dependents <file>.node | node scripts/check/check-pe.mjs -` shows no `vcruntime*`, `msvcp*` or `vccorlib*` (CI runs it in `binaries.yml`).
 - [ ] Docs updated in the same PR.
 - [ ] Examples still run.
 
