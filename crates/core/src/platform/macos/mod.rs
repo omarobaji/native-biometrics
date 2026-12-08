@@ -1,19 +1,15 @@
 //! macOS backend: Touch ID through LocalAuthentication's `LAContext`.
 //!
-//! `laerror` (the error table) and `la_thread` (the job loop) are plain Rust
-//! and compile on every OS in tests, so Linux CI checks them. The authenticator
-//! comes with MAC-014 to MAC-016 and compiles only on macOS.
+//! `laerror` (the error table and answer mapping), `input` (checks before any
+//! Objective-C call) and `la_thread` (the job loop) are plain Rust and compile
+//! on every OS in tests, so Linux CI checks them. The authenticator (`local_authentication`) makes the Objective-C calls
+//! and compiles only on macOS.
 
-// Until the authenticator uses them (MAC-014, MAC-015), a non-test macOS build
-// sees these modules as unused. Test builds use them, so the expectations apply
-// outside tests only.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the macOS authenticator from MAC-014")
-)]
+mod input;
 mod la_thread;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by the macOS authenticator from MAC-015")
-)]
 mod laerror;
+#[cfg(target_os = "macos")]
+mod local_authentication;
+
+#[cfg(target_os = "macos")]
+pub use local_authentication::MacAuthenticator;

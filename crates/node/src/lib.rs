@@ -359,8 +359,8 @@ mod mock {
     use std::time::Duration;
 
     use native_biometrics_core::{
-        Authenticator, Availability, CoreError, MockAuthenticator, MockScript, OsError, Outcome,
-        WindowProblem,
+        Authenticator, Availability, AvailabilityReport, CoreError, MockAuthenticator, MockScript,
+        OsError, Outcome, OutcomeDetails, WindowProblem,
     };
 
     static MOCK: LazyLock<MockAuthenticator> = LazyLock::new(MockAuthenticator::new);
@@ -440,8 +440,9 @@ mod mock {
             other => return Err(invalid("outcome", other)),
         };
         MOCK.set_script(MockScript {
-            availability,
+            availability: availability.map(AvailabilityReport::basic),
             verify,
+            details: OutcomeDetails::default(),
             delay: Duration::from_millis(u64::from(delay_ms)),
         });
         Ok(())

@@ -7,11 +7,18 @@
 //! documentation, and spike S1 confirmed −1, −2, −3, −8 and −9 on macOS 27
 //! (`docs/device-testing/macos.md`).
 //!
+//! [`verify_answer`] and [`availability_report`] build the answers from it;
+//! the authenticator (`local_authentication.rs`) only makes the Objective-C
+//! calls.
+//!
 //! Only the domain and the code decide. The description is shown to nobody:
 //! macOS gives −2 and −9 the same text ("Authentication canceled.") and calls
 //! the fallback button (−3) "Authentication failure." (S1.5, S1.7, S1.14).
 
-use crate::{Availability, Outcome, OutcomeDetails, SubReason};
+use crate::types::{
+    Availability, AvailabilityReport, BiometryKind, CoreError, OsError, Outcome, OutcomeDetails,
+    SubReason, Verification,
+};
 
 /// The `NSError` domain of every `LAError`.
 pub(crate) const LA_DOMAIN: &str = "com.apple.LocalAuthentication";
@@ -37,6 +44,10 @@ pub(crate) mod code {
     /// The app ended the prompt with `invalidate()`.
     pub(crate) const APP_CANCEL: i64 = -9;
     /// The context was already invalidated.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "named for the table; classified as unknown")
+    )]
     pub(crate) const INVALID_CONTEXT: i64 = -10;
     /// A companion-device policy found no Apple Watch nearby.
     pub(crate) const COMPANION_NOT_AVAILABLE: i64 = -11;
@@ -45,6 +56,10 @@ pub(crate) mod code {
     /// The paired Touch ID keyboard is off or disconnected.
     pub(crate) const BIOMETRY_DISCONNECTED: i64 = -13;
     /// Invalid dimensions were passed to the system UI.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "named for the table; classified as unknown")
+    )]
     pub(crate) const INVALID_DIMENSIONS: i64 = -14;
     /// No user interface is possible (SSH session, launch agent).
     pub(crate) const NOT_INTERACTIVE: i64 = -1004;
@@ -177,6 +192,135 @@ pub(crate) fn classify_availability(domain: &str, code: i64) -> Classified {
         ),
         code::NOT_INTERACTIVE => unavailable(Availability::DeviceNotPresent, Some(SubReason::NoUi)),
         _ => Classified::Unknown,
+    }
+}
+
+/// A LocalAuthentication error, copied out of its `NSError`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct LaError {
+    /// `NSError.domain`.
+    pub(crate) domain: String,
+    /// `NSError.code`.
+    pub(crate) code: i64,
+    /// `NSError.localizedDescription`: for `details` and logs only.
+    pub(crate) message: String,
+}
+
+impl LaError {
+    /// An `unknown` error for the app, with the raw domain, code and message.
+    /// A code outside `i32` (none known) saturates.
+    pub(crate) fn into_core_error(self) -> CoreError {
+        let code =
+            i32::try_from(self.code).unwrap_or(if self.code < 0 { i32::MIN } else { i32::MAX });
+        CoreError::Os(OsError {
+            code,
+            message: self.message,
+            domain: Some(self.domain),
+        })
+    }
+}
+
+/// The caller's result for `evaluatePolicy`'s reply.
+pub(crate) fn verify_answer(
+    success: bool,
+    error: Option<LaError>,
+) -> Result<Verification, CoreError> {
+    // macOS places the dialog itself: never owned (see local_authentication.rs).
+    let answer = |outcome, details| Verification {
+        outcome,
+        owned: false,
+        window_restored: false,
+        owner_in_background: false,
+        details,
+    };
+    if success {
+        return Ok(answer(Outcome::Verified, OutcomeDetails::default()));
+    }
+    let Some(error) = error else {
+        return Err(CoreError::Internal(
+            "Touch ID failed without an error".to_owned(),
+        ));
+    };
+    match classify_verify(&error.domain, error.code) {
+        Classified::Outcome(outcome, details) => Ok(answer(outcome, details)),
+        Classified::Unavailable {
+            availability,
+            sub_reason,
+            locked_out,
+        } => {
+            // classify_verify answers outcomes directly today; kept total so a
+            // future table change cannot drop an answer.
+            let outcome = if locked_out {
+                Outcome::RetriesExhausted
+            } else if availability == Availability::NotConfigured {
+                Outcome::NotConfigured
+            } else {
+                Outcome::DeviceNotPresent
+            };
+            Ok(answer(
+                outcome,
+                OutcomeDetails {
+                    sub_reason,
+                    locked_out: locked_out.then_some(true),
+                    ..OutcomeDetails::default()
+                },
+            ))
+        }
+        Classified::OurCancel => Err(CoreError::Canceled),
+        Classified::Unknown => Err(error.into_core_error()),
+    }
+}
+
+/// The availability report from `canEvaluatePolicy` answers.
+///
+/// - `biometrics`: the biometrics-only policy, always checked (it sets
+///   `biometryType`).
+/// - `touch_id`: `biometryType` was Touch ID after that check.
+/// - `device_owner`: the default policy (Touch ID or the Mac password), checked
+///   only when the password is allowed; `None` for a biometrics-only request.
+///
+/// With the password allowed, the default policy decides: a locked Touch ID
+/// or a MacBook closed on an external display still leaves the Mac password,
+/// so the app can prompt, and the report says Touch ID is not usable
+/// (`biometry: None`, `locked_out`).
+pub(crate) fn availability_report(
+    biometrics: Result<(), LaError>,
+    touch_id: bool,
+    device_owner: Option<Result<(), LaError>>,
+) -> Result<AvailabilityReport, CoreError> {
+    let biometry = if biometrics.is_ok() && touch_id {
+        BiometryKind::TouchId
+    } else {
+        BiometryKind::None
+    };
+    let biometrics_locked_out = biometrics.as_ref().err().is_some_and(|error| {
+        matches!(
+            classify_availability(&error.domain, error.code),
+            Classified::Unavailable {
+                locked_out: true,
+                ..
+            }
+        )
+    });
+    let report = |availability, sub_reason, locked_out| AvailabilityReport {
+        availability,
+        biometry,
+        biometrics_only_supported: true,
+        sub_reason,
+        locked_out,
+    };
+    match device_owner.unwrap_or(biometrics) {
+        Ok(()) => Ok(report(Availability::Available, None, biometrics_locked_out)),
+        Err(error) => match classify_availability(&error.domain, error.code) {
+            Classified::Unavailable {
+                availability,
+                sub_reason,
+                locked_out,
+            } => Ok(report(availability, sub_reason, locked_out)),
+            Classified::Outcome(..) | Classified::OurCancel | Classified::Unknown => {
+                Err(error.into_core_error())
+            }
+        },
     }
 }
 
@@ -441,6 +585,136 @@ mod tests {
         for code in [-1, -2, -3, -4, -9] {
             assert_eq!(availability(code), Classified::Unknown, "{code}");
         }
+    }
+
+    fn la(code: i64) -> LaError {
+        LaError {
+            domain: LA_DOMAIN.to_owned(),
+            code,
+            message: format!("LAError {code}"),
+        }
+    }
+
+    #[test]
+    fn verify_success_is_verified_and_never_owned() {
+        let answer = verify_answer(true, None).unwrap();
+        assert_eq!(answer.outcome, Outcome::Verified);
+        assert!(!answer.owned && !answer.window_restored && !answer.owner_in_background);
+        assert_eq!(answer.details, OutcomeDetails::default());
+    }
+
+    #[test]
+    fn verify_failures_carry_outcome_and_details() {
+        // "Use Password…" in a biometrics-only vault unlock.
+        let answer = verify_answer(false, Some(la(-3))).unwrap();
+        assert_eq!(answer.outcome, Outcome::Canceled);
+        assert!(answer.details.user_fallback);
+        // Touch ID locked after repeated wrong fingers.
+        let answer = verify_answer(false, Some(la(-8))).unwrap();
+        assert_eq!(answer.outcome, Outcome::RetriesExhausted);
+        assert_eq!(answer.details.locked_out, Some(true));
+    }
+
+    #[test]
+    fn verify_our_cancel_is_canceled() {
+        assert_eq!(verify_answer(false, Some(la(-9))), Err(CoreError::Canceled));
+    }
+
+    #[test]
+    fn verify_unknown_keeps_domain_code_and_message() {
+        // A code from a newer macOS reaches the app's error report raw.
+        let error = LaError {
+            domain: LA_DOMAIN.to_owned(),
+            code: -1009,
+            message: "Something new.".to_owned(),
+        };
+        assert_eq!(
+            verify_answer(false, Some(error)),
+            Err(CoreError::Os(OsError {
+                code: -1009,
+                message: "Something new.".to_owned(),
+                domain: Some(LA_DOMAIN.to_owned()),
+            }))
+        );
+    }
+
+    #[test]
+    fn verify_failure_without_error_is_internal() {
+        assert!(matches!(
+            verify_answer(false, None),
+            Err(CoreError::Internal(_))
+        ));
+    }
+
+    #[test]
+    fn out_of_range_codes_saturate() {
+        for (code, expected) in [(i64::MIN, i32::MIN), (i64::MAX, i32::MAX), (-10, -10)] {
+            let CoreError::Os(os) = la(code).into_core_error() else {
+                panic!("not an OS error");
+            };
+            assert_eq!(os.code, expected);
+        }
+    }
+
+    #[test]
+    fn availability_touch_id_ready() {
+        let report = availability_report(Ok(()), true, Some(Ok(()))).unwrap();
+        assert_eq!(report.availability, Availability::Available);
+        assert_eq!(report.biometry, BiometryKind::TouchId);
+        assert!(report.biometrics_only_supported);
+        assert!(!report.locked_out);
+    }
+
+    #[test]
+    fn availability_lockout_with_password_is_available_and_locked() {
+        // After S1.9: the Mac password still works, Touch ID doesn't.
+        let report = availability_report(Err(la(-8)), true, Some(Ok(()))).unwrap();
+        assert_eq!(report.availability, Availability::Available);
+        assert_eq!(report.biometry, BiometryKind::None);
+        assert!(report.locked_out);
+    }
+
+    #[test]
+    fn availability_lockout_biometrics_only_is_locked() {
+        let report = availability_report(Err(la(-8)), true, None).unwrap();
+        assert_eq!(report.availability, Availability::DeviceNotPresent);
+        assert!(report.locked_out);
+    }
+
+    #[test]
+    fn availability_clamshell_with_password_is_available_without_touch_id() {
+        // MacBook closed on an external display: the password still works.
+        let report = availability_report(Err(la(-6)), true, Some(Ok(()))).unwrap();
+        assert_eq!(report.availability, Availability::Available);
+        assert_eq!(report.biometry, BiometryKind::None);
+        assert!(!report.locked_out);
+    }
+
+    #[test]
+    fn availability_no_fingerprints_biometrics_only() {
+        let report = availability_report(Err(la(-7)), true, None).unwrap();
+        assert_eq!(report.availability, Availability::NotConfigured);
+        assert_eq!(report.sub_reason, Some(SubReason::NoFingerprints));
+    }
+
+    #[test]
+    fn availability_over_ssh_is_no_ui() {
+        let report = availability_report(Err(la(-1004)), false, Some(Err(la(-1004)))).unwrap();
+        assert_eq!(report.availability, Availability::DeviceNotPresent);
+        assert_eq!(report.sub_reason, Some(SubReason::NoUi));
+    }
+
+    #[test]
+    fn availability_not_touch_id_hardware_reports_no_biometry() {
+        // biometryType other than Touch ID (none known on a Mac today).
+        let report = availability_report(Ok(()), false, Some(Ok(()))).unwrap();
+        assert_eq!(report.biometry, BiometryKind::None);
+    }
+
+    #[test]
+    fn availability_unknown_error_is_an_os_error() {
+        let result = availability_report(Err(la(-2)), true, Some(Err(la(-2))));
+        assert!(matches!(result, Err(CoreError::Os(ref os)) if os.code == -2));
     }
 
     proptest! {

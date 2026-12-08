@@ -15,6 +15,8 @@ mod unsupported;
 #[cfg(any(windows, test))]
 mod windows;
 
+#[cfg(target_os = "macos")]
+pub use macos::MacAuthenticator;
 pub use unsupported::UnsupportedAuthenticator;
 #[cfg(windows)]
 pub use windows::WindowsAuthenticator;
@@ -25,7 +27,11 @@ pub(crate) fn system_authenticator() -> Arc<dyn Authenticator> {
     {
         Arc::new(WindowsAuthenticator::new())
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        Arc::new(MacAuthenticator::new())
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         Arc::new(UnsupportedAuthenticator)
     }

@@ -114,7 +114,7 @@ The binary loads **on the first call**, never at import.
 - JS calls never block. `crates/node` starts the OS call and returns `{ id, result }` immediately; `result` is a promise created with `env.create_deferred()` and resolved from whichever thread the OS answers on. It always resolves with a plain object (`{ ok, outcome | error }`); OS errors never reject.
 - **Windows:** every WinRT call (start, cancel) runs on one dedicated thread initialised with `RoInitialize(RO_INIT_MULTITHREADED)`, never on the caller's thread (Electron's main thread is a Chromium-owned single-threaded apartment). Completion arrives on a WinRT thread-pool thread through `IAsyncOperation::when` and is delivered **exactly once** (`Completion` in `crates/core`), whatever races with it (OS answer, cancel, environment shutdown).
 - **Environment shutdown:** each Node-API environment that starts a prompt registers a cleanup hook; on Electron reload or worker exit its pending prompts are canceled, so no result is delivered into a dead environment.
-- **macOS:** `LAContext.evaluatePolicy` replies on a background queue; same promise path.
+- **macOS:** every `LAContext` call (create, `canEvaluatePolicy`, `evaluatePolicy`, `invalidate`) runs on one dedicated thread, `native-biometrics-la`, inside an autorelease pool; contexts never leave it (the bindings don't mark `LAContext` as `Send`). `evaluatePolicy` replies on a LocalAuthentication queue; the reply runs inside `catch_unwind`, is delivered exactly once through the same `Completion`, and posts a job that drops the context on its own thread. Cancel posts `invalidate()` behind the job that opened the prompt, so it can't miss a prompt that is about to open.
 - **Timeout and abort** live in TypeScript. On either, TS calls the native `cancel(id)`, which delivers `canceled` immediately and asks the WinRT thread to call `IAsyncInfo::Cancel` (macOS: `LAContext.invalidate()`, v1); TS resolves `timeout` / `aborted`. A late OS reply after that is ignored and logged at debug (`prompt.late_reply`). There is no default timeout: Windows ignores the cancel and keeps its dialog open (decision 0018, §10).
 - **Drivers:** the client (policy: validation, single flight, timeout, abort, messages, logging) sits on a small `Driver` interface. `InProcessDriver` (isolation `"none"`), `ProcessDriver` (`"process"`) and the test mock implement it, so every mode behaves identically.
 - **Single flight:** one prompt per client at a time. A second `verify()` while one is open resolves `already_in_progress`.
@@ -156,9 +156,11 @@ Windows Hello through WinRT `UserConsentVerifier`, owned by the app's window thr
 
 ## 11. macOS specifics
 
-- `LAContext` with `deviceOwnerAuthenticationWithBiometrics`, or `deviceOwnerAuthentication` to allow the Mac password as fallback.
-- The system places the sheet; there is no owner-window parameter.
-- Lockout (`biometryLockout`) maps to `retries_exhausted`; no enrolled fingers maps to `not_configured`.
+- `LAContext` with `deviceOwnerAuthenticationWithBiometrics` (`allowDevicePassword: false`), or `deviceOwnerAuthentication` to allow the Mac password as fallback (the default). Code: `crates/core/src/platform/macos/` (`local_authentication.rs` makes the Objective-C calls; `laerror.rs` maps every answer and is tested on every OS).
+- The system places the dialog, centred on screen; there is no owner-window parameter, so `owner` is ignored and every answer says `owned: false`.
+- `invalidate()` really closes the dialog (spike S1.14), so timeout and abort end the prompt; there is no `prompt_still_open` on macOS.
+- The dialog names the executable that calls LocalAuthentication and uses its app bundle's icon (spikes S2.1, S2.3); the package cannot set either.
+- Error mapping: `docs/plans/MACOS.md` §Error contract. Lockout (`biometryLockout`) maps to `retries_exhausted` with `lockedOut: true`; no enrolled fingers maps to `not_configured` / `no_fingerprints`.
 
 ## 12. Build and release (planned; profile and toolchain in place since Phase 0)
 
