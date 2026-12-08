@@ -13,6 +13,10 @@ on:
 # Least privilege: nothing by default; each job asks for what it needs.
 permissions: {}
 
+concurrency:
+  group: spikes-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   la-probe:
     name: macOS · la-probe (universal)
