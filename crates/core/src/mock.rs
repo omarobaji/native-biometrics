@@ -8,7 +8,10 @@ use crate::authenticator::{
     Authenticator, AvailabilityCallback, PendingVerification, VerifyCallback,
 };
 use crate::completion::Completion;
-use crate::types::{Availability, CoreError, Outcome, Verification, VerifyRequest};
+use crate::types::{
+    Availability, AvailabilityReport, CoreError, Outcome, OutcomeDetails, Policy, Verification,
+    VerifyRequest,
+};
 
 /// What the mock answers next.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -75,8 +78,8 @@ impl MockAuthenticator {
 }
 
 impl Authenticator for MockAuthenticator {
-    fn availability(&self, done: AvailabilityCallback) {
-        done(self.script().availability);
+    fn availability(&self, _policy: &Policy, done: AvailabilityCallback) {
+        done(self.script().availability.map(AvailabilityReport::basic));
     }
 
     fn verify(&self, request: VerifyRequest, done: VerifyCallback) -> PendingVerification {
@@ -88,6 +91,7 @@ impl Authenticator for MockAuthenticator {
             owned,
             window_restored: false,
             owner_in_background: false,
+            details: OutcomeDetails::default(),
         });
 
         if script.delay.is_zero() {
@@ -138,6 +142,7 @@ mod tests {
             owner: owner.and_then(WindowHandle::new),
             message: "Unlock your workspace".into(),
             if_hidden: HiddenWindowPolicy::Restore,
+            policy: Policy::default(),
         }
     }
 
@@ -201,6 +206,7 @@ mod tests {
         let err = CoreError::Os(OsError {
             code: 0x8007_0005_u32.cast_signed(),
             message: "Access is denied.".into(),
+            domain: None,
         });
         mock.set_script(MockScript {
             verify: Err(err.clone()),

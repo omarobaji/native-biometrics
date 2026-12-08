@@ -23,8 +23,9 @@ pub use platform::UnsupportedAuthenticator;
 #[cfg(windows)]
 pub use platform::WindowsAuthenticator;
 pub use types::{
-    Availability, CoreError, HiddenWindowPolicy, OsError, Outcome, Verification, VerifyRequest,
-    WindowHandle, WindowProblem,
+    Availability, AvailabilityReport, BiometryKind, CoreError, HiddenWindowPolicy, OsError,
+    Outcome, OutcomeDetails, Policy, SubReason, Verification, VerifyRequest, WindowHandle,
+    WindowProblem,
 };
 
 /// How this copy of the crate was built.
@@ -84,7 +85,11 @@ mod tests {
     #[test]
     fn other_platforms_are_unsupported() {
         let (tx, rx) = std::sync::mpsc::channel();
-        system_authenticator().availability(Box::new(move |r| tx.send(r).unwrap()));
-        assert_eq!(rx.recv().unwrap(), Ok(Availability::Unsupported));
+        system_authenticator()
+            .availability(&Policy::default(), Box::new(move |r| tx.send(r).unwrap()));
+        assert_eq!(
+            rx.recv().unwrap(),
+            Ok(AvailabilityReport::basic(Availability::Unsupported))
+        );
     }
 }

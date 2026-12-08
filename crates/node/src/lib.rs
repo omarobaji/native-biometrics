@@ -19,8 +19,8 @@ use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use napi::bindgen_prelude::{Env, JsObjectValue, Object, Result};
 use napi_derive::napi;
 use native_biometrics_core::{
-    Authenticator, Availability, CoreError, HiddenWindowPolicy, PendingVerification, Verification,
-    VerifyRequest, WindowHandle,
+    Authenticator, Availability, CoreError, HiddenWindowPolicy, PendingVerification, Policy,
+    Verification, VerifyRequest, WindowHandle,
 };
 
 /// Build facts about the loaded binary, for `self-check` and support logs.
@@ -102,17 +102,21 @@ pub fn native_info() -> NativeInfo {
 #[napi(catch_unwind, ts_return_type = "Promise<NativeAvailabilityResult>")]
 pub fn availability(env: &Env) -> Result<Object<'_>> {
     let (deferred, promise) = env.create_deferred()?;
-    authenticator().availability(Box::new(move |result| {
-        let value = match result {
-            Ok(availability) => availability_ok(availability),
-            Err(error) => NativeAvailabilityResult {
-                ok: false,
-                availability: None,
-                error: Some(to_native_error(&error)),
-            },
-        };
-        deferred.resolve(move |_| Ok(value));
-    }));
+    // MAC-020 passes the TS layer's policy; until then the default (password allowed).
+    authenticator().availability(
+        &Policy::default(),
+        Box::new(move |result| {
+            let value = match result {
+                Ok(report) => availability_ok(report.availability),
+                Err(error) => NativeAvailabilityResult {
+                    ok: false,
+                    availability: None,
+                    error: Some(to_native_error(&error)),
+                },
+            };
+            deferred.resolve(move |_| Ok(value));
+        }),
+    );
     Ok(promise)
 }
 
@@ -145,6 +149,7 @@ pub fn start_verify(
         owner,
         message,
         if_hidden,
+        policy: Policy::default(),
     };
 
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
@@ -404,6 +409,7 @@ mod mock {
             CoreError::Os(OsError {
                 code: hresult.unwrap_or(-2_147_467_259), // 0x80004005 E_FAIL
                 message: os_message.clone().unwrap_or_default(),
+                domain: None,
             })
         };
         let availability = match availability {
