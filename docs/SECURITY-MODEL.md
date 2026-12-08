@@ -54,21 +54,31 @@ user, or modify your app, is outside what it defends against.
 | Another local person without the owner's session | Not applicable | They cannot run code as the user; the OS session is the boundary. |
 | Malware or an attacker running as the same user | **No** | Can skip the check, patch your app, or read data your app already decrypted. |
 | Tampered JavaScript in your app (supply chain in your own dependencies) | **No** | Same as above. |
-| A web page or renderer calling the main process through IPC | Yes | The Electron helper accepts only `webContents` for which your `isTrustedSender` returns true. See the limits below. |
+| A web page or renderer calling the main process through IPC | Yes | The Electron helper accepts only `webContents` for which your `isTrustedSender` returns true. See the review below. |
 | `reason` text or secrets appearing in logs or errors | Yes | Not logged by default; `reason` length only (`prompt.long_reason`). Operating-system error text is passed through as the OS gave it. |
 | Replaced or tampered package or binary | Yes | Binaries are built only in CI from tagged commits; npm provenance and `SHA256SUMS` let you check them. Not code-signed yet. |
 | Antivirus quarantining the binary | Out of scope | Reported as `load_blocked`; see [ERRORS.md](ERRORS.md). |
 | Spoofing the Windows Hello dialog | Not assessed | Not reviewed; do not rely on the dialog's look as a security property. |
 
-## Electron helper: current limits
+## Electron helper: review (EL3)
 
-The helper (`native-biometrics/electron`) checks the **sender `webContents`**
-with the function you pass. It does not check which frame inside that
-`webContents` sent the message, so a trusted window that embeds untrusted
-frames needs your own policy in `isTrustedSender` (for example, keep untrusted
-content out of that window). A full review of the helpers and the preload is
-tracked as backlog item EL3 and has not been done; until then, treat this
-section as the known limits, not as a clean bill of health.
+Reviewed from the source and covered by tests in
+`test/electron-security.test.ts`, `test/preload-unit.test.ts` and
+`test/preload-sandbox.test.ts`. This is a code review of the helper, not an
+audit of your app.
+
+| Property | State |
+|---|---|
+| Channels | Three, namespaced (`native-biometrics:is-available`, `:verify`, `:cancel`), all `ipcMain.handle`; nothing is sent to the renderer unprompted. |
+| Sender | `isTrustedSender(webContents, senderFrame)` runs first on every channel. A callback that throws counts as "not trusted" and the renderer sees only `Request refused.` |
+| Frame | The helper does **not** decide which frames are allowed; it passes Electron's `event.senderFrame` as the second argument (`undefined` when Electron gives none). A window that can show other content should check `frame.parent === null` and the frame's `url` in that callback. |
+| Arguments | `reason` and `timeoutMs` are validated in the main process and answered, not thrown. Extra fields (a window handle, a signal) are ignored; the window always comes from the sender. |
+| Renderer output | Only `{ ok, code, message }`. If your `onVerified` throws, the renderer gets `unknown` with a fixed message, never your error text. `onFailed` receives the full error in the main process. |
+| Logs | `reason` is not logged (length only). |
+| Sandbox | The built preload needs only `require("electron")` and runs in a sandboxed context (`preload-sandbox.test.ts`). It does not need `nodeIntegration`; it is meant for `contextIsolation: true`. |
+
+Not covered here: running inside real Electron with those `webPreferences`
+(needs Windows and the device tests), and your own `isTrustedSender` policy.
 
 ## What key-bound mode would add (not shipped)
 
