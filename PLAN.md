@@ -415,6 +415,7 @@ The macOS work has its own plan and runbook; they replace the task list that was
 - **Tickets:** [`docs/plans/MACOS-RUNBOOK.md`](docs/plans/MACOS-RUNBOOK.md): MAC-001 to MAC-052, one PR each, ticked there.
 - **Design:** [`design/macos/`](design/macos/README.md). **Competitors:** [`docs/research/COMPETITIVE.md`](docs/research/COMPETITIVE.md).
 - **Decisions:** 0022 (macOS platform, release placement), 0023 (repository layout v2). **Feature:** `local/features/0004-macos-touch-id.md`.
+- **Progress:** MAC-001 to MAC-006 done (PR #21); MAC-007 (spike probe) in progress; MAC-008/009 need the Mac. Live status: the runbook's Progress section.
 - **Releases (0022, D-M12):** option layers in `0.2.0` with Phase 10; macOS as `0.3.0-beta.N` on `next` once `0.1.0` and `0.2.0` are on `latest`; then `1.0.0`.
 
 ### 11.3 1.0 criteria

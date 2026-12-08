@@ -6,4 +6,6 @@ Throwaway experiments that answer design questions on real hardware before clean
 - Each spike records its results in the journal and in the experiment table in PLAN.md §1.2.
 - Delete a spike once its findings are captured in a decision record or in the real implementation.
 
-Planned: `spikes/windows-hello/` (napi-rs crate calling `UserConsentVerifier` and `IUserConsentVerifierInterop`) and `spikes/electron/` (a tiny app passing `getNativeWindowHandle()`).
+- `macos/`: the Touch ID probe `la-probe` and the step-by-step guide for spikes S1–S8 (MAC-007; `macos/README.md`). Built by `.github/workflows/spikes.yml`.
+
+The Windows spikes planned here (`spikes/windows-hello/`, `spikes/electron/`) were answered on the real implementation instead (decision 0016, `docs/device-testing/windows.md`).

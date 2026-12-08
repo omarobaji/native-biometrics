@@ -9,7 +9,7 @@ Clean macOS support is feasible and mostly additive: one new `MacAuthenticator` 
 - **Why it fits:** LocalAuthentication is asynchronous and callback-based, like the WinRT path. The client, single flight, timeouts, isolation modes, Electron helpers and mock all sit above the trait and keep working.
 - **Where macOS is better:** `LAContext.invalidate()` closes an open prompt, so `timeout` and `aborted` really end the dialog and `prompt_still_open` never happens on a Mac.
 - **What code cannot fix:** there is no owner-window parameter (the system places the dialog); no hosted or cloud Mac has a Touch ID sensor; and key-bound secrets (v1.x) need keychain entitlements that only a signed app with a provisioning profile has.
-- **Biggest prerequisite:** a Mac with Touch ID on your desk. CI can build and gate the binary, but eight hardware spikes (S1–S8) decide details before the code depends on them; S1–S3 gate the Rust core.
+- **Biggest prerequisite:** a Mac with Touch ID on your desk. CI can build and gate the binary, but eight hardware spikes (S1–S8) decide details before the code depends on them; S1–S2 gate the Rust core (S3 runs after the binding exists, MAC-020).
 - **Effort:** about 60–85 hours to a releasable macOS build, against the 30–45 hours PLAN.md Phase 11 estimates today; the difference is spikes, the universal package and platform-aware docs.
 
 Design (six boards: overview, runtime flow, error mapping, scenarios, shipping, options and repo layout): [`design/macos/`](../../design/macos/README.md). Open the static snapshots in `design/macos/snapshots/` in any browser. Ticket-level steps: [`MACOS-RUNBOOK.md`](MACOS-RUNBOOK.md). How this compares to Electron's built-in Touch ID and every other package: [`docs/research/COMPETITIVE.md`](../research/COMPETITIVE.md).
@@ -354,7 +354,7 @@ Nine steps, M0–M8, replace the task list of PLAN.md Phase 11. Hardware spikes 
 
 ```mermaid
 flowchart LR
-  M0["M0 Decisions, restructure<br/>6–9 h"] --> M1["M1 Hardware spikes<br/>8–10 h · gate: S1–S3"]
+  M0["M0 Decisions, restructure<br/>6–9 h"] --> M1["M1 Hardware spikes<br/>8–10 h · gate: S1–S2"]
   M1 --> M2["M2 Rust core<br/>12–16 h"] --> M3["M3 Bindings, build<br/>5–7 h"]
   M3 --> M4["M4 TypeScript<br/>10–15 h"] --> M5["M5 Electron<br/>3–5 h"] --> M7["M7 Device matrix<br/>6–10 h"] --> M8["M8 Docs, 1.0<br/>2–3 h"]
   M6["M6 CI, packaging, release<br/>8–10 h, alongside M4–M5"] --> M7
@@ -378,7 +378,7 @@ M1's spikes gate the Rust core; CI and release work (M6) runs alongside the Type
 - [ ] Throwaway probe in `spikes/macos/la-probe/` (Rust binary on `objc2-local-authentication`, plus a Node script loading a debug build) to run S1–S8 (next section).
 - [ ] Results table in `docs/device-testing/macos.md` (after the 0023 restructure), journal entry per session.
 
-**Exit gate:** S1 (codes and messages) and S2–S3 (CLI and helper attribution) answered; anything that contradicts this plan gets a decision record before M2.
+**Exit gate:** S1 (codes and messages) and S2 (CLI attribution) answered; anything that contradicts this plan gets a decision record before M2. S3 (helper attribution) needs the real binding and runs after MAC-020; it decides D-M7 only.
 
 ### M2 · Rust core (12–16 h)
 
