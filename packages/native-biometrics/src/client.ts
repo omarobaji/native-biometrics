@@ -11,7 +11,7 @@ import type { BiometricError } from "./errors.js";
 import { ProcessDriver } from "./isolation/process-driver.js";
 import { SafeLogger } from "./logger.js";
 import { errorFor, errorFromJSON, osError, unsupportedOptionError } from "./make-error.js";
-import type { NativeVerifyResult } from "./native.js";
+import type { NativePolicy, NativeVerifyResult } from "./native.js";
 import {
   checkConfigConsistency,
   clientOptionsView,
@@ -137,7 +137,10 @@ export class Client implements BiometricsClient {
       return result;
     }
     try {
-      const answer = await withTimeout(this.driver().availability(), AVAILABILITY_TIMEOUT_MS);
+      const answer = await withTimeout(
+        this.driver().availability({ allowDevicePassword: policy.allowDevicePassword }),
+        AVAILABILITY_TIMEOUT_MS,
+      );
       result =
         answer === "timeout"
           ? {
@@ -255,7 +258,12 @@ export class Client implements BiometricsClient {
 
     const started = Date.now();
     const driver = this.driver();
-    const { id, result } = driver.startVerify(owner.handle, options.reason, options.ifWindowHidden);
+    const { id, result } = driver.startVerify(
+      owner.handle,
+      options.reason,
+      options.ifWindowHidden,
+      nativePolicy(options, this.#platform),
+    );
     this.#logger.info({
       event: "prompt.start",
       owned: owner.handle !== null,
@@ -549,4 +557,18 @@ async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | "tim
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * The policy the native call receives. Button titles exist only in the macOS
+ * dialog, so other platforms get just `allowDevicePassword` (the client has
+ * already refused or warned about it where the OS can't honour it).
+ */
+export function nativePolicy(options: NormalizedVerifyOptions, platform: string): NativePolicy {
+  const policy: NativePolicy = { allowDevicePassword: options.allowDevicePassword };
+  if (platform === "darwin") {
+    if (options.fallbackTitle !== undefined) policy.fallbackTitle = options.fallbackTitle;
+    if (options.cancelTitle !== undefined) policy.cancelTitle = options.cancelTitle;
+  }
+  return policy;
 }

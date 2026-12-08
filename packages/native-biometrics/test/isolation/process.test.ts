@@ -17,6 +17,9 @@ import {
 import type { ParentMessage } from "../../src/isolation/protocol.js";
 import { SafeLogger } from "../../src/logger.js";
 
+/** The default policy: Touch ID or the device password. */
+const POLICY = { allowDevicePassword: true } as const;
+
 const config = { isolation: "process" as const, logger: undefined, helperStartupTimeoutMs: 200 };
 
 /** A scripted helper. `behaviour` decides how it reacts to each message. */
@@ -187,7 +190,7 @@ describe("ProcessDriver", () => {
       },
     });
     const driver = new ProcessDriver(config, logger, spawner, "/fake");
-    await expect(driver.availability()).resolves.toEqual({
+    await expect(driver.availability(POLICY)).resolves.toEqual({
       ok: true,
       availability: "not_configured",
     });
@@ -207,7 +210,7 @@ describe("ProcessDriver", () => {
   it("cancel is forwarded to the helper with the verify id", async () => {
     const { spawner, helpers } = fakeHelper({ onMessage: () => {} });
     const driver = new ProcessDriver(config, new SafeLogger(undefined), spawner, "/fake");
-    const { id, result } = driver.startVerify(null, "x", "restore");
+    const { id, result } = driver.startVerify(null, "x", "restore", POLICY);
     await new Promise((r) => setTimeout(r, 30));
     driver.cancel(id);
     expect(helpers[0]?.sent.at(-1)).toMatchObject({ type: "cancel", payload: { verifyId: id } });
@@ -288,7 +291,7 @@ describe("ProcessDriver robustness (TS5)", () => {
   it("double cancel sends two cancel messages and the verify still resolves exactly once", async () => {
     const { spawner, helpers } = fakeHelper({ onMessage: () => {} });
     const driver = new ProcessDriver(config, new SafeLogger(undefined), spawner, "/fake");
-    const { id, result } = driver.startVerify(null, "x", "restore");
+    const { id, result } = driver.startVerify(null, "x", "restore", POLICY);
     await new Promise((r) => setTimeout(r, 30));
     driver.cancel(id);
     driver.cancel(id);

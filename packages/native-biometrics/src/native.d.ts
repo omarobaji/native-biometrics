@@ -7,7 +7,7 @@
  * # Errors
  * Only if Node-API itself fails to create the promise.
  */
-export declare function availability(): Promise<NativeAvailabilityResult>
+export declare function availability(policy: NativePolicy): Promise<NativeAvailabilityResult>
 
 /**
  * Cancels a pending verification. Returns `true` if it was still pending (its
@@ -20,6 +20,14 @@ export interface NativeAvailabilityResult {
   ok: boolean
   /** `available` | `not_configured` | `disabled_by_policy` | `device_not_present` | `device_busy` | `unsupported_platform`. */
   availability?: string
+  /** `none` | `touch_id` | `windows_hello`: the biometric method the OS would offer. */
+  biometryType?: string
+  /** `false` where the OS can't restrict a prompt to biometrics (Windows Hello always offers the PIN). */
+  biometricsOnlySupported?: boolean
+  /** macOS: `no_fingerprints` | `no_password` | `keyboard_not_paired` | `keyboard_disconnected` | `no_ui`. */
+  subReason?: string
+  /** Touch ID is locked until the Mac password is used. */
+  lockedOut?: boolean
   error?: NativeError
 }
 
@@ -27,9 +35,13 @@ export interface NativeAvailabilityResult {
 export interface NativeError {
   /** `os` | `window_unavailable` | `unsupported` | `canceled` | `internal`. */
   kind: string
-  /** `os`: the HRESULT (Windows) or `LAError` code (macOS). */
+  /** `os`, Windows: the HRESULT (also in `osCode`). */
   hresult?: number
-  /** `os`: the OS's message for `hresult`. */
+  /** `os`: the OS error code (HRESULT on Windows, `LAError` code on macOS). */
+  osCode?: number
+  /** `os`, macOS: the `NSError` domain (`com.apple.LocalAuthentication`). */
+  osDomain?: string
+  /** `os`: the OS's message for the code. */
   osMessage?: string
   /** `window_unavailable`: `destroyed` | `minimized` | `hidden`. */
   windowProblem?: string
@@ -54,6 +66,22 @@ export interface NativeInfo {
   mock: boolean
 }
 
+/**
+ * How the OS may confirm the user. Resolved by the TypeScript layer from
+ * `defaults`, `platforms` and the call (option layers, decision 0022).
+ */
+export interface NativePolicy {
+  /**
+   * `false`: biometrics only (macOS). Windows Hello always offers the PIN;
+   * the TypeScript layer refuses `false` there before calling.
+   */
+  allowDevicePassword: boolean
+  /** macOS fallback button title; `""` hides the button. Ignored on Windows. */
+  fallbackTitle?: string
+  /** macOS cancel button title. Ignored on Windows. */
+  cancelTitle?: string
+}
+
 /** Result of a verification. `ok: true` means the OS answered (`outcome`), not that it verified. */
 export interface NativeVerifyResult {
   ok: boolean
@@ -65,6 +93,14 @@ export interface NativeVerifyResult {
   windowRestored?: boolean
   /** The owner window was not in the foreground: the dialog opened behind the active window. */
   ownerInBackground?: boolean
+  /** macOS: a more precise cause for `not_configured` / `device_not_present` (see `NativeAvailabilityResult`). */
+  subReason?: string
+  /** macOS: `canceled` because the user chose the password button in biometrics-only mode. */
+  userFallback?: boolean
+  /** macOS: `canceled` by the system (screen locked, user switched), not by the user. */
+  canceledBySystem?: boolean
+  /** macOS, `retries_exhausted`: whether Touch ID is now locked until the password is used. */
+  lockedOut?: boolean
   error?: NativeError
 }
 
@@ -74,10 +110,10 @@ export interface NativeVerifyResult {
  *
  * `owner` is the window handle as a decimal string (the TS layer converts
  * `BrowserWindow.getNativeWindowHandle()` / `bigint`), or `null` for unowned.
- * `ifHidden` is `restore` | `fail` | `unowned`. Invalid arguments throw:
- * the TS layer validates first, so reaching that is a bug.
+ * `ifHidden` is `restore` | `fail` | `unowned`; `policy` as for `availability()`.
+ * Invalid arguments throw: the TS layer validates first, so reaching that is a bug.
  *
  * # Errors
  * Invalid `owner` or `ifHidden`, or a Node-API failure creating the result.
  */
-export declare function startVerify(owner: string | undefined | null, message: string, ifHidden: string): { id: number; result: Promise<NativeVerifyResult> }
+export declare function startVerify(owner: string | undefined | null, message: string, ifHidden: string, policy: NativePolicy): { id: number; result: Promise<NativeVerifyResult> }

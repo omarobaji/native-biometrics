@@ -18,6 +18,7 @@ function fakes(options: { usePort?: boolean } = {}) {
   const exits: number[] = [];
   const cancels: number[] = [];
   const driverCalls: string[] = [];
+  const policies: unknown[] = [];
   let resolveVerify: ((a: DriverVerify) => void) | undefined;
 
   const proc: HelperProcess = {
@@ -31,13 +32,19 @@ function fakes(options: { usePort?: boolean } = {}) {
   };
   const driver = {
     load: () => void driverCalls.push("load"),
-    availability: async () => ({ ok: true as const, availability: "available" }),
-    startVerify: () => ({
-      id: 9,
-      result: new Promise<DriverVerify>((resolve) => {
-        resolveVerify = resolve;
-      }),
-    }),
+    availability: async (policy: unknown) => {
+      policies.push(policy);
+      return { ok: true as const, availability: "available" };
+    },
+    startVerify: (_owner: unknown, _message: unknown, _ifHidden: unknown, policy: unknown) => {
+      policies.push(policy);
+      return {
+        id: 9,
+        result: new Promise<DriverVerify>((resolve) => {
+          resolveVerify = resolve;
+        }),
+      };
+    },
     cancel: (id: number) => void cancels.push(id),
     info: async () => ({ loaded: true }),
   } as unknown as HelperEnvironment["driver"];
@@ -63,10 +70,14 @@ function fakes(options: { usePort?: boolean } = {}) {
     exits,
     cancels,
     driverCalls,
+    policies,
     answerVerify: (a: DriverVerify) => resolveVerify?.(a),
     portListener: () => portListener,
   };
 }
+
+/** The default policy: Touch ID or the device password. */
+const POLICY = { allowDevicePassword: true };
 
 describe("startHelper", () => {
   it("loads the binary, then reports ready with its pid", () => {
@@ -79,7 +90,7 @@ describe("startHelper", () => {
   it("answers availability and info with the request id", async () => {
     const f = fakes();
     const helper = startHelper(f.env);
-    await helper.handle({ v: 1, id: 1, type: "availability" });
+    await helper.handle({ v: 1, id: 1, type: "availability", payload: { policy: POLICY } });
     await helper.handle({ v: 1, id: 2, type: "info" });
     expect(f.sent.slice(1)).toEqual([
       { v: 1, id: 1, type: "result", payload: { ok: true, availability: "available" } },
@@ -94,7 +105,7 @@ describe("startHelper", () => {
       v: 1,
       id: 5,
       type: "verify",
-      payload: { owner: null, message: "Unlock", ifHidden: "restore" },
+      payload: { owner: null, message: "Unlock", ifHidden: "restore", policy: POLICY },
     });
     f.answerVerify({ ok: true, outcome: "verified" });
     await done;
@@ -106,6 +117,27 @@ describe("startHelper", () => {
     });
   });
 
+  it("passes the policy from the parent to the driver", async () => {
+    const f = fakes();
+    const helper = startHelper(f.env);
+    const vault = { allowDevicePassword: false, fallbackTitle: "", cancelTitle: "Not now" };
+    await helper.handle({
+      v: 1,
+      id: 1,
+      type: "availability",
+      payload: { policy: { allowDevicePassword: false } },
+    });
+    const done = helper.handle({
+      v: 1,
+      id: 2,
+      type: "verify",
+      payload: { owner: null, message: "unlock your vault", ifHidden: "restore", policy: vault },
+    });
+    f.answerVerify({ ok: true, outcome: "verified" });
+    await done;
+    expect(f.policies).toEqual([{ allowDevicePassword: false }, vault]);
+  });
+
   it("cancel maps the parent's verify id to the native id; unknown ids are ignored", async () => {
     const f = fakes();
     const helper = startHelper(f.env);
@@ -113,7 +145,7 @@ describe("startHelper", () => {
       v: 1,
       id: 5,
       type: "verify",
-      payload: { owner: "7", message: "x", ifHidden: "fail" },
+      payload: { owner: "7", message: "x", ifHidden: "fail", policy: POLICY },
     });
     await helper.handle({ v: 1, id: 6, type: "cancel", payload: { verifyId: 5 } });
     await helper.handle({ v: 1, id: 7, type: "cancel", payload: { verifyId: 99 } });
@@ -142,7 +174,7 @@ describe("startHelper", () => {
       throw new Error("driver exploded");
     };
     const helper = startHelper(f.env);
-    helper.onMessage({ v: 1, id: 1, type: "availability" });
+    helper.onMessage({ v: 1, id: 1, type: "availability", payload: { policy: POLICY } });
     await new Promise((r) => setTimeout(r, 0));
     expect(f.sent.at(-1)).toEqual({
       v: 1,

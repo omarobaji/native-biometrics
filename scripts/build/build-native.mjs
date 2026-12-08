@@ -2,17 +2,24 @@
 // Builds the native .node binary with the napi-rs CLI into npm/<platform>/.
 //
 //   node scripts/build/build-native.mjs [--release] [--target <rust-triple>]
+//   node scripts/build/build-native.mjs [--release] --universal   (macOS)
 //   node scripts/build/build-native.mjs --mock
+//
+// macOS ships one universal file (decision 0022, D-M3) in npm/darwin-universal/.
+// --universal builds both Apple slices and merges them with lipo; a plain build
+// on a Mac builds this Mac's slice into the same file name, for local testing.
+// Either way the file is ad-hoc signed and checked (D-M4) and the minimum macOS
+// is 11.0 (MACOSX_DEPLOYMENT_TARGET).
 //
 // --mock builds the test binding for THIS host (any OS, including Linux) with
 // the `mock` feature into packages/native-biometrics/test/.native/. It answers
 // from a script instead of the OS and is never published (PLAN.md Phase 3).
 //
-// On a host with no implementation yet (Linux, and macOS until Phase 11) it
-// skips with a clear message and exits 0, so `npm run build` and CI work on
-// every OS. TypeScript tests use the mock driver and need no binary.
+// On a host with no implementation yet (Linux) it skips with a clear message
+// and exits 0, so `npm run build` and CI work on every OS. TypeScript tests use
+// the mock driver and need no binary.
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,13 +31,23 @@ const TARGETS = {
   "x86_64-pc-windows-msvc": "win32-x64-msvc",
   "aarch64-pc-windows-msvc": "win32-arm64-msvc",
   "i686-pc-windows-msvc": "win32-ia32-msvc",
+  "aarch64-apple-darwin": "darwin-universal",
+  "x86_64-apple-darwin": "darwin-universal",
 };
+
+/** Both slices of the universal macOS file, in `lipo -info` order. */
+const APPLE_TARGETS = ["x86_64-apple-darwin", "aarch64-apple-darwin"];
+const UNIVERSAL_FILE = "native-biometrics.darwin-universal.node";
+/** Oldest macOS the binary runs on (decision 0022). */
+const MACOS_DEPLOYMENT_TARGET = "11.0";
 
 // Host (process.platform-process.arch) -> default Rust target triple.
 const HOST_DEFAULTS = {
   "win32-x64": "x86_64-pc-windows-msvc",
   "win32-arm64": "aarch64-pc-windows-msvc",
   "win32-ia32": "i686-pc-windows-msvc",
+  "darwin-arm64": "aarch64-apple-darwin",
+  "darwin-x64": "x86_64-apple-darwin",
 };
 
 function requireCargo() {
@@ -69,18 +86,26 @@ function fail(message, why, fix) {
 const args = process.argv.slice(2);
 const release = args.includes("--release");
 const mock = args.includes("--mock");
+const universal = args.includes("--universal");
 const targetIndex = args.indexOf("--target");
 const requestedTarget = targetIndex === -1 ? undefined : args[targetIndex + 1];
 const unknown = args.filter(
   (arg, i) =>
-    !["--release", "--target", "--mock"].includes(arg) &&
+    !["--release", "--target", "--mock", "--universal"].includes(arg) &&
     !(targetIndex !== -1 && i === targetIndex + 1),
 );
 if (unknown.length > 0) {
   fail(
     `Unknown argument(s): ${unknown.join(" ")}`,
-    "This script only accepts --release, --target <rust-triple> and --mock.",
+    "This script only accepts --release, --target <rust-triple>, --universal and --mock.",
     "Run: node scripts/build/build-native.mjs [--release] [--target aarch64-pc-windows-msvc]",
+  );
+}
+if (universal && requestedTarget !== undefined) {
+  fail(
+    "--universal and --target cannot be combined.",
+    "--universal always builds both Apple slices (x86_64 and arm64).",
+    "Run with --universal alone, or with --target <rust-triple> alone.",
   );
 }
 
@@ -109,12 +134,12 @@ if (mock) {
   const result = spawnSync(process.execPath, mockArgs, { cwd: repoRoot, stdio: "inherit" });
   process.exit(result.status ?? 1);
 }
-const target = requestedTarget ?? HOST_DEFAULTS[host];
+const target = universal ? APPLE_TARGETS[0] : (requestedTarget ?? HOST_DEFAULTS[host]);
 
 if (target === undefined) {
   console.warn(
     `[build-native] Skipping the native build: ${host} has no implementation yet.\n` +
-      "  Windows ships in v0.1, macOS in v1, Linux later (decision 0011).\n" +
+      "  Windows and macOS have one; Linux comes later (decision 0011).\n" +
       "  The TypeScript build and the mock-driver tests still run on this machine.",
   );
   process.exit(0);
@@ -136,6 +161,19 @@ if (!process.platform.startsWith("win") && target.endsWith("windows-msvc")) {
     "Build on Windows, or rely on CI. For a compile-only check here: cargo check --target " +
       target,
   );
+}
+
+if (target.endsWith("apple-darwin")) {
+  if (process.platform !== "darwin") {
+    fail(
+      `Cannot build ${target} on ${host}.`,
+      "macOS binaries need Apple's linker (Xcode Command Line Tools); this script does not cross-compile.",
+      `Build on a Mac, or rely on CI. For a compile-only check here: cargo check --target ${target}`,
+    );
+  }
+  requireCargo();
+  buildMac(universal ? APPLE_TARGETS : [target]);
+  process.exit(0);
 }
 
 requireCargo();
@@ -172,3 +210,83 @@ if (result.error) {
   );
 }
 process.exit(result.status ?? 1);
+
+/**
+ * Builds each Apple slice into target/napi-darwin/<triple>/, then writes
+ * npm/darwin-universal/native-biometrics.darwin-universal.node: the lipo merge
+ * of both slices, or this Mac's single slice. Ad-hoc signs it and checks it.
+ */
+function buildMac(triples) {
+  const cli = resolveNapiCli();
+  const env = { ...process.env, MACOSX_DEPLOYMENT_TARGET: MACOS_DEPLOYMENT_TARGET };
+  const slices = triples.map((triple) => {
+    const outDir = join("target", "napi-darwin", triple);
+    rmSync(join(repoRoot, outDir), { recursive: true, force: true });
+    const napiArgs = [
+      cli,
+      "build",
+      "--platform",
+      "--no-js",
+      "--package-json-path",
+      "packages/native-biometrics/package.json",
+      "--manifest-path",
+      "crates/node/Cargo.toml",
+      "--target",
+      triple,
+      "--output-dir",
+      outDir,
+      // Relative to --output-dir (three levels below the repository root).
+      "--dts",
+      "../../../packages/native-biometrics/src/native.d.ts",
+    ];
+    if (release) napiArgs.push("--release");
+    console.warn(`[build-native] ${release ? "Release" : "Debug"} build for ${triple}`);
+    run(process.execPath, napiArgs, env);
+    const built = readdirSync(join(repoRoot, outDir)).filter((name) => name.endsWith(".node"));
+    if (built.length !== 1) {
+      fail(
+        `Expected one .node file in ${outDir}, found ${built.length}.`,
+        "The napi-rs CLI names its output after the platform; this script picks it up from there.",
+        `Look in ${outDir} and report the file names in an issue.`,
+      );
+    }
+    return join(repoRoot, outDir, built[0]);
+  });
+
+  const packageDir = join(repoRoot, "npm", "darwin-universal");
+  mkdirSync(packageDir, { recursive: true });
+  const output = join(packageDir, UNIVERSAL_FILE);
+  if (slices.length > 1) {
+    run("lipo", ["-create", "-output", output, ...slices], env);
+  } else {
+    copyFileSync(slices[0], output);
+  }
+  // lipo invalidates the slices' linker signatures: sign the result ad hoc
+  // (D-M4). Apps that notarise re-sign it with their own Team ID.
+  run("codesign", ["--sign", "-", "--force", output], env);
+  run("codesign", ["--verify", "--verbose", output], env);
+  run("lipo", ["-info", output], env);
+  console.warn(`[build-native] Wrote npm/darwin-universal/${UNIVERSAL_FILE}`);
+}
+
+/** Runs a tool with inherited output; stops the build with a clear message if it fails. */
+function run(command, commandArgs, env) {
+  const result = spawnSync(command, commandArgs, { cwd: repoRoot, stdio: "inherit", env });
+  if (result.error) {
+    const xcodeTool = command === "lipo" || command === "codesign";
+    fail(
+      `Could not start ${command}: ${result.error.message}`,
+      xcodeTool
+        ? `${command} ships with Xcode's Command Line Tools.`
+        : "The operating system could not launch it.",
+      xcodeTool ? "Run `xcode-select --install`, then build again." : "Check your Node.js install.",
+    );
+  }
+  if (result.status !== 0) {
+    fail(
+      `${command} exited with code ${result.status}.`,
+      "Its own output above says why.",
+      "Fix that error and build again.",
+    );
+  }
+}

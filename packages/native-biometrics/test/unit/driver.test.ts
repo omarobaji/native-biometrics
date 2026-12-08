@@ -4,9 +4,17 @@ import { describe, expect, it } from "vitest";
 import { InProcessDriver } from "../../src/driver.js";
 import type { LoaderEnvironment } from "../../src/loader/index.js";
 
+/** The default policy: Touch ID or the device password. */
+const POLICY = { allowDevicePassword: true } as const;
+
 type Binding = {
-  availability: () => Promise<unknown>;
-  startVerify: (owner: string | null, message: string, ifHidden: string) => unknown;
+  availability: (policy: unknown) => Promise<unknown>;
+  startVerify: (
+    owner: string | null,
+    message: string,
+    ifHidden: string,
+    policy: unknown,
+  ) => unknown;
   cancel: (id: number) => void;
   nativeInfo: () => unknown;
 };
@@ -42,8 +50,11 @@ describe("InProcessDriver with a working binding", () => {
   it("passes availability, verify, cancel and info through", async () => {
     const cancelled: number[] = [];
     const driver = new InProcessDriver(env({ cancel: (id) => void cancelled.push(id) }));
-    await expect(driver.availability()).resolves.toEqual({ ok: true, availability: "available" });
-    const { id, result } = driver.startVerify(null, "Unlock", "restore");
+    await expect(driver.availability(POLICY)).resolves.toEqual({
+      ok: true,
+      availability: "available",
+    });
+    const { id, result } = driver.startVerify(null, "Unlock", "restore", POLICY);
     expect(id).toBe(7);
     await expect(result).resolves.toEqual({ ok: true, outcome: "verified" });
     driver.cancel(id);
@@ -55,12 +66,32 @@ describe("InProcessDriver with a working binding", () => {
     await expect(driver.shutdown()).resolves.toBeUndefined();
   });
 
+  it("passes the policy to the binding (macOS biometrics-only, button titles)", async () => {
+    const seen: unknown[] = [];
+    const driver = new InProcessDriver(
+      env({
+        availability: async (policy) => {
+          seen.push(policy);
+          return { ok: true, availability: "available" };
+        },
+        startVerify: (_owner, _message, _ifHidden, policy) => {
+          seen.push(policy);
+          return { id: 1, result: Promise.resolve({ ok: true, outcome: "verified" }) };
+        },
+      }),
+    );
+    const vault = { allowDevicePassword: false, fallbackTitle: "", cancelTitle: "Not now" };
+    await driver.availability({ allowDevicePassword: false });
+    await driver.startVerify(null, "unlock your vault", "restore", vault).result;
+    expect(seen).toEqual([{ allowDevicePassword: false }, vault]);
+  });
+
   it("loads lazily, once", async () => {
     const loads = { count: 0 };
     const driver = new InProcessDriver(env({}, loads));
     expect(loads.count).toBe(0);
-    await driver.availability();
-    await driver.availability();
+    await driver.availability(POLICY);
+    await driver.availability(POLICY);
     expect(loads.count).toBe(1);
   });
 
@@ -93,7 +124,7 @@ describe("InProcessDriver with a working binding", () => {
         },
       }),
     );
-    await expect(driver.availability()).resolves.toEqual({
+    await expect(driver.availability(POLICY)).resolves.toEqual({
       ok: false,
       error: { kind: "internal", detail: "boom" },
     });
@@ -107,7 +138,7 @@ describe("InProcessDriver with a working binding", () => {
         },
       }),
     );
-    const { id, result } = driver.startVerify(null, "x", "restore");
+    const { id, result } = driver.startVerify(null, "x", "restore", POLICY);
     expect(id).toBe(0);
     await expect(result).resolves.toMatchObject({ ok: false, error: { kind: "internal" } });
   });
@@ -116,7 +147,7 @@ describe("InProcessDriver with a working binding", () => {
     const driver = new InProcessDriver(
       env({ startVerify: () => ({ id: 1, result: Promise.reject("plain string") }) }),
     );
-    const { result } = driver.startVerify(null, "x", "restore");
+    const { result } = driver.startVerify(null, "x", "restore", POLICY);
     await expect(result).resolves.toEqual({
       ok: false,
       error: { kind: "internal", detail: "plain string" },
@@ -142,9 +173,9 @@ describe("InProcessDriver with a binary that fails to load", () => {
   it("resolves every call to a typed failure and caches it until reset()", async () => {
     const loads = { count: 0 };
     const driver = new InProcessDriver(env(missing(), loads));
-    const availability = await driver.availability();
+    const availability = await driver.availability(POLICY);
     expect(availability).toMatchObject({ ok: false, failure: { code: "native_load_failed" } });
-    const { id, result } = driver.startVerify(null, "x", "restore");
+    const { id, result } = driver.startVerify(null, "x", "restore", POLICY);
     expect(id).toBe(0);
     await expect(result).resolves.toMatchObject({
       ok: false,
@@ -154,16 +185,16 @@ describe("InProcessDriver with a binary that fails to load", () => {
     expect(loads.count).toBe(1);
 
     driver.reset();
-    await driver.availability();
+    await driver.availability(POLICY);
     expect(loads.count).toBe(2);
   });
 
   it("reset() keeps a successful load", async () => {
     const loads = { count: 0 };
     const driver = new InProcessDriver(env({}, loads));
-    await driver.availability();
+    await driver.availability(POLICY);
     driver.reset();
-    await driver.availability();
+    await driver.availability(POLICY);
     expect(loads.count).toBe(1);
   });
 });

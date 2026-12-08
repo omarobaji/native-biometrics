@@ -10,10 +10,10 @@ This is for **working on** the package. Apps that **use** it need none of this: 
 |---|---|---|
 | Node.js | **26 LTS (recommended, pinned in `.nvmrc`)**; `^22.18` and `^24.11` still work | TypeScript build, tests, napi-rs CLI. Node 26 is the Active LTS (since 2026-10-28). Users of the package only need Node ≥ 22 (decision 0014) |
 | npm | ≥ 11 (ships with Node 24 and 26; on Node 22 run `npm install -g npm@11`) | npm 10 crashes when it regenerates this lockfile. `npm install` fails fast on npm 10 (`engine-strict`) |
-| Rust (via [rustup](https://rustup.rs)) | pinned in `rust-toolchain.toml` (1.100.0) | Builds `crates/core` and `crates/node`. Run `rustup toolchain install` once in the repo: it installs the pinned toolchain, clippy, rustfmt, the three Windows targets (x64, arm64, ia32) and the two Apple targets (arm64, x64; compile checks only until macOS builds land) |
+| Rust (via [rustup](https://rustup.rs)) | pinned in `rust-toolchain.toml` (1.100.0) | Builds `crates/core` and `crates/node`. Run `rustup toolchain install` once in the repo: it installs the pinned toolchain, clippy, rustfmt, the three Windows targets (x64, arm64, ia32) and the two Apple targets (arm64, x64), which a Mac uses for `npm run build:universal` |
 | git | latest | Source control |
 | **Windows only:** Visual Studio 2022 or 2026 Build Tools: workload "Desktop development with C++" **plus** the component "MSVC ARM64/ARM64EC build tools" | latest | Microsoft's linker and the Windows SDK for Rust's MSVC targets; the ARM64 component is needed for `npm run build:arm64`. Only contributors need this; users never do |
-| **macOS only (Phase 11):** Xcode Command Line Tools | latest | Apple linker and SDK |
+| **macOS only:** Xcode Command Line Tools (`xcode-select --install`) | latest | Apple linker and SDK, plus `lipo` and `codesign` for the universal binary. Only contributors need this; users never do |
 
 ### Windows: check everything in one go
 
@@ -54,11 +54,12 @@ On Linux and macOS the native step prints `Skipping the native build: … has no
 
 | Script | What it does |
 |---|---|
-| `npm run build` | Release build of the native binary for this machine (Windows), then the TypeScript package |
+| `npm run build` | Release build of the native binary for this machine (Windows, or this Mac's CPU into the universal file name), then the TypeScript package |
 | `npm run build:debug` | Same with a faster debug native build |
 | `npm run build:arm64` | Windows: release build for `aarch64-pc-windows-msvc` into `npm/win32-arm64-msvc/` |
 | `npm run build:ia32` | Windows: release build for 32-bit `i686-pc-windows-msvc` into `npm/win32-ia32-msvc/` (the x86 compiler comes with the C++ workload) |
-| `npm run build:native` | Native build only. Accepts `-- --release` and `-- --target <rust-triple>` |
+| `npm run build:universal` | macOS: both Apple slices merged with `lipo` into `npm/darwin-universal/native-biometrics.darwin-universal.node`, ad-hoc signed and checked (`codesign -v`), minimum macOS 11.0 |
+| `npm run build:native` | Native build only. Accepts `-- --release`, `-- --target <rust-triple>` and (macOS) `-- --universal` |
 | `npm run build:ts` | TypeScript only: ESM + CJS + type declarations into `packages/native-biometrics/dist/` |
 | `npm test` | `test:rust` (`cargo test` for the core crate) + `test:ts` (TS build + Vitest); runs on any OS |
 | `npm run build:mock-native` | Builds the real napi binding with the `mock` feature for **this** host (Linux too) into `packages/native-biometrics/test/.native/` |

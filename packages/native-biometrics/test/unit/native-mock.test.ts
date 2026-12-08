@@ -24,6 +24,13 @@ type MockBinding = {
     osMessage?: string,
   ): void;
   nativeInfo(): { mock: boolean };
+  availability(policy: { allowDevicePassword: boolean }): Promise<Record<string, unknown>>;
+  startVerify(
+    owner: string | null,
+    message: string,
+    ifHidden: string,
+    policy: { allowDevicePassword: boolean },
+  ): { id: number; result: Promise<Record<string, unknown>> };
 };
 
 function clientWithMockBinding(): { client: Client; binding: MockBinding } {
@@ -155,5 +162,80 @@ describe.skipIf(!built)("real binding, mock authenticator", () => {
       available: false,
       reason: "unknown",
     });
+  });
+});
+
+// MAC-021: the macOS mock names, straight through the binding (the client maps
+// these fields from MAC-038 on).
+describe.skipIf(!built)("real binding, macOS mock names", () => {
+  const policy = { allowDevicePassword: true };
+  const binding = () => require(bindingPath) as MockBinding;
+
+  it.each([
+    ["lockout", { availability: "device_not_present", lockedOut: true }],
+    ["no_fingerprints", { availability: "not_configured", subReason: "no_fingerprints" }],
+    ["no_password", { availability: "not_configured", subReason: "no_password" }],
+    [
+      "keyboard_not_paired",
+      { availability: "device_not_present", subReason: "keyboard_not_paired" },
+    ],
+    ["not_interactive", { availability: "device_not_present", subReason: "no_ui" }],
+  ])("availability %s", async (name, expected) => {
+    binding().mockConfigure(name, "verified", 0);
+    await expect(binding().availability(policy)).resolves.toMatchObject({
+      ok: true,
+      biometricsOnlySupported: true,
+      ...expected,
+    });
+  });
+
+  it("a Windows-style availability answer reports no macOS details", async () => {
+    binding().mockConfigure("available", "verified", 0);
+    const answer = await binding().availability(policy);
+    expect(answer).toMatchObject({ ok: true, availability: "available", lockedOut: false });
+    expect(answer["subReason"]).toBeUndefined();
+  });
+
+  it.each([
+    ["user_fallback", { outcome: "canceled", userFallback: true }],
+    ["system_cancel", { outcome: "canceled", canceledBySystem: true }],
+    ["lockout", { outcome: "retries_exhausted", lockedOut: true }],
+    ["not_interactive", { outcome: "device_not_present", subReason: "no_ui" }],
+    ["no_fingerprints", { outcome: "not_configured", subReason: "no_fingerprints" }],
+    ["no_password", { outcome: "not_configured", subReason: "no_password" }],
+    ["keyboard_not_paired", { outcome: "device_not_present", subReason: "keyboard_not_paired" }],
+  ])("verify %s", async (name, expected) => {
+    binding().mockConfigure("available", name, 0);
+    const { result } = binding().startVerify(null, "Unlock", "restore", policy);
+    await expect(result).resolves.toMatchObject({ ok: true, ...expected });
+  });
+
+  it("a plain cancel carries no macOS flags", async () => {
+    binding().mockConfigure("available", "canceled", 0);
+    const answer = await binding().startVerify(null, "Unlock", "restore", policy).result;
+    expect(answer).toMatchObject({ ok: true, outcome: "canceled" });
+    expect(answer["userFallback"]).toBeUndefined();
+    expect(answer["canceledBySystem"]).toBeUndefined();
+  });
+
+  it("an OS error reports osCode, and hresult on Windows (no domain)", async () => {
+    binding().mockConfigure("available", "os_error", 0, -2147024891, "Access is denied.");
+    const answer = await binding().startVerify(null, "Unlock", "restore", policy).result;
+    expect(answer).toMatchObject({
+      ok: false,
+      error: {
+        kind: "os",
+        hresult: -2147024891,
+        osCode: -2147024891,
+        osMessage: "Access is denied.",
+      },
+    });
+    expect((answer["error"] as Record<string, unknown>)["osDomain"]).toBeUndefined();
+  });
+
+  it("an unknown macOS name is refused", () => {
+    expect(() => binding().mockConfigure("touch_id_broken", "verified", 0)).toThrow(
+      /unknown mock availability/,
+    );
   });
 });

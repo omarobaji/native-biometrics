@@ -2,10 +2,15 @@
 // Loads the locally built .node binary and prints its build facts.
 // Interim check for Phase 0 until `self-check` exists (Phase 4).
 //
-//   node scripts/device/smoke-native.mjs
+//   node scripts/device/smoke-native.mjs [--availability]
+//
+// --availability also asks the OS whether a prompt could be shown (never
+// prompts) and checks the answer arrives within 10 s as a plain object: on a CI
+// runner with no Touch ID or Windows Hello the answer is a reason, not an error.
 //
 // Exit codes: 0 ok · 1 binary missing or failed to load · 2 dynamic C runtime
-// (decision 0004 broken) · 3 nothing to check on this host.
+// (decision 0004 broken) · 3 nothing to check on this host · 4 availability
+// did not answer in time or answered with an internal error.
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -16,6 +21,9 @@ const FOLDERS = {
   "win32-x64": "win32-x64-msvc",
   "win32-arm64": "win32-arm64-msvc",
   "win32-ia32": "win32-ia32-msvc",
+  // One universal file for both Mac CPUs (decision 0022, D-M3).
+  "darwin-arm64": "darwin-universal",
+  "darwin-x64": "darwin-universal",
 };
 
 const host = `${process.platform}-${process.arch}`;
@@ -58,4 +66,31 @@ if (process.platform === "win32" && info.crtStatic !== true) {
       "  Fix: restore .cargo/config.toml (decision 0004) and rebuild.",
   );
   process.exit(2);
+}
+
+if (process.argv.includes("--availability")) {
+  const AVAILABILITY_TIMEOUT_MS = 10_000;
+  let timer;
+  const timeout = new Promise((resolve) => {
+    timer = setTimeout(() => resolve("timeout"), AVAILABILITY_TIMEOUT_MS);
+  });
+  const answer = await Promise.race([binding.availability({ allowDevicePassword: true }), timeout]);
+  clearTimeout(timer);
+  if (answer === "timeout") {
+    console.error(
+      `[smoke-native] availability() did not answer within ${AVAILABILITY_TIMEOUT_MS} ms.\n` +
+        "  Why: the native call is stuck (a blocked worker thread, or a prompt that should never appear).\n" +
+        "  Fix: run the core tests (`npm run test:rust`) and report this output.",
+    );
+    process.exit(4);
+  }
+  console.warn("[smoke-native] availability:", JSON.stringify(answer));
+  if (answer.ok !== true && answer.error?.kind === "internal") {
+    console.error(
+      "[smoke-native] availability() answered with an internal error.\n" +
+        `  Detail: ${answer.error.detail}\n` +
+        "  Fix: this is a bug in the binding; report this output.",
+    );
+    process.exit(4);
+  }
 }
