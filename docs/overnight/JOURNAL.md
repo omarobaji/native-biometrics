@@ -177,3 +177,11 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: `npm run check:examples` (CI, Node 26) typechecks and builds all four examples against the built package; `electron-isolation` became a real package with a lockfile; the check caught two stale examples (`handling-every-result` handled the never-returned `invalid_argument` and missed `prompt_still_open`; `electron-isolation` left the updater promise floating), both fixed. New `nightly.yml`: newest Node and Electron beta types, both non-blocking, no issues opened.
 - Needs owner: no. Nightly cannot run until it is on main (scheduled workflows only run from the default branch); glance at its first run after merge. DOC3 still waits for B-8.
 - Next: remaining open items are owner/device/partial; DOC4-adjacent doable ones are DOC5, DOC6, DOC7, CI2
+
+## 2026-12-09 (UTC) · run 23
+- Tasks: DV1 ✅ (91fe2ca). EL1 not started: it needs two packager fixtures (electron-builder, Electron Forge) built and run on windows-latest, which cannot be iterated inside this run's budget; left first in the queue. Branch was behind main (macOS work) and was merged with `origin/main` (clean); the earlier PR was merged, so draft PR #27 was opened.
+- CI: green on 91fe2ca (all checks except CodeQL · rust, still running when this was written).
+- Changed: new "Report a device test" issue form; README "Tested on" table (owner's Lenovo 83JC, Windows 11, x64, PIN row from the run log) linked from the status line; a test checks the form's structure and the README table.
+- Needs owner: no. Note: `add_repo` was not available in this session, but the existing clone could push, so access was fine. The form adds a `device-report` label that does not exist yet (GitHub creates it on first use, or create it in settings).
+- Next: EL1, then DOC5, DOC6, DOC7
+
