@@ -156,3 +156,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: `test/electron-lifecycle.test.ts` (10 mock-driven tests): window closed, webContents destroyed, will-quit and before-quit during a prompt, second prompt and independent windows, renderer reload, minimized/hidden/tray-only/destroyed window, suspend and lock-screen. Test names carry scenario IDs (W2, W3, W7, W8, W12, R2, R5). No source change.
 - Needs owner: no
 - Next: EL3, DOC3 (lychee needs a pinned action, check SHA policy)
+
+## 2026-12-08 (UTC) · run 20
+- Tasks: EL3 ✅ (aaf0673). DOC3 skipped: lychee needs a SHA-pinned action and this session may not read other repositories to find the SHA (see BLOCKED.md). Branch already contained main; draft PR #20 open.
+- CI: green on aaf0673 (TypeScript 22/24/26, Rust fmt/clippy/core, MSRV, machete, deny, audit, npm audit, CodeQL, Windows).
+- Changed: `isTrustedSender(webContents, senderFrame)` now receives Electron's `event.senderFrame`; a throwing `isTrustedSender` is treated as untrusted; a throwing `onVerified` now answers `{ ok: false, code: "unknown" }` with a fixed message instead of rejecting with the app's error text. New `test/electron-security.test.ts` (5 tests); review table in docs/SECURITY-MODEL.md.
+- Needs owner: yes. Glance in review: the `onVerified` fail-closed change and the stricter `=== true` on `isTrustedSender`. DOC3 SHA (B-8).
+- Next: DOC4, EL5, CI3 (DOC3 once the SHA is supplied)
