@@ -95,6 +95,7 @@ and on demand).
 - [ ] Rules 1–3 above are met.
 - [ ] `npm run check` passes (lint, types, Rust clippy, tests).
 - [ ] If you change what gets published (`files`, `exports`, build outputs): `npm run build:ts && npm run check:package` passes. It lints the package (publint), checks type resolution (are-the-types-wrong) and asserts the exact tarball file list and size budget in `scripts/check-package.mjs`; a new output file needs a deliberate edit to `EXPECTED_FILES` there.
+- [ ] If you change the README's TypeScript examples or the public API: `npm run build:ts && npm run check:readme` passes. It extracts every `ts` block from the README and typechecks it against the built package (`electron` and the app's `vault` are small stubs in `scripts/check-readme-snippets.mjs`). Mark a block that is deliberately not compilable with `<!-- snippet: skip -->` on the line above its fence.
 - [ ] On Windows changes: `npm run check:deps` shows no `vcruntime*`, `msvcp*` or `vccorlib*`.
 - [ ] Docs updated in the same PR.
 - [ ] Examples still run.
