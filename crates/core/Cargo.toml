@@ -27,6 +27,21 @@ windows = { version = "0.101", features = [
   "Win32_UI_WindowsAndMessaging",
 ] }
 
+# Touch ID through LocalAuthentication (decision 0022). Plain Rust bindings: no
+# Swift, no C shim, no SDK headers at build time. The same crates and features
+# built the la-probe that ran spikes S1 and S2 on a real Mac.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString", "NSError"] }
+objc2-local-authentication = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "block2",
+  "LAContext",
+  "LAError",
+  "LABiometryType",
+] }
+block2 = "0.6.2"
+
 [features]
 # Phase 2: a scriptable MockAuthenticator for tests on any OS.
 mock = []
