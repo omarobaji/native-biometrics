@@ -25,13 +25,27 @@ const lockButton = element<HTMLButtonElement>("#lock");
 const timeoutParam = Number(new URLSearchParams(location.search).get("timeoutMs"));
 const timeoutMs = timeoutParam > 0 ? timeoutParam : undefined;
 
+// The OS method, for labels: "Touch ID" on a Mac, "Windows Hello" on Windows.
+// isAvailable() says which; "none" means only the device password works right
+// now (a Mac with Touch ID locked or its lid closed).
+let method = "Windows Hello";
+
+function methodFor(biometryType: string | undefined): string {
+  if (biometryType === "touch_id") return "Touch ID";
+  if (biometryType === "none") return "your device password";
+  return "Windows Hello";
+}
+
 // One short line per outcome. Silence is fine for "the user chose to".
-const fallbackHint: Partial<Record<ResultCode, string>> = {
-  retries_exhausted: "Too many attempts. Enter your password to continue.",
-  device_busy: "Windows Hello is busy. Try again in a moment, or use your password.",
-  timeout: "Windows Hello timed out. Enter your password to continue.",
-  prompt_still_open: "Close the open Windows Hello window first, or use your password.",
-};
+function fallbackHint(code: ResultCode): string {
+  const hints: Partial<Record<ResultCode, string>> = {
+    retries_exhausted: "Too many attempts. Enter your password to continue.",
+    device_busy: `${method} is busy. Try again in a moment, or use your password.`,
+    timeout: `${method} timed out. Enter your password to continue.`,
+    prompt_still_open: "Close the open Windows Hello window first, or use your password.",
+  };
+  return hints[code] ?? "";
+}
 
 function showReady() {
   home.hidden = true;
@@ -40,7 +54,7 @@ function showReady() {
   hint.textContent = "";
   button.hidden = false;
   button.disabled = false;
-  button.textContent = "Unlock with Windows Hello";
+  button.textContent = `Unlock with ${method}`;
 }
 
 function showUnlocked() {
@@ -55,7 +69,7 @@ function showFallback(code?: ResultCode) {
   button.hidden = true;
   cancelButton.hidden = true;
   passwordForm.hidden = false;
-  hint.textContent = (code && fallbackHint[code]) ?? "";
+  hint.textContent = code ? fallbackHint(code) : "";
   passwordForm.querySelector("input")?.focus();
 }
 
@@ -66,15 +80,17 @@ async function init() {
     showFallback();
     return;
   }
+  method = methodFor(availability.biometryType);
   showReady(); // state 1: ready
 }
 
 button.addEventListener("click", async () => {
   button.disabled = true; // state 2: waiting (also blocks double clicks)
-  button.textContent = "Waiting for Windows Hello…";
+  button.textContent = `Waiting for ${method}…`;
   cancelButton.hidden = false;
 
-  const result = await window.biometrics.verify({ reason: "Unlock your workspace", timeoutMs });
+  // The reason comes from the main process (client defaults), with macOS wording.
+  const result = await window.biometrics.verify({ timeoutMs });
 
   if (result.ok) {
     showUnlocked(); // state 3: verified; main already unlocked the vault

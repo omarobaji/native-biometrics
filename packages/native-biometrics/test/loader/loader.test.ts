@@ -103,6 +103,44 @@ describe("loadBinding", () => {
     expect(loaded).toBe(false);
   });
 
+  it.each([
+    ["darwin", "arm64"],
+    ["darwin", "x64"],
+  ] as const)("%s-%s resolves the one universal package", (platform, arch) => {
+    const asked: string[] = [];
+    const result = loadBinding(
+      env({
+        platform,
+        arch,
+        resolve: (request) => {
+          asked.push(request);
+          return "/app/node_modules/@native-biometrics/binding-darwin-universal/native-biometrics.darwin-universal.node";
+        },
+      }),
+    );
+    expect(result.ok).toBe(true);
+    expect(asked.some((r) => r.includes("@native-biometrics/binding-darwin-universal"))).toBe(true);
+  });
+
+  it("a binary inside a macOS app.asar is detected before loading", () => {
+    let loaded = false;
+    const result = loadBinding(
+      env({
+        platform: "darwin",
+        arch: "arm64",
+        resolve: () =>
+          "/Applications/Vault.app/Contents/Resources/app.asar/node_modules/@native-biometrics/binding-darwin-universal/native-biometrics.darwin-universal.node",
+        load: () => {
+          loaded = true;
+          return goodBinding;
+        },
+      }),
+    );
+    if (result.ok) throw new Error("expected failure");
+    expect(result.error.details.loadReason).toBe("binary_in_asar");
+    expect(loaded).toBe(false);
+  });
+
   it("app.asar.unpacked is fine", () => {
     expect(isInsideAsar("C:/App/resources/app.asar.unpacked/node_modules/x.node")).toBe(false);
     expect(
@@ -114,6 +152,15 @@ describe("loadBinding", () => {
     ["\\\\?\\C:\\x.node is not a valid Win32 application.", "wrong_arch"],
     ["dlopen(x.node): mach-o file, but is an incompatible architecture", "wrong_arch"],
     ["Access is denied.\r\n\\\\?\\C:\\x.node", "load_blocked"],
+    [
+      "dlopen(/Applications/Vault.app/Contents/Resources/app.asar.unpacked/x.node, 0x0001): code signature in <8E3A> '/Applications/Vault.app/x.node' not valid for use in process: mapping process and mapped file (non-platform) have different Team IDs",
+      "signature_rejected",
+    ],
+    ["dlopen(x.node): code signature invalid for '/tmp/x.node'", "signature_rejected"],
+    [
+      "dlopen(x.node): not valid for use in process: library load disallowed by system policy",
+      "signature_rejected",
+    ],
     ["The specified module could not be found.", "other"],
   ] as const)("classifies %j as %s", (message, reason) => {
     expect(classifyLoadError(message)).toBe(reason);
@@ -199,8 +246,8 @@ describe("import-never-throws matrix (TS3)", () => {
       scenario: "C6",
     },
     {
-      name: "wrong platform: darwin",
-      env: { platform: "darwin", arch: "arm64" },
+      name: "unsupported CPU on macOS",
+      env: { platform: "darwin", arch: "ia32" },
       code: "unsupported_platform",
       scenario: "C6",
     },

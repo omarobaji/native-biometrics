@@ -7,11 +7,17 @@ import {
   InProcessDriver,
   isFailure,
 } from "./driver.js";
-import type { BiometricError } from "./errors.js";
-import { ProcessDriver } from "./isolation/process-driver.js";
+import type { BiometricError, BiometricErrorDetails, SubReason } from "./errors.js";
+import { ProcessDriver, workerSpawner } from "./isolation/process-driver.js";
 import { SafeLogger } from "./logger.js";
-import { errorFor, errorFromJSON, osError, unsupportedOptionError } from "./make-error.js";
-import type { NativePolicy, NativeVerifyResult } from "./native.js";
+import {
+  errorFor,
+  errorFromJSON,
+  type OsCode,
+  osError,
+  unsupportedOptionError,
+} from "./make-error.js";
+import type { NativeError, NativePolicy, NativeVerifyResult } from "./native.js";
 import {
   checkConfigConsistency,
   clientOptionsView,
@@ -32,8 +38,23 @@ import {
 
 /** Result of `isAvailable()`. Never throws. */
 export type Availability =
-  | { available: true; platform: NodeJS.Platform }
+  | {
+      available: true;
+      platform: NodeJS.Platform;
+      /**
+       * The biometric method the OS would offer: `"touch_id"`, `"windows_hello"`,
+       * or `"none"` when only the device password is usable right now (macOS:
+       * Touch ID locked or the lid closed, with `allowDevicePassword: true`).
+       * Missing when the binary did not say (mock driver, older binary).
+       */
+      biometryType?: BiometryType;
+      /** `false` where the OS can't restrict a prompt to biometrics (Windows Hello always offers the PIN). */
+      biometricsOnly?: boolean;
+    }
   | { available: false; reason: UnavailableReason; error: BiometricError };
+
+/** The biometric method behind `isAvailable()`. */
+export type BiometryType = "touch_id" | "windows_hello" | "none";
 
 /** Result of `verify()`. Only invalid arguments throw. */
 export type VerifyResult = { ok: true } | { ok: false; code: FailureCode; error: BiometricError };
@@ -68,8 +89,11 @@ export const LONG_REASON_WARNING = 200;
 
 export type DriverFactory = (config: NormalizedConfig, logger: SafeLogger) => Driver;
 
-const defaultDriverFactory: DriverFactory = (config, logger) =>
-  config.isolation === "process" ? new ProcessDriver(config, logger) : new InProcessDriver();
+const defaultDriverFactory: DriverFactory = (config, logger) => {
+  if (config.isolation === "process") return new ProcessDriver(config, logger);
+  if (config.isolation === "worker") return new ProcessDriver(config, logger, workerSpawner);
+  return new InProcessDriver();
+};
 
 /** Creates a client with its own isolation mode and logger. Throws only for invalid config. */
 export function createBiometrics(config?: BiometricsConfig): BiometricsClient {
@@ -148,6 +172,7 @@ export class Client implements BiometricsClient {
               reason: "timeout",
               error: errorFor("timeout", {
                 isolation: this.isolation,
+                platform: this.#platform,
                 values: { timeoutMs: AVAILABILITY_TIMEOUT_MS },
                 details: { durationMs: Date.now() - started },
               }),
@@ -377,7 +402,15 @@ export class Client implements BiometricsClient {
     code: Exclude<FailureCode, "native_load_failed" | "helper_failed">,
     options: Parameters<typeof errorFor>[1],
   ): VerifyResult {
-    return { ok: false, code, error: errorFor(code, { isolation: this.isolation, ...options }) };
+    return {
+      ok: false,
+      code,
+      error: errorFor(code, {
+        isolation: this.isolation,
+        platform: this.#platform,
+        ...options,
+      }),
+    };
   }
 
   #fail(
@@ -395,8 +428,28 @@ export class Client implements BiometricsClient {
       return { available: false, reason: asUnavailableReason(error.code), error };
     }
     if (answer.ok && answer.availability !== undefined) {
-      if (answer.availability === "available")
-        return { available: true, platform: process.platform };
+      if (answer.availability === "available") {
+        const available: Availability = { available: true, platform: process.platform };
+        const biometry = asBiometryType(answer.biometryType);
+        if (biometry !== undefined) available.biometryType = biometry;
+        if (answer.biometricsOnlySupported !== undefined)
+          available.biometricsOnly = answer.biometricsOnlySupported;
+        return available;
+      }
+      const subReason = asSubReason(answer.subReason);
+      const macDetails = subReason === undefined ? {} : { subReason };
+      // macOS, biometrics only: Touch ID is locked until the Mac password is used.
+      if (answer.lockedOut === true) {
+        return {
+          available: false,
+          reason: "retries_exhausted",
+          error: errorFor("retries_exhausted", {
+            isolation: this.isolation,
+            platform: this.#platform,
+            details: { lockedOut: true, ...macDetails },
+          }),
+        };
+      }
       const reason = asUnavailableReason(answer.availability);
       if (reason === "unknown") {
         return {
@@ -414,7 +467,7 @@ export class Client implements BiometricsClient {
         reason,
         error: errorFor(
           reason as Exclude<UnavailableReason, "native_load_failed" | "helper_failed">,
-          { isolation: this.isolation },
+          { isolation: this.isolation, platform: this.#platform, details: macDetails },
         ),
       };
     }
@@ -423,14 +476,17 @@ export class Client implements BiometricsClient {
       return {
         available: false,
         reason: "unsupported_platform",
-        error: errorFor("unsupported_platform", { isolation: this.isolation }),
+        error: errorFor("unsupported_platform", {
+          isolation: this.isolation,
+          platform: this.#platform,
+        }),
       };
     }
     return {
       available: false,
       reason: "unknown",
       error: osError(
-        nativeError?.hresult,
+        osCodeOf(nativeError),
         nativeError?.osMessage ?? nativeError?.detail,
         this.isolation,
       ),
@@ -445,7 +501,14 @@ export class Client implements BiometricsClient {
       });
       return { ok: false, code: error.code as FailureCode, error };
     }
-    return mapNativeVerify(answer, this.isolation, durationMs, this.#logger, windowGiven);
+    return mapNativeVerify(
+      answer,
+      this.isolation,
+      durationMs,
+      this.#logger,
+      windowGiven,
+      this.#platform,
+    );
   }
 }
 
@@ -455,9 +518,14 @@ export function mapNativeVerify(
   durationMs: number,
   logger: SafeLogger,
   windowGiven = false,
+  platform: string = process.platform,
 ): VerifyResult {
   if (answer.ok) {
-    if (answer.owned === false && windowGiven) {
+    if (answer.owned === false && windowGiven && platform === "darwin") {
+      // macOS has no owner-window parameter: the system places the dialog,
+      // centred on screen (spike S2.1). Expected, so not a warning.
+      logger.debug({ event: "prompt.system_placed" });
+    } else if (answer.owned === false && windowGiven) {
       logger.warn({
         event: "prompt.owner_ignored",
         message:
@@ -475,7 +543,15 @@ export function mapNativeVerify(
     if (answer.outcome === "verified") return { ok: true };
     const code = OUTCOME_CODES.get(answer.outcome ?? "");
     if (code !== undefined) {
-      return { ok: false, code, error: errorFor(code, { isolation, details: { durationMs } }) };
+      return {
+        ok: false,
+        code,
+        error: errorFor(code, {
+          isolation,
+          platform,
+          details: { durationMs, ...outcomeDetails(answer, platform) },
+        }),
+      };
     }
     return {
       ok: false,
@@ -491,6 +567,7 @@ export function mapNativeVerify(
         code: "window_unavailable",
         error: errorFor("window_unavailable", {
           isolation,
+          platform,
           details: {
             durationMs,
             ...(error.windowProblem === undefined ? {} : { windowProblem: error.windowProblem }),
@@ -501,17 +578,17 @@ export function mapNativeVerify(
       return {
         ok: false,
         code: "unsupported_platform",
-        error: errorFor("unsupported_platform", { isolation }),
+        error: errorFor("unsupported_platform", { isolation, platform }),
       };
     case "canceled":
       // Only our own cancel produces this, and timeout/abort answer first; kept as a safety net.
       return {
         ok: false,
         code: "aborted",
-        error: errorFor("aborted", { isolation, details: { durationMs } }),
+        error: errorFor("aborted", { isolation, platform, details: { durationMs } }),
       };
     default: {
-      const unknown = osError(error?.hresult, error?.osMessage ?? error?.detail, isolation);
+      const unknown = osError(osCodeOf(error), error?.osMessage ?? error?.detail, isolation);
       unknown.details.durationMs = durationMs;
       return { ok: false, code: "unknown", error: unknown };
     }
@@ -536,12 +613,53 @@ const UNAVAILABLE_REASONS: ReadonlySet<string> = new Set<UnavailableReason>([
   "disabled_by_policy",
   "device_not_present",
   "device_busy",
+  "retries_exhausted",
   "unsupported_platform",
   "native_load_failed",
   "helper_failed",
   "unknown",
   "timeout",
 ]);
+
+/** The macOS details of an outcome (all absent on Windows). */
+function outcomeDetails(
+  answer: NativeVerifyResult,
+  platform: string,
+): Partial<BiometricErrorDetails> {
+  const details: Partial<BiometricErrorDetails> = {};
+  const subReason = asSubReason(answer.subReason);
+  if (subReason !== undefined) details.subReason = subReason;
+  if (answer.userFallback === true) details.userFallback = true;
+  // The binding flags only a system cancel; on macOS every other cancel is the user's.
+  if (answer.canceledBySystem === true) details.canceledBy = "system";
+  else if (answer.outcome === "canceled" && platform === "darwin") details.canceledBy = "user";
+  if (answer.lockedOut !== undefined) details.lockedOut = answer.lockedOut;
+  return details;
+}
+
+/** The OS code of a native error: an HRESULT on Windows, code and domain on macOS. */
+function osCodeOf(error: NativeError | undefined): OsCode | undefined {
+  if (error === undefined) return undefined;
+  if (error.osDomain !== undefined && error.osCode !== undefined)
+    return { code: error.osCode, domain: error.osDomain };
+  return error.hresult ?? error.osCode;
+}
+
+const SUB_REASONS: ReadonlySet<string> = new Set<SubReason>([
+  "no_fingerprints",
+  "no_password",
+  "keyboard_not_paired",
+  "keyboard_disconnected",
+  "no_ui",
+]);
+
+function asSubReason(value: string | undefined): SubReason | undefined {
+  return value !== undefined && SUB_REASONS.has(value) ? (value as SubReason) : undefined;
+}
+
+function asBiometryType(value: string | undefined): BiometryType | undefined {
+  return value === "touch_id" || value === "windows_hello" || value === "none" ? value : undefined;
+}
 
 function asUnavailableReason(value: string): UnavailableReason {
   return UNAVAILABLE_REASONS.has(value) ? (value as UnavailableReason) : "unknown";

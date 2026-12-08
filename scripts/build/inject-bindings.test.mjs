@@ -28,3 +28,17 @@ test("adds every binding at the exact main version, replacing stale entries", ()
   });
   assert.deepEqual(r.problems, []);
 });
+
+test("the universal macOS binding is injected like the Windows ones (MAC-024)", () => {
+  const bindings = [B("win32-x64-msvc"), B("darwin-universal")];
+  const out = injectBindings({ name: "native-biometrics", version: "1.2.3" }, bindings);
+  assert.equal(out.optionalDependencies["@native-biometrics/binding-darwin-universal"], "1.2.3");
+  const r = checkVersions({
+    main: out,
+    bindings,
+    cargoVersion: "1.2.3",
+    crates: {},
+    release: true,
+  });
+  assert.deepEqual(r.problems, []);
+});

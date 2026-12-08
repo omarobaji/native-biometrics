@@ -179,9 +179,11 @@ export function registerBiometricsIpc(options: RegisterBiometricsIpcOptions): ()
       // A locked or invalid policy from resolveOptions: an app bug, answered, not thrown.
       return { available: false, reason: "unknown", message: invalidMessage(error) };
     }
-    return result.available
+    if (!result.available)
+      return { available: false, reason: result.reason, message: result.error.message };
+    return result.biometryType === undefined
       ? { available: true }
-      : { available: false, reason: result.reason, message: result.error.message };
+      : { available: true, biometryType: result.biometryType };
   });
 
   ipcMain.handle(`${prefix}:verify`, async (event, request): Promise<RendererVerifyResult> => {

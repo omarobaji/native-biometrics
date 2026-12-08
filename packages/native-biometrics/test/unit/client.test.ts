@@ -3,9 +3,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { createBiometrics, mapNativeVerify, nativePolicy } from "../../src/client.js";
 import { BiometricError } from "../../src/errors.js";
+import { SUPPORTED_TARGETS } from "../../src/loader/index.js";
 import { SafeLogger } from "../../src/logger.js";
 import type { BiometricsLogEvent } from "../../src/options/validate.js";
 import { createMockBiometrics, type MockOutcome } from "../../src/testing.js";
+
+/** True where this package has a binary (Windows, macOS): the real client may load it. */
+const supportedHost = SUPPORTED_TARGETS[`${process.platform}-${process.arch}`] !== undefined;
 
 function recordingLogger() {
   const events: { level: string; event: BiometricsLogEvent }[] = [];
@@ -28,7 +32,9 @@ describe("verify() outcomes", () => {
     await expect(client.verify({ reason: "Unlock", window: fakeWindow() })).resolves.toEqual({
       ok: true,
     });
-    expect(client.calls).toEqual([{ reasonLength: 6, owned: true, ifWindowHidden: "restore" }]);
+    expect(client.calls).toEqual([
+      { reasonLength: 6, owned: true, ifWindowHidden: "restore", allowDevicePassword: true },
+    ]);
   });
 
   const failures: MockOutcome[] = [
@@ -147,7 +153,9 @@ describe("timeouts, abort and single flight", () => {
 
 describe("isAvailable()", () => {
   it("answers available with the platform", async () => {
-    await expect(createMockBiometrics().isAvailable()).resolves.toEqual({
+    // A platform with no biometry facts, so the answer is the same on every CI host
+    // (macos-mapping.test.ts covers what Windows and macOS add).
+    await expect(createMockBiometrics({ platform: "linux" }).isAvailable()).resolves.toEqual({
       available: true,
       platform: process.platform,
     });
@@ -168,11 +176,14 @@ describe("isAvailable()", () => {
     if (!availability.available) expect(availability.error.code).toBe(reason);
   });
 
-  it("real client on an unsupported host answers unsupported_platform without loading anything", async () => {
-    if (process.platform === "win32") return; // covered by the device tests
-    const availability = await createBiometrics().isAvailable();
-    expect(availability).toMatchObject({ available: false, reason: "unsupported_platform" });
-  });
+  it.skipIf(supportedHost)(
+    "real client on an unsupported host answers unsupported_platform without loading anything",
+    async () => {
+      // Windows and macOS hosts have a binary; their real answers are covered by the device tests.
+      const availability = await createBiometrics().isAvailable();
+      expect(availability).toMatchObject({ available: false, reason: "unsupported_platform" });
+    },
+  );
 });
 
 describe("invalid arguments throw synchronously (only they throw)", () => {
@@ -205,7 +216,6 @@ describe("invalid arguments throw synchronously (only they throw)", () => {
 
   it.each([
     ["unknown isolation", { isolation: "thread" }],
-    ["worker isolation (v0.2)", { isolation: "worker" }],
     ["logger without methods", { logger: {} }],
     ["bad helper timeout", { helperStartupTimeoutMs: 0 }],
   ])("createBiometrics: %s", (_name, config) => {

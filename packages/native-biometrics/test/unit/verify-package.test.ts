@@ -47,6 +47,46 @@ const arm64 = "native-biometrics.win32-arm64-msvc.node";
 const defaults = { platform: "win32", arch: "x64" };
 
 describe("verify-package (RE2)", () => {
+  it.each(["arm64", "x64"])(
+    "macOS %s: finds the universal binary in Contents/Resources/app.asar.unpacked",
+    (arch) => {
+      const app = join("dist", "mac-universal", "Vault.app");
+      const file = "native-biometrics.darwin-universal.node";
+      const path = join(
+        app,
+        "Contents",
+        "Resources",
+        "app.asar.unpacked",
+        "node_modules",
+        "@native-biometrics",
+        "binding-darwin-universal",
+        file,
+      );
+      const out = verifyPackage(["--platform", "darwin", "--arch", arch, app], fsOf([path]));
+      expect(out.exitCode).toBe(0);
+      expect(out.lines.join("\n")).toContain(path);
+    },
+  );
+
+  it("macOS: a binary left inside app.asar fails with a darwin hint", () => {
+    const app = join("dist", "mac", "Vault.app");
+    const path = join(
+      app,
+      "Contents",
+      "Resources",
+      "app.asar",
+      "node_modules",
+      "@native-biometrics",
+      "binding-darwin-universal",
+      "native-biometrics.darwin-universal.node",
+    );
+    const out = verifyPackage(["--platform", "darwin", "--arch", "arm64", app], fsOf([path]));
+    expect(out.exitCode).toBe(1);
+    expect(out.lines.join("\n")).toContain(
+      "npm install --os=darwin (one universal package for both Mac CPUs)",
+    );
+  });
+
   it("binary found unpacked: exit 0 and lists the path", () => {
     const path = join(APP, "resources", "app.asar.unpacked", "node_modules", "pkg", x64);
     const out = verifyPackage([APP], fsOf([path]), defaults);

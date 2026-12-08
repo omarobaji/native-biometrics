@@ -107,7 +107,14 @@ export function verifyPackage(
     lines: [
       `FAIL: ${wanted} not found (outside app.asar) in ${dir}.\n` +
         `  Why: the ${platform}-${arch} binary package was not installed before packaging, or the file is inside app.asar.\n` +
-        `  Fix: npm install --os=${platform} --cpu=${arch}, and add "**/*.node" to asarUnpack. See docs/PACKAGING.md.`,
+        `  Fix: ${installHint(platform, arch)}, and add "**/*.node" to asarUnpack. See docs/PACKAGING.md.`,
     ],
   };
+}
+
+/** The install command for the target's binary package. One universal macOS package serves both CPUs. */
+function installHint(platform: string, arch: string): string {
+  return platform === "darwin"
+    ? "npm install --os=darwin (one universal package for both Mac CPUs)"
+    : `npm install --os=${platform} --cpu=${arch}`;
 }

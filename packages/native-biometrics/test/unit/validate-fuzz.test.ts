@@ -64,12 +64,24 @@ const verifyOptions = fc.oneof(
   odd,
   fc.record(
     {
-      reason: fc.oneof(fc.string(), fc.string({ unit: "binary" }), odd),
+      reason: fc.oneof(
+        fc.string(),
+        fc.string({ unit: "binary" }),
+        odd,
+        // The per-platform reason object (MAC-040).
+        fc.record(
+          { default: fc.oneof(fc.string(), odd), macos: fc.oneof(fc.string(), odd), windows: odd },
+          { requiredKeys: [] },
+        ),
+      ),
       window: windowLike,
       timeoutMs: fc.oneof(oddNumber, odd),
       signal: signalLike,
       ifWindowHidden: fc.oneof(fc.constantFrom("restore", "fail", "unowned"), odd),
       focusAssist: fc.oneof(fc.boolean(), odd),
+      allowDevicePassword: fc.oneof(fc.boolean(), odd),
+      fallbackTitle: fc.oneof(fc.string({ maxLength: 80 }), odd),
+      cancelTitle: fc.oneof(fc.string({ maxLength: 80 }), odd),
     },
     { requiredKeys: [] },
   ),
@@ -105,6 +117,14 @@ describe("argument validation fuzz (TS7)", () => {
         }
         expect(["restore", "fail", "unowned"]).toContain(normalized.ifWindowHidden);
         expect(typeof normalized.focusAssist).toBe("boolean");
+        expect(typeof normalized.allowDevicePassword).toBe("boolean");
+        for (const title of [normalized.fallbackTitle, normalized.cancelTitle]) {
+          if (title === undefined) continue;
+          expect(typeof title).toBe("string");
+          expect([...title].length).toBeLessThanOrEqual(64);
+        }
+        if (normalized.cancelTitle !== undefined)
+          expect(normalized.cancelTitle.trim()).not.toBe("");
       }),
       { numRuns: RUNS },
     );
@@ -184,7 +204,7 @@ describe("argument validation fuzz (TS7)", () => {
       fc.property(config, (value) => {
         try {
           const normalized = normalizeConfig(value);
-          expect(["none", "process"]).toContain(normalized.isolation);
+          expect(["none", "worker", "process"]).toContain(normalized.isolation);
           expect(Number.isInteger(normalized.helperStartupTimeoutMs)).toBe(true);
           expect(normalized.helperStartupTimeoutMs).toBeGreaterThanOrEqual(1);
           expect(normalized.helperStartupTimeoutMs).toBeLessThanOrEqual(MAX_TIMER_MS);

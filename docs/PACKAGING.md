@@ -4,7 +4,7 @@ How to ship `native-biometrics` inside an Electron app without "missing .node" s
 
 ## What gets installed
 
-`npm install native-biometrics` adds the JS package plus **one** binary package for the installing machine, for example `@native-biometrics/binding-win32-x64-msvc`. Nothing is compiled and no install script runs, so `--ignore-scripts` is safe.
+`npm install native-biometrics` adds the JS package plus **one** binary package for the installing machine, for example `@native-biometrics/binding-win32-x64-msvc`, or on any Mac `@native-biometrics/binding-darwin-universal` (one file for both Mac CPUs). Nothing is compiled and no install script runs, so `--ignore-scripts` is safe.
 
 ## Keep the binary outside the ASAR
 
@@ -59,9 +59,47 @@ npx native-biometrics verify-package --platform win32 --arch arm64 ./dist/win-ar
 
 (planned) It fails the build if the matching binary is not in the packaged app.
 
+## macOS
+
+**What ships:** `@native-biometrics/binding-darwin-universal`, one universal `.node` file (x86_64 and arm64) that runs on macOS 11 or later. npm installs it on every Mac, whatever its CPU, so an Intel CI machine building an Apple silicon app needs no `--cpu` flag.
+
+**ASAR:** unpack it exactly as on Windows (`asarUnpack: ["**/node_modules/@native-biometrics/**/*.node"]`, or Forge's auto-unpack-natives plugin).
+
+**Universal apps:** electron-builder's `mac.target` with `arch: "universal"` builds the x64 and arm64 apps and merges them. The binary is already universal and identical in both, so the merge keeps it as it is: no `singleArchFiles` or `x64ArchFiles` setting is needed for it.
+
+```jsonc
+// electron-builder config
+{
+  "asarUnpack": ["**/node_modules/@native-biometrics/**/*.node"],
+  "mac": {
+    "target": [{ "target": "dmg", "arch": "universal" }],
+    "hardenedRuntime": true
+  }
+}
+```
+
+**Signing and notarising:** the binary from npm is ad-hoc signed, which is all macOS needs to load it in an unsigned or locally run app. When you sign your app with a Developer ID, electron-builder and Electron Forge (`osxSign`) re-sign nested code, including `.node` files in `app.asar.unpacked`, with your Team ID; notarisation then accepts it. If they don't (a custom signing script), the hardened runtime's library validation refuses the binary and the package answers `native_load_failed` with `loadReason: "signature_rejected"`. Fix: sign the `.node` file with your identity as part of your signing step:
+
+```bash
+codesign --force --sign "Developer ID Application: Your Company (TEAMID)" --options runtime \
+  "Vault.app/Contents/Resources/app.asar.unpacked/node_modules/@native-biometrics/binding-darwin-universal/native-biometrics.darwin-universal.node"
+```
+
+No entitlement is needed for Touch ID (`com.apple.security.cs.disable-library-validation` is not a fix to reach for: it weakens your app's protection against injected libraries). Mac App Store (sandboxed) builds are still being verified.
+
+**Gatekeeper:** a binary copied from a download instead of installed from npm may carry the quarantine attribute and answer `load_blocked`. Install from npm, or check with `xattr -l <file.node>`.
+
+**What the user sees:** the Touch ID dialog shows your app's name and icon (from its bundle), centred on screen, and "*Your App* is trying to *reason*." Write the macOS reason as a verb phrase without a final period, for example with `reason: { default: "Unlock your vault", macos: "unlock your vault" }`.
+
+**Check a packaged build:**
+
+```bash
+npx native-biometrics verify-package --platform darwin --arch arm64 "./dist/mac-universal/Vault.app"
+```
+
 ## Code signing and antivirus
 
-The published `.node` files are **not code-signed yet** (see the README's [Code signing policy](../README.md#code-signing-policy)). Enterprise antivirus is more likely to quarantine unsigned binaries, which shows up as `loadReason: "load_blocked"` on some customer machines only. Until they are signed:
+The published Windows `.node` files are **not code-signed yet** (see the README's [Code signing policy](../README.md#code-signing-policy)). Enterprise antivirus is more likely to quarantine unsigned binaries, which shows up as `loadReason: "load_blocked"` on some customer machines only. Until they are signed:
 
 - Every npm version carries a provenance attestation linking it to the GitHub Actions run that built it: `npm audit signatures`.
 - Each GitHub release lists the SHA-256 of every binary in `SHA256SUMS`.

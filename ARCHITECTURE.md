@@ -129,6 +129,8 @@ Set per client: `createBiometrics({ isolation })`.
 | `"worker"` | A Node `worker_thread` | A load that stalls the main thread | Small; a native crash still ends the process |
 | `"process"` | Electron `utilityProcess`, or `child_process.fork` in plain Node | Crashes, hangs and loader dialogs; only the helper dies | One IPC hop per call |
 
+`"worker"` runs the same helper as `"process"` in a `worker_thread` instead of a child process (`workerSpawner` in `src/isolation/process-driver.ts`): same protocol, start-up watchdog, restart limit and `reload()`. The watchdog is what protects the main thread: a load that hangs inside the worker resolves `helper_failed` / `start_timeout`. A native crash in the worker still ends the process. On worker exit, the binding's environment cleanup hook cancels its open prompts.
+
 `"process"` details (protocol in `src/isolation/protocol.ts`: versioned JSON messages `{ v: 1, id, type, payload }`; the HWND travels as a decimal string):
 - The helper is started on first use and kept alive. It loads the binary **before** reporting ready, so a load that hangs is caught by the **start-up watchdog** (`helperStartupTimeoutMs`), which resolves `helper_failed` / `start_timeout`. A load that *fails* is reported per call as `native_load_failed`, as in-process.
 - If the helper exits, open calls resolve `helper_failed` / `crashed` and the next call starts a fresh helper. At most 3 restarts per 60 s; after that the client stays failed until `reload()`. Malformed messages are logged and ignored.

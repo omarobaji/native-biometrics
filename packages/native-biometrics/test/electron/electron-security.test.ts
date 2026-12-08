@@ -214,6 +214,16 @@ describe("renderer options and per-window policy (MAC-034)", () => {
     expect(availability.message).not.toContain("hunter2");
   });
 
+  it("isAvailable() through IPC gives the renderer the biometry type for its button label", async () => {
+    const f = fake();
+    registerBiometricsIpc({
+      client: createMockBiometrics({ platform: "darwin" }),
+      isTrustedSender: () => true,
+      electron: f.electron as never,
+    });
+    expect(await f.call("is-available", {})).toEqual({ available: true, biometryType: "touch_id" });
+  });
+
   it("isAvailable() through IPC uses the window's policy", async () => {
     const f = fake();
     const client = createMockBiometrics({ platform: "win32" });

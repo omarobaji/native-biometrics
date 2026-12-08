@@ -3,13 +3,18 @@ import { describe, expect, it } from "vitest";
 import { Client } from "../../src/client.js";
 import type { Driver } from "../../src/driver.js";
 import { biometrics, PACKAGE_NAME } from "../../src/index.js";
+import { SUPPORTED_TARGETS } from "../../src/loader/index.js";
 import { normalizeConfig } from "../../src/options/validate.js";
-import { selfCheck } from "../../src/self-check.js";
+import { osVersion, selfCheck } from "../../src/self-check.js";
 import { createMockBiometrics } from "../../src/testing.js";
+
+/** True where this package has a binary (Windows, macOS): the real client may load it. */
+const supportedHost = SUPPORTED_TARGETS[`${process.platform}-${process.arch}`] !== undefined;
 
 describe("selfCheck", () => {
   it("reports runtime, isolation and availability for an available client", async () => {
-    const report = await selfCheck({ client: createMockBiometrics() });
+    // Acting as a platform with no biometry facts keeps the report identical on every CI host.
+    const report = await selfCheck({ client: createMockBiometrics({ platform: "linux" }) });
     expect(report.package.name).toBe("native-biometrics");
     expect(typeof report.package.version).toBe("string");
     expect(report.runtime).toMatchObject({
@@ -49,8 +54,8 @@ describe("selfCheck", () => {
     const report = await selfCheck();
     expect(report.isolation).toBe("none");
     expect(typeof report.availability.available).toBe("boolean");
-    if (process.platform !== "win32") {
-      // No binary exists off Windows: the report says so instead of throwing.
+    if (!supportedHost) {
+      // No binary exists for this host: the report says so instead of throwing.
       expect(report.availability.available).toBe(false);
       expect(report.binary.loaded).toBe(false);
       expect(report.binary.error).toBeDefined();
@@ -92,6 +97,20 @@ describe("selfCheck", () => {
     };
     const report = await selfCheck({ client: foreign as never });
     expect(report.binary).toEqual({ loaded: false });
+  });
+});
+
+describe("osVersion", () => {
+  it.each([
+    ["darwin", "26.0.0", "macOS 27 (Darwin 26.0.0)"], // the spike Mac, macOS 27.0.1
+    ["darwin", "25.1.0", "macOS 26 (Darwin 25.1.0)"],
+    ["darwin", "24.6.0", "macOS 15 (Darwin 24.6.0)"],
+    ["darwin", "20.6.0", "macOS 11 (Darwin 20.6.0)"],
+    ["darwin", "19.6.0", "Darwin 19.6.0"], // older than the minimum (macOS 11)
+    ["win32", "10.0.26300", "Windows 10.0.26300"],
+    ["linux", "6.8.0", "linux 6.8.0"],
+  ])("%s %s → %s", (platform, kernel, expected) => {
+    expect(osVersion(platform, kernel)).toBe(expected);
   });
 });
 

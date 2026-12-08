@@ -25,14 +25,20 @@ class BiometricError extends Error {
     platform: string;        // "win32", "darwin", ...
     arch: string;            // "x64", "arm64"
     hresult?: string;        // Windows, as hex: "0x80070005"
-    osCode?: number;         // macOS LAError code
+    osCode?: number;         // macOS: NSError code (an LAError code for LocalAuthentication)
+    osDomain?: string;       // macOS: NSError domain, e.g. "com.apple.LocalAuthentication"
     osMessage?: string;      // raw OS text
-    loadReason?: "binary_not_found" | "binary_in_asar" | "wrong_arch" | "load_blocked" | "other";
+    subReason?: "no_fingerprints" | "no_password" | "keyboard_not_paired" | "keyboard_disconnected" | "no_ui"; // macOS
+    userFallback?: boolean;  // macOS, canceled: the password button of a biometrics-only prompt
+    canceledBy?: "user" | "system"; // macOS, canceled
+    lockedOut?: boolean;     // macOS, retries_exhausted: Touch ID locked until the Mac password is used
+    loadReason?: "binary_not_found" | "binary_in_asar" | "wrong_arch" | "load_blocked" | "signature_rejected" | "other";
     helperReason?: "start_timeout" | "crashed" | "spawn_failed";
     windowProblem?: "destroyed" | "minimized" | "hidden" | "not_shown";
     pathsTried?: string[];
     durationMs?: number;
     isolation?: "none" | "worker" | "process";
+    unsupportedOption?: "allowDevicePassword";
   };
 }
 ```
@@ -60,6 +66,25 @@ class BiometricError extends Error {
 
 ---
 
+## macOS details
+
+On macOS some codes carry more precise fields, and their **Why** / **Fix** text differs (the `(macOS)` lines below each code; the package picks the text for the platform it runs on). Every Touch ID answer maps to an existing code ([MACOS plan, error contract](plans/MACOS.md#error-contract-on-macos)):
+
+| LocalAuthentication answer | Code | Details |
+|---|---|---|
+| Cancel or Esc | `canceled` | `canceledBy: "user"` |
+| Password button, biometrics-only prompt | `canceled` | `userFallback: true` |
+| Screen locked, user switched | `canceled` | `canceledBy: "system"` |
+| Too many wrong fingers in one prompt | `retries_exhausted` | `lockedOut: false` |
+| Touch ID locked across prompts | `retries_exhausted` | `lockedOut: true` |
+| No fingerprints enrolled / no login password | `not_configured` | `subReason: "no_fingerprints"` / `"no_password"` |
+| No sensor, lid closed on an external display | `device_not_present` | |
+| Desktop Mac: keyboard not paired / off | `device_not_present` | `subReason: "keyboard_not_paired"` / `"keyboard_disconnected"` |
+| SSH session, launch agent | `device_not_present` | `subReason: "no_ui"` |
+| Anything else | `unknown` | `osCode`, `osDomain`, `osMessage` |
+
+On macOS a timeout or an abort closes the dialog (`prompt_still_open` never happens there).
+
 ## Normal outcomes
 
 ### `verified`
@@ -69,13 +94,18 @@ Returned as `{ ok: true }`. Not an error. **UX:** continue. No success message n
 - **Message:** The user canceled the verification.
 - **Why:** The user pressed Cancel or Esc, or chose another sign-in option in the dialog.
 - **Fix:** None needed. Offer the password field; do not prompt again automatically.
+- **Why (macOS):** The user clicked Cancel or pressed Esc. details.userFallback: they clicked the password button of a biometrics-only prompt. details.canceledBy "system": the screen locked or the user switched.
+- **Fix (macOS):** None needed. Offer the password field, at once if details.userFallback; do not prompt again automatically. After canceledBy "system", prompting again when the user is back is fine.
 - **Owner:** App decides.
 
 ### `retries_exhausted`
 - **Message:** Too many failed attempts; biometrics are temporarily locked.
 - **Why:** Windows or macOS locks biometric sign-in after repeated failed scans until the PIN or password is used.
 - **Fix:** Fall back to password and tell the user why in one line.
+- **Why (macOS):** Touch ID locks after repeated failed attempts until the Mac password is used (details.lockedOut). With allowDevicePassword: false the prompt cannot offer the password.
+- **Fix (macOS):** Fall back to password and tell the user why in one line. Touch ID works again once they have used the Mac password.
 - **Owner:** OS limit.
+- Also from `isAvailable()` as `reason` on macOS with `allowDevicePassword: false` while Touch ID is locked (`details.lockedOut`). With the password allowed, `isAvailable()` answers `available` with `biometryType: "none"`.
 
 ### `device_busy`
 - **Message:** The biometric device is busy.
@@ -91,6 +121,8 @@ These come from `isAvailable()` as `reason`, and from `verify()` as `code` if th
 - **Message:** Biometric sign-in is not set up for this user.
 - **Why:** Windows: no Windows Hello PIN is set up. macOS: no fingerprints are enrolled.
 - **Fix:** Hide the biometric option. Optionally link to the OS sign-in settings (`ms-settings:signinoptions` on Windows).
+- **Why (macOS):** No fingerprints are enrolled for Touch ID, or the account has no login password (details.subReason).
+- **Fix (macOS):** Hide the biometric option. Optionally link to the Touch ID settings (x-apple.systempreferences:com.apple.Touch-ID-Settings.extension).
 - **Owner:** OS limit.
 
 ### `disabled_by_policy`
@@ -103,6 +135,8 @@ These come from `isAvailable()` as `reason`, and from `verify()` as `code` if th
 - **Message:** No biometric device is available.
 - **Why:** No sensor right now: a laptop docked with the lid closed, an unplugged USB reader, or a Remote Desktop session.
 - **Fix:** Offer password. Call `isAvailable()` again when the window regains focus.
+- **Why (macOS):** No usable Touch ID right now: a MacBook closed on an external display, a desktop Mac without a paired Touch ID keyboard or with the keyboard off, or no user interface (SSH, a launch agent). details.subReason says which.
+- **Fix (macOS):** Offer password. With the default allowDevicePassword: true the Mac password still works, so prompting is usually possible; call isAvailable() again when the window regains focus.
 - **Owner:** OS limit.
 
 ### `unsupported_platform`
@@ -123,6 +157,8 @@ These come from `isAvailable()` as `reason`, and from `verify()` as `code` if th
 - **Message:** No answer within {timeoutMs} ms; stopped waiting.
 - **Why:** The user did not finish the dialog in time. Windows keeps its dialog open until the user closes it; an answer given there now is ignored.
 - **Fix:** Fall back to password. Prefer no timeout: with `window` passed, the dialog sits in front of your app and waits for the user.
+- **Why (macOS):** The user did not finish the dialog in time. macOS closes the dialog.
+- **Fix (macOS):** Fall back to password. Prefer no timeout: the dialog waits for the user.
 - **Owner:** Package.
 - Only when you pass `timeoutMs`; there is no default timeout ([decision 0018](#windows-keeps-the-dialog-open)).
 - Also returned by `isAvailable()` as `reason` when the OS does not answer within 10 s.
@@ -131,6 +167,7 @@ These come from `isAvailable()` as `reason`, and from `verify()` as `code` if th
 - **Message:** The verification was aborted by the app.
 - **Why:** The `AbortSignal` fired (window closed, logout, navigation) or the app is quitting.
 - **Fix:** Nothing to show. Windows may keep its dialog open until the user closes it; that answer is ignored.
+- **Fix (macOS):** Nothing to show. macOS closes the dialog.
 - **Owner:** Package.
 
 ### `already_in_progress`
@@ -160,20 +197,21 @@ These come from `isAvailable()` as `reason`, and from `verify()` as `code` if th
 | `binary_not_found` | The native binary for {platform}-{arch} could not be found. | The platform package was not installed: optional dependencies were skipped, or the build machine has a different CPU. | Reinstall without `--omit=optional` ({installCommand}). For cross-CPU builds see [PACKAGING.md](PACKAGING.md#cross-cpu-builds). |
 | `binary_in_asar` | The native binary is packed inside app.asar and cannot be loaded from there. | Native files must be outside the ASAR archive. | Add `"**/*.node"` to `asarUnpack` (electron-builder) or use the auto-unpack-natives plugin (Forge). See [PACKAGING.md](PACKAGING.md). |
 | `wrong_arch` | The native binary was built for a different CPU. | An x64 binary was shipped in an arm64 app, or the reverse. | Install the binary for the target CPU before packaging (`npm install --os={platform} --cpu={arch}`). |
-| `load_blocked` | Windows refused to load the native binary (access denied). | Usually antivirus or application control quarantined or blocked the file. | Check the security product's log and allow the file. The binaries are not code-signed yet; ship the unmodified file from npm (compare its SHA-256 with SHA256SUMS in the GitHub release). |
+| `load_blocked` | The OS refused to load the native binary (access denied). | Usually antivirus or application control quarantined or blocked the file; on macOS, Gatekeeper quarantine. | Check the security product's log and allow the file (macOS: remove the quarantine attribute, or install from npm instead of a download). The Windows binaries are not code-signed yet; ship the unmodified file from npm (compare its SHA-256 with SHA256SUMS in the GitHub release). |
+| `signature_rejected` | The app's code-signing rules rejected the native binary. | macOS library validation (hardened runtime) only loads code signed with the app's own Team ID; the binary from npm is ad-hoc signed. | Sign the app so nested code is re-signed with your Team ID (electron-builder and Forge do this when signing is configured). See [PACKAGING.md](PACKAGING.md#macos). |
 | `other` | The native binary failed to load. | See `details.osMessage`. | Run `npx native-biometrics self-check` and open an issue with its output. |
 
 - **Owner:** Package.
 - **UX:** treat as unavailable; fall back to password; log `error.toString()`.
 
 ### `helper_failed`
-Isolation `"process"` only.
+Isolation `"process"` and `"worker"` only.
 
 | `helperReason` | Message | Why | Fix |
 |---|---|---|---|
-| `start_timeout` | The biometrics helper process did not start within {helperStartupTimeoutMs} ms. | The machine is slow or busy, or antivirus delayed the new process. | Raise the timeout on slow machines; check antivirus logs. |
-| `crashed` | The biometrics helper process exited unexpectedly. | The native code or the OS crashed inside the helper; your app was protected by isolation. | The next call restarts it (at most 3 restarts per minute, then `reload()`). If it repeats, send `details` in a bug report. |
-| `spawn_failed` | The biometrics helper process could not be started. | The OS or a security policy refused to start the process, or the helper script is missing from the package. | Check that the app is allowed to start child processes. |
+| `start_timeout` | The biometrics helper did not start within {helperStartupTimeoutMs} ms. | The machine is slow or busy, or antivirus delayed loading the native binary. | Raise the timeout on slow machines; check antivirus logs. |
+| `crashed` | The biometrics helper exited unexpectedly. | The native code or the OS failed inside the helper; your app kept running because of isolation. | The next call restarts it (at most 3 restarts per minute, then `reload()`). If it repeats, send `details` in a bug report. |
+| `spawn_failed` | The biometrics helper could not be started. | The OS or a security policy refused to start it (a process or a worker thread), or the helper script is missing from the package. | Check that the app may start child processes or worker threads, and that the package was installed completely. |
 
 - **Owner:** Package. **UX:** fall back to password.
 

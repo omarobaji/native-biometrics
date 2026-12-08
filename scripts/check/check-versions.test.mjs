@@ -70,3 +70,11 @@ test("Cargo.toml parsing", () => {
   assert.equal(inheritsVersion("[package]\nversion.workspace = true\n"), true);
   assert.equal(inheritsVersion('[package]\nversion = "0.0.0"\n'), false);
 });
+
+test("a drifting darwin-universal package fails like any binding (MAC-024)", () => {
+  const i = good();
+  i.bindings.push(B("darwin-universal", "1.2.2"));
+  assert.match(checkVersions(i).problems.join("\n"), /binding-darwin-universal/);
+  i.bindings[2] = B("darwin-universal");
+  assert.deepEqual(checkVersions(i).problems, []);
+});
