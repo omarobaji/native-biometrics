@@ -17,16 +17,17 @@ import { syncPackageDocs } from "../build/sync-package-docs.mjs";
 // Raised 2026-12-08 from 150 kB / 600 kB for the option layers (decision 0022):
 // measured 141 kB packed / 622 kB unpacked, about half of the growth in source maps.
 // Raise again only deliberately, with the measured sizes in this comment.
-// Raised 2026-12-08 to 760 kB unpacked for macOS (darwin messages, mapping,
-// worker isolation): measured 159 kB packed / 703 kB unpacked, of which source
-// maps are 423 kB (60 %). Dropping the maps instead is an open owner decision.
-export const MAX_PACKED_BYTES = 170_000;
-export const MAX_UNPACKED_BYTES = 760_000;
+// 2026-12-08: source maps dropped (they embedded the TypeScript source and were
+// 423 kB of 703 kB). Measured with macOS and worker isolation: 80 kB packed /
+// 280 kB unpacked. Budgets leave room for growth; raise only deliberately.
+export const MAX_PACKED_BYTES = 100_000;
+export const MAX_UNPACKED_BYTES = 340_000;
 
 const formats = ["cjs", "mjs"];
 const dts = ["d.cts", "d.mts"];
-const withMaps = (/** @type {string} */ base, /** @type {string[]} */ exts) =>
-  exts.flatMap((e) => [`${base}.${e}`, `${base}.${e}.map`]);
+// No source maps ship (tsdown sourcemap: false); a .map in the tarball fails this check.
+const withFormats = (/** @type {string} */ base, /** @type {string[]} */ exts) =>
+  exts.map((e) => `${base}.${e}`);
 
 /** Names with a content hash are written with `HASH`. */
 export const EXPECTED_FILES = [
@@ -36,16 +37,16 @@ export const EXPECTED_FILES = [
   "bin/native-biometrics.cjs",
   "bin/electron-demo.cjs",
   ...["cli", "helper", "index", "testing", "electron/index", "electron/preload"].flatMap((n) => [
-    ...withMaps(`dist/${n}`, formats),
+    ...withFormats(`dist/${n}`, formats),
     ...dts.map((e) => `dist/${n}.${e}`),
   ]),
   "dist/client-HASH.d.mts",
   "dist/client-HASH.d.cts",
-  ...withMaps("dist/client-HASH", formats),
-  ...withMaps("dist/make-error-HASH", formats),
-  ...withMaps("dist/protocol-HASH", formats),
-  ...withMaps("dist/self-check-HASH", formats),
-  ...withMaps("dist/validate-HASH", formats),
+  ...withFormats("dist/client-HASH", formats),
+  ...withFormats("dist/make-error-HASH", formats),
+  ...withFormats("dist/protocol-HASH", formats),
+  ...withFormats("dist/self-check-HASH", formats),
+  ...withFormats("dist/validate-HASH", formats),
 ].sort();
 
 /** @param {string} p */

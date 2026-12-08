@@ -24,7 +24,10 @@ const main: UserConfig = {
   platform: "node",
   target: "node22",
   dts: true,
-  sourcemap: true,
+  // No source maps in the package: they embedded the full TypeScript source
+  // and were 60 % of it (423 kB of 703 kB). The JavaScript is not minified,
+  // so stack traces stay readable without them.
+  sourcemap: false,
   clean: true,
   // Never bundle electron; it is provided by the host app at runtime.
   external: ["electron"],
@@ -44,7 +47,10 @@ const preload: UserConfig = {
   platform: "neutral",
   target: "node22",
   dts: true,
-  sourcemap: true,
+  // No source maps in the package: they embedded the full TypeScript source
+  // and were 60 % of it (423 kB of 703 kB). The JavaScript is not minified,
+  // so stack traces stay readable without them.
+  sourcemap: false,
   clean: false,
   external: ["electron"],
   shims: false,

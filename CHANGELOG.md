@@ -23,6 +23,7 @@ Pre-release on `next`: macOS (beta), option layers and worker isolation. Install
 - `isAvailable()` can answer `reason: "retries_exhausted"` (macOS, biometrics only, Touch ID locked).
 - `helper_failed` messages say "helper" instead of "helper process", and `details.isolation` is `"worker"` in worker mode.
 - Electron helper: `isTrustedSender(webContents, senderFrame)` gets the sending frame and must return exactly `true`; a throwing `onVerified` fails closed.
+- **Smaller package:** source maps are no longer published (they embedded the TypeScript source). `native-biometrics` is now about 80 kB to download and 280 kB installed, down from 159 kB and 703 kB. Stack traces point at the readable, unminified JavaScript in `dist/`.
 
 ### Known limitations of this pre-release
 
