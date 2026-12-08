@@ -48,7 +48,7 @@ app.whenReady().then(() => {
     ]),
   );
 
-  autoUpdater.checkForUpdatesAndNotify();
+  autoUpdater.checkForUpdatesAndNotify().catch((error: unknown) => log.warn("[updater]", error));
 });
 
 // Windows locks a loaded .node file. Stop the helper before the installer replaces files.

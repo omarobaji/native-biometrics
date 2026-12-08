@@ -77,6 +77,9 @@ jobs:
       - name: README snippets typecheck against the built package
         if: matrix.node == 26
         run: npm run check:readme
+      - name: Examples build and typecheck against the built package
+        if: matrix.node == 26
+        run: npm run check:examples
       - name: Package shape (publint, are-the-types-wrong, exact file list, size)
         run: npm run check:package
 

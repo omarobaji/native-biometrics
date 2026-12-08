@@ -21,4 +21,6 @@ npm install      # uses "native-biometrics": "file:../../packages/native-biometr
 npm start
 ```
 
+CI builds and typechecks every example against the built package (`npm run check:examples`), so they cannot drift from the API. Electron itself is not started there (no display, no Hello); the apps run only on a real machine.
+
 Every example logs `error.toString()` on failure, so you can see the error format from [docs/ERRORS.md](../docs/ERRORS.md) in practice.

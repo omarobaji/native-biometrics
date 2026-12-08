@@ -25,6 +25,9 @@ export function toUnlockAction(result: VerifyResult, log: (line: string) => void
       return { kind: "retry", message: "Windows Hello is busy. Try again in a moment." };
     case "already_in_progress":
       return { kind: "retry", message: "Finish the open Windows Hello prompt first." };
+    // An earlier prompt timed out but its Windows dialog is still on screen.
+    case "prompt_still_open":
+      return { kind: "retry", message: "Close the open Windows Hello window first." };
 
     // Locked out or slow; explain in one line.
     case "retries_exhausted":
@@ -54,9 +57,7 @@ export function toUnlockAction(result: VerifyResult, log: (line: string) => void
     case "unknown":
       return { kind: "password" };
 
-    // invalid_argument is thrown, never returned; listed so the switch stays exhaustive.
-    case "invalid_argument":
-      return { kind: "password" };
+    // invalid_argument is thrown, never returned, so it is not a case here.
 
     default: {
       const unhandled: never = code; // compile error if a new code appears
