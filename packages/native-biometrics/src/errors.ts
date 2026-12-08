@@ -1,4 +1,5 @@
 import type { HelperReason, Isolation, LoadReason, ResultCode } from "./codes.js";
+import type { UnsupportedOption } from "./options/types.js";
 
 const DOCS_BASE = "https://github.com/omarobaji/native-biometrics/blob/main/docs/ERRORS.md";
 
@@ -19,6 +20,8 @@ export interface BiometricErrorDetails {
   pathsTried?: string[];
   durationMs?: number;
   isolation?: Isolation;
+  /** `unsupported_platform`: the option this OS cannot honour (`onUnsupportedOption: "fail"`). */
+  unsupportedOption?: UnsupportedOption;
 }
 
 /** Fields needed to build a {@link BiometricError}. */

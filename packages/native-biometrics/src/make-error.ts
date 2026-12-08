@@ -5,7 +5,14 @@ import {
   type BiometricErrorJSON,
   formatHresult,
 } from "./errors.js";
-import { fill, HELPER_MESSAGES, LOAD_MESSAGES, MESSAGES } from "./messages/index.js";
+import {
+  fill,
+  HELPER_MESSAGES,
+  LOAD_MESSAGES,
+  MESSAGES,
+  UNSUPPORTED_OPTION_MESSAGES,
+} from "./messages/index.js";
+import type { UnsupportedOption } from "./options/types.js";
 
 type SimpleCode = keyof typeof MESSAGES;
 type Values = Record<string, string | number | undefined>;
@@ -65,6 +72,21 @@ export function helperError(
     why: fill(entry.why, values),
     fix: fill(entry.fix, values),
     details: { ...baseDetails("process"), helperReason: reason, ...options.details },
+  });
+}
+
+/** `unsupported_platform` for an option this OS cannot honour (`onUnsupportedOption: "fail"`). */
+export function unsupportedOptionError(
+  option: UnsupportedOption,
+  isolation: Isolation | undefined,
+): BiometricError {
+  const entry = UNSUPPORTED_OPTION_MESSAGES[option];
+  return new BiometricError({
+    code: "unsupported_platform",
+    message: entry.message,
+    why: entry.why,
+    fix: entry.fix,
+    details: { ...baseDetails(isolation), unsupportedOption: option },
   });
 }
 

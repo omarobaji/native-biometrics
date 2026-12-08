@@ -3,6 +3,7 @@
 // code or a message differs from the docs. Change both in the same commit.
 // `why` and `fix` are written for the app developer (CONTRIBUTING rule 1).
 import type { HelperReason, LoadReason, ResultCode } from "../codes.js";
+import type { UnsupportedOption } from "../options/types.js";
 
 export interface MessageEntry {
   message: string;
@@ -111,6 +112,15 @@ export const LOAD_MESSAGES: Record<LoadReason, MessageEntry> = {
     message: "The native binary failed to load.",
     why: "See details.osMessage.",
     fix: "Run `npx native-biometrics self-check` and open an issue with its output.",
+  },
+};
+
+/** `unsupported_platform` when an option the app set cannot be honoured here (`details.unsupportedOption`). */
+export const UNSUPPORTED_OPTION_MESSAGES: Record<UnsupportedOption, MessageEntry> = {
+  allowDevicePassword: {
+    message: "This platform cannot restrict the prompt to biometrics (allowDevicePassword: false).",
+    why: 'Windows Hello always offers the PIN, so a biometrics-only prompt cannot be enforced, and the client\'s onUnsupportedOption is "fail".',
+    fix: 'Allow the PIN on this platform (platforms: { win32: { allowDevicePassword: true } }), or set onUnsupportedOption: "warn" to prompt anyway and log option.unsupported.',
   },
 };
 

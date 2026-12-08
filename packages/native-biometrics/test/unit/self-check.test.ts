@@ -18,6 +18,10 @@ describe("selfCheck", () => {
       node: process.versions.node,
     });
     expect(report.isolation).toBe("none");
+    expect(report.options).toMatchObject({
+      allowDevicePassword: true,
+      onUnsupportedOption: "fail",
+    });
     expect(report.binary).toMatchObject({ loaded: true, path: "(mock)" });
     expect(report.availability).toEqual({ available: true });
     expect(Number.isNaN(Date.parse(report.createdAt))).toBe(false);

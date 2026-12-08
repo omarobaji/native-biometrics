@@ -15,8 +15,9 @@ import { type BiometricsClient, Client } from "./client.js";
 import type { FailureCode, UnavailableReason } from "./codes.js";
 import type { Driver, DriverAvailability, DriverVerify, IfWindowHidden } from "./driver.js";
 import { helperError, loadError } from "./make-error.js";
-import type { BiometricsLogger } from "./options/validate.js";
-import { DEFAULT_HELPER_STARTUP_TIMEOUT_MS } from "./options/validate.js";
+import { checkConfigConsistency } from "./options/resolve.js";
+import type { BiometricsConfig, BiometricsLogger } from "./options/validate.js";
+import { normalizeConfig } from "./options/validate.js";
 
 /** What the OS "answers" to a verify. Client-side codes (timeout, aborted, already_in_progress) come from the client itself. */
 export type MockOutcome =
@@ -31,6 +32,13 @@ export interface MockOptions {
   /** Simulated time at the sensor, in ms. Default 0. Use it to test timeouts and aborts. */
   delayMs?: number;
   logger?: BiometricsLogger;
+  /** Option layers, as in `createBiometrics()`: test your app's policy against the mock. */
+  defaults?: BiometricsConfig["defaults"];
+  platforms?: BiometricsConfig["platforms"];
+  lock?: BiometricsConfig["lock"];
+  onUnsupportedOption?: BiometricsConfig["onUnsupportedOption"];
+  /** The platform the client acts as (`process.platform` values). Default: the real one. */
+  platform?: NodeJS.Platform;
 }
 
 export interface MockCall {
@@ -147,14 +155,16 @@ function toAnswer(outcome: MockOutcome, owned: boolean): DriverVerify {
 /** Creates a mock client. Same API as `createBiometrics()`, plus script controls. */
 export function createMockBiometrics(options: MockOptions = {}): MockBiometricsClient {
   const driver = new MockDriver(options);
-  const client = new Client(
-    {
-      isolation: "none",
-      logger: options.logger,
-      helperStartupTimeoutMs: DEFAULT_HELPER_STARTUP_TIMEOUT_MS,
-    },
-    () => driver,
-  );
+  const config = normalizeConfig({
+    isolation: "none",
+    logger: options.logger,
+    defaults: options.defaults,
+    platforms: options.platforms,
+    lock: options.lock,
+    onUnsupportedOption: options.onUnsupportedOption,
+  });
+  checkConfigConsistency(config);
+  const client = new Client(config, () => driver, options.platform ?? process.platform);
   return Object.assign(client, {
     get calls(): readonly MockCall[] {
       return driver.calls;

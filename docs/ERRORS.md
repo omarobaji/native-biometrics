@@ -109,7 +109,13 @@ These come from `isAvailable()` as `reason`, and from `verify()` as `code` if th
 - **Message:** Biometric verification is not supported on this platform.
 - **Why:** The OS or CPU has no implementation (for example Linux in v1, or Windows before 10).
 - **Fix:** Do not show the option. No load is attempted.
-- **Owner:** Package.
+- **When an option cannot be honoured:** if the client's resolved options ask for something this OS cannot do and `onUnsupportedOption` is `"fail"` (default), `isAvailable()` and `verify()` answer `unsupported_platform` without prompting, `details.unsupportedOption` names the option, and the message is:
+
+| `unsupportedOption` | Message | Why | Fix |
+|---|---|---|---|
+| `allowDevicePassword` | This platform cannot restrict the prompt to biometrics (allowDevicePassword: false). | Windows Hello always offers the PIN, so a biometrics-only prompt cannot be enforced, and the client's `onUnsupportedOption` is "fail". | Allow the PIN on this platform (`platforms: { win32: { allowDevicePassword: true } }`), or set `onUnsupportedOption: "warn"` to prompt anyway and log `option.unsupported`. |
+
+- **Owner:** Package (App, for an unsupported option).
 
 ## Raised by the package
 

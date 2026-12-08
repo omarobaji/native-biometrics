@@ -3,10 +3,10 @@
 import { describe, expect, it } from "vitest";
 import { isWindowReadyForPrompt } from "../../src/electron/index.js";
 import { BiometricError } from "../../src/errors.js";
+import { normalizeVerifyOptions } from "../../src/options/resolve.js";
 import {
   describe as describeValue,
   MAX_REASON_LENGTH,
-  normalizeVerifyOptions,
   toOwnerHandle,
 } from "../../src/options/validate.js";
 

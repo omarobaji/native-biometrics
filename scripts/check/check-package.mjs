@@ -14,8 +14,11 @@ import { fileURLToPath } from "node:url";
 import { syncPackageDocs } from "../build/sync-package-docs.mjs";
 
 /** Budget in bytes. Measured at introduction: 102632 packed, 447024 unpacked. */
-export const MAX_PACKED_BYTES = 150_000;
-export const MAX_UNPACKED_BYTES = 600_000;
+// Raised 2026-12-08 from 150 kB / 600 kB for the option layers (decision 0022):
+// measured 141 kB packed / 622 kB unpacked, about half of the growth in source maps.
+// Raise again only deliberately, with the measured sizes in this comment.
+export const MAX_PACKED_BYTES = 170_000;
+export const MAX_UNPACKED_BYTES = 700_000;
 
 const formats = ["cjs", "mjs"];
 const dts = ["d.cts", "d.mts"];

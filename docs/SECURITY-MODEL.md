@@ -72,13 +72,20 @@ audit of your app.
 | Channels | Three, namespaced (`native-biometrics:is-available`, `:verify`, `:cancel`), all `ipcMain.handle`; nothing is sent to the renderer unprompted. |
 | Sender | `isTrustedSender(webContents, senderFrame)` runs first on every channel. A callback that throws counts as "not trusted" and the renderer sees only `Request refused.` |
 | Frame | The helper does **not** decide which frames are allowed; it passes Electron's `event.senderFrame` as the second argument (`undefined` when Electron gives none). A window that can show other content should check `frame.parent === null` and the frame's `url` in that callback. |
-| Arguments | `reason` and `timeoutMs` are validated in the main process and answered, not thrown. Extra fields (a window handle, a signal) are ignored; the window always comes from the sender. |
+| Arguments | A renderer request may carry only the keys in `rendererOptions` (default `reason`, `timeoutMs`); any other key (a window handle, a signal, `allowDevicePassword`) is refused with `invalid_argument` and nothing is prompted. Values are validated in the main process and answered, not thrown. The window always comes from the sender. |
+| Policy | Security options come from the main process: the client's `defaults` / `platforms` and `resolveOptions(webContents, frame)` for a window. The client's `lock` applies to every call, including through IPC (answered `invalid_argument`). A `resolveOptions` that throws refuses the call with a fixed message. |
 | Renderer output | Only `{ ok, code, message }`. If your `onVerified` throws, the renderer gets `unknown` with a fixed message, never your error text. `onFailed` receives the full error in the main process. |
 | Logs | `reason` is not logged (length only). |
 | Sandbox | The built preload needs only `require("electron")` and runs in a sandboxed context (`preload-sandbox.test.ts`). It does not need `nodeIntegration`; it is meant for `contextIsolation: true`. |
 
 Not covered here: running inside real Electron with those `webPreferences`
 (needs Windows and the device tests), and your own `isTrustedSender` policy.
+
+## Who decides the policy (option layers, decision 0022)
+
+The app that integrates the package sets every verify option once, in `createBiometrics({ defaults, platforms, lock, onUnsupportedOption })`, in code only: no `package.json` field and no environment variable can change it, so a user or another process cannot weaken the check from outside the app's code. `lock` stops a call site or a renderer from changing an option (`invalid_argument`). A stricter option the OS cannot honour is never weakened silently: with `onUnsupportedOption: "fail"` (default), `allowDevicePassword: false` on Windows answers `unsupported_platform` instead of showing a prompt that offers the PIN. `client.options` and `selfCheck()` show the policy in force, without the reason text.
+
+What this does **not** change: code that can already modify your app (patched JavaScript, malware as the user) can also change or skip this configuration, as for consent mode itself.
 
 ## What key-bound mode would add (not shipped)
 

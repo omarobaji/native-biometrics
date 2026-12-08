@@ -14,20 +14,28 @@ import type {
 import { exposeBiometrics } from "../../src/electron/preload.js";
 import type {
   Availability,
+  AvailabilityOptions,
   BiometricErrorDetails,
   BiometricErrorJSON,
   BiometricsClient,
   BiometricsConfig,
   BiometricsLogEvent,
   BiometricsLogger,
+  ClientOptions,
   FailureCode,
   HelperReason,
   IfWindowHidden,
   Isolation,
   LoadReason,
+  LockableOption,
+  PlatformDefaults,
+  Reason,
   ResultCode,
   SelfCheckReport,
   UnavailableReason,
+  UnsupportedOption,
+  UnsupportedOptionPolicy,
+  VerifyDefaults,
   VerifyOptions,
   VerifyResult,
   WindowLike,
@@ -145,6 +153,7 @@ describe("error shape", () => {
       pathsTried?: string[];
       durationMs?: number;
       isolation?: Isolation;
+      unsupportedOption?: UnsupportedOption;
     }>();
   });
 
@@ -164,26 +173,56 @@ describe("error shape", () => {
 describe("client and options", () => {
   it("BiometricsClient methods", () => {
     expectTypeOf<BiometricsClient["isolation"]>().toEqualTypeOf<Isolation>();
-    expectTypeOf<BiometricsClient["isAvailable"]>().toEqualTypeOf<() => Promise<Availability>>();
+    expectTypeOf<BiometricsClient["options"]>().toEqualTypeOf<ClientOptions>();
+    expectTypeOf<BiometricsClient["isAvailable"]>().toEqualTypeOf<
+      (options?: AvailabilityOptions) => Promise<Availability>
+    >();
     expectTypeOf<BiometricsClient["verify"]>().toEqualTypeOf<
-      (options: VerifyOptions) => Promise<VerifyResult>
+      (options?: VerifyOptions) => Promise<VerifyResult>
     >();
     expectTypeOf<BiometricsClient["shutdown"]>().toEqualTypeOf<() => Promise<void>>();
     expectTypeOf<BiometricsClient["reload"]>().toEqualTypeOf<() => Promise<void>>();
   });
 
-  it("VerifyOptions: `reason` is required, the rest optional", () => {
-    expectTypeOf<VerifyOptions["reason"]>().toEqualTypeOf<string>();
+  it("VerifyOptions: every option is optional; `reason` may come from the client's defaults", () => {
+    expectTypeOf<VerifyOptions["reason"]>().toEqualTypeOf<Reason | undefined>();
     expectTypeOf<VerifyOptions>().toExtend<{
       window?: WindowLike | undefined;
       timeoutMs?: number | undefined;
       signal?: AbortSignal | undefined;
       ifWindowHidden?: IfWindowHidden | undefined;
       focusAssist?: boolean | undefined;
+      allowDevicePassword?: boolean | undefined;
+      fallbackTitle?: string | undefined;
+      cancelTitle?: string | undefined;
     }>();
     expectTypeOf<{ reason: string }>().toExtend<VerifyOptions>();
-    expectTypeOf<{ timeoutMs: number }>().not.toExtend<VerifyOptions>();
+    expectTypeOf<{ reason: { default: string; macos: string } }>().toExtend<VerifyOptions>();
+    expectTypeOf<{ timeoutMs: number }>().toExtend<VerifyOptions>();
     expectTypeOf<{ reason: string; timeoutMs: string }>().not.toExtend<VerifyOptions>();
+    expectTypeOf<{ reason: { macos: string } }>().not.toExtend<VerifyOptions>();
+  });
+
+  it("option layers (decision 0022)", () => {
+    expectTypeOf<Reason>().toEqualTypeOf<
+      string | { default: string; macos?: string; windows?: string }
+    >();
+    expectTypeOf<LockableOption>().toEqualTypeOf<
+      "reason" | "allowDevicePassword" | "timeoutMs" | "ifWindowHidden" | "focusAssist"
+    >();
+    expectTypeOf<UnsupportedOptionPolicy>().toEqualTypeOf<"fail" | "warn">();
+    expectTypeOf<UnsupportedOption>().toEqualTypeOf<"allowDevicePassword">();
+    expectTypeOf<AvailabilityOptions>().toEqualTypeOf<{
+      allowDevicePassword?: boolean | undefined;
+    }>();
+    expectTypeOf<PlatformDefaults>().toEqualTypeOf<{
+      win32?: VerifyDefaults | undefined;
+      darwin?: VerifyDefaults | undefined;
+      linux?: VerifyDefaults | undefined;
+    }>();
+    expectTypeOf<ClientOptions["reason"]>().toEqualTypeOf<"<set>" | "<missing>">();
+    expectTypeOf<ClientOptions["lock"]>().toEqualTypeOf<readonly LockableOption[]>();
+    expectTypeOf<ClientOptions["unsupported"]>().toEqualTypeOf<readonly UnsupportedOption[]>();
   });
 
   it("WindowLike accepts a BrowserWindow-like object, a handle Buffer or an HWND bigint", () => {
@@ -199,6 +238,10 @@ describe("client and options", () => {
       isolation?: Isolation | undefined;
       logger?: BiometricsLogger | undefined;
       helperStartupTimeoutMs?: number | undefined;
+      defaults?: VerifyDefaults | undefined;
+      platforms?: PlatformDefaults | undefined;
+      lock?: readonly LockableOption[] | undefined;
+      onUnsupportedOption?: UnsupportedOptionPolicy | undefined;
     }>();
     expectTypeOf<BiometricsLogger["warn"]>().toEqualTypeOf<(event: BiometricsLogEvent) => void>();
     expectTypeOf<BiometricsLogEvent["event"]>().toEqualTypeOf<string>();
@@ -219,6 +262,7 @@ describe("client and options", () => {
   it("selfCheck returns the report", () => {
     expectTypeOf(selfCheck).returns.resolves.toEqualTypeOf<SelfCheckReport>();
     expectTypeOf<SelfCheckReport["isolation"]>().toEqualTypeOf<Isolation>();
+    expectTypeOf<SelfCheckReport["options"]>().toEqualTypeOf<ClientOptions>();
   });
 });
 
@@ -233,10 +277,9 @@ describe("electron entry points", () => {
   });
 
   it("the preload bridge cannot take a window handle", () => {
-    expectTypeOf<BiometricsBridge["verify"]>().parameter(0).toEqualTypeOf<{
-      reason: string;
-      timeoutMs?: number;
-    }>();
+    expectTypeOf<BiometricsBridge["verify"]>()
+      .parameter(0)
+      .toEqualTypeOf<{ reason?: string; timeoutMs?: number } | undefined>();
     expectTypeOf<BiometricsBridge["cancel"]>().toEqualTypeOf<() => Promise<void>>();
     expectTypeOf(exposeBiometrics).returns.toEqualTypeOf<BiometricsBridge>();
     expectTypeOf<ExposeBiometricsOptions["key"]>().toEqualTypeOf<string | undefined>();
@@ -245,6 +288,12 @@ describe("electron entry points", () => {
   it("registerBiometricsIpc needs a client and a sender check, and returns an unregister function", () => {
     expectTypeOf<RegisterBiometricsIpcOptions["client"]>().toEqualTypeOf<BiometricsClient>();
     expectTypeOf<RegisterBiometricsIpcOptions["isTrustedSender"]>().toBeFunction();
+    expectTypeOf<RegisterBiometricsIpcOptions["rendererOptions"]>().toEqualTypeOf<
+      readonly ("reason" | "timeoutMs")[] | undefined
+    >();
+    expectTypeOf<
+      NonNullable<RegisterBiometricsIpcOptions["resolveOptions"]>
+    >().returns.toEqualTypeOf<Omit<VerifyOptions, "window" | "signal"> | undefined>();
     expectTypeOf(registerBiometricsIpc).returns.toEqualTypeOf<() => void>();
   });
 });

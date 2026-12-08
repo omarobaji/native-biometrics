@@ -21,6 +21,16 @@ export type { IfWindowHidden } from "./driver.js";
 export type { BiometricErrorDetails, BiometricErrorJSON } from "./errors.js";
 export { BiometricError } from "./errors.js";
 export type {
+  AvailabilityOptions,
+  ClientOptions,
+  LockableOption,
+  PlatformDefaults,
+  Reason,
+  UnsupportedOption,
+  UnsupportedOptionPolicy,
+  VerifyDefaults,
+} from "./options/types.js";
+export type {
   BiometricsConfig,
   BiometricsLogEvent,
   BiometricsLogger,

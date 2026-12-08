@@ -10,14 +10,21 @@ import {
 import type { BiometricError } from "./errors.js";
 import { ProcessDriver } from "./isolation/process-driver.js";
 import { SafeLogger } from "./logger.js";
-import { errorFor, errorFromJSON, osError } from "./make-error.js";
+import { errorFor, errorFromJSON, osError, unsupportedOptionError } from "./make-error.js";
 import type { NativeVerifyResult } from "./native.js";
+import {
+  checkConfigConsistency,
+  clientOptionsView,
+  resolveAvailabilityOptions,
+  resolveVerifyOptions,
+  unsupportedOptions,
+} from "./options/resolve.js";
+import type { AvailabilityOptions, ClientOptions, UnsupportedOption } from "./options/types.js";
 import {
   type BiometricsConfig,
   type NormalizedConfig,
   type NormalizedVerifyOptions,
   normalizeConfig,
-  normalizeVerifyOptions,
   reasonLength,
   toOwnerHandle,
   type VerifyOptions,
@@ -34,10 +41,20 @@ export type VerifyResult = { ok: true } | { ok: false; code: FailureCode; error:
 export interface BiometricsClient {
   /** Where native code runs for this client. */
   readonly isolation: Isolation;
-  /** Can this machine show a prompt right now? Never throws. */
-  isAvailable(): Promise<Availability>;
-  /** Shows the OS prompt. Throws `invalid_argument` synchronously for bad options; everything else resolves. */
-  verify(options: VerifyOptions): Promise<VerifyResult>;
+  /** The resolved configuration for this platform, frozen; user-visible text shows only as `"<set>"`. */
+  readonly options: ClientOptions;
+  /**
+   * Can this machine show a prompt right now, with the client's policy (or the
+   * `allowDevicePassword` given here)? Throws `invalid_argument` synchronously only
+   * for invalid or locked options; every other outcome resolves.
+   */
+  isAvailable(options?: AvailabilityOptions): Promise<Availability>;
+  /**
+   * Shows the OS prompt. Options come from the client's layers (`defaults`,
+   * `platforms`) and this call. Throws `invalid_argument` synchronously for bad or
+   * locked options; everything else resolves.
+   */
+  verify(options?: VerifyOptions): Promise<VerifyResult>;
   /** Cancels an open prompt (resolves `aborted`) and stops the helper process, e.g. before an auto-update. Never throws. */
   shutdown(): Promise<void>;
   /** Retries loading the native binary after `native_load_failed` / `helper_failed`. Never throws. */
@@ -57,6 +74,7 @@ const defaultDriverFactory: DriverFactory = (config, logger) =>
 /** Creates a client with its own isolation mode and logger. Throws only for invalid config. */
 export function createBiometrics(config?: BiometricsConfig): BiometricsClient {
   const normalized = normalizeConfig(config);
+  checkConfigConsistency(normalized);
   return new Client(normalized, defaultDriverFactory);
 }
 
@@ -67,15 +85,24 @@ interface InFlight {
 
 export class Client implements BiometricsClient {
   readonly isolation: Isolation;
+  readonly options: ClientOptions;
   readonly #config: NormalizedConfig;
+  readonly #platform: string;
   readonly #logger: SafeLogger;
   readonly #factory: DriverFactory;
   #driver: Driver | undefined;
   #inFlight: InFlight | undefined;
 
-  constructor(config: NormalizedConfig, factory: DriverFactory) {
+  /** `platform` is injectable for tests (`createMockBiometrics({ platform })`); default `process.platform`. */
+  constructor(
+    config: NormalizedConfig,
+    factory: DriverFactory,
+    platform: string = process.platform,
+  ) {
     this.isolation = config.isolation;
     this.#config = config;
+    this.#platform = platform;
+    this.options = clientOptionsView(config, platform);
     this.#logger = new SafeLogger(config.logger);
     this.#factory = factory;
   }
@@ -90,9 +117,25 @@ export class Client implements BiometricsClient {
     return this.#logger;
   }
 
-  async isAvailable(): Promise<Availability> {
+  isAvailable(options?: AvailabilityOptions): Promise<Availability> {
+    // Synchronous on purpose: invalid or locked options throw here, not as a rejection.
+    const policy = resolveAvailabilityOptions(this.#config, this.#platform, options);
+    return this.#isAvailable(policy);
+  }
+
+  async #isAvailable(policy: { allowDevicePassword: boolean }): Promise<Availability> {
     const started = Date.now();
     let result: Availability;
+    const refused = this.#refusedOption(policy);
+    if (refused !== undefined) {
+      result = {
+        available: false,
+        reason: "unsupported_platform",
+        error: unsupportedOptionError(refused, this.isolation),
+      };
+      this.#logAvailability(result);
+      return result;
+    }
     try {
       const answer = await withTimeout(this.driver().availability(), AVAILABILITY_TIMEOUT_MS);
       result =
@@ -114,6 +157,11 @@ export class Client implements BiometricsClient {
         error: osError(undefined, String(error), this.isolation),
       };
     }
+    this.#logAvailability(result);
+    return result;
+  }
+
+  #logAvailability(result: Availability): void {
     if (result.available) {
       this.#logger.info({ event: "availability", available: true, isolation: this.isolation });
     } else {
@@ -125,12 +173,29 @@ export class Client implements BiometricsClient {
         error: result.error.toJSON(),
       });
     }
-    return result;
   }
 
-  verify(options: VerifyOptions): Promise<VerifyResult> {
+  /**
+   * An option this OS cannot honour, when the client says "fail" (default); with
+   * "warn" it is logged and the prompt goes ahead (decision 0022, D-M2/D-M9).
+   */
+  #refusedOption(resolved: { allowDevicePassword: boolean }): UnsupportedOption | undefined {
+    const [option] = unsupportedOptions(this.#platform, resolved);
+    if (option === undefined) return undefined;
+    if ((this.#config.onUnsupportedOption ?? "fail") === "fail") return option;
+    this.#logger.warn({
+      event: "option.unsupported",
+      option,
+      platform: this.#platform,
+      message:
+        'This platform cannot enforce biometrics only; the prompt still offers the PIN (onUnsupportedOption: "warn").',
+    });
+    return undefined;
+  }
+
+  verify(options?: VerifyOptions): Promise<VerifyResult> {
     // Synchronous on purpose: invalid arguments throw here, not as a rejection.
-    const normalized = normalizeVerifyOptions(options);
+    const normalized = resolveVerifyOptions(this.#config, this.#platform, options ?? {});
     const owner = toOwnerHandle(normalized.window);
     return this.#verify(normalized, owner);
   }
@@ -144,6 +209,29 @@ export class Client implements BiometricsClient {
     }
     if (options.signal?.aborted) {
       return this.#fail("aborted", {});
+    }
+    const refused = this.#refusedOption(options);
+    if (refused !== undefined) {
+      const result: VerifyResult = {
+        ok: false,
+        code: "unsupported_platform",
+        error: unsupportedOptionError(refused, this.isolation),
+      };
+      this.#logger.info({
+        event: "prompt.end",
+        code: "unsupported_platform",
+        durationMs: 0,
+        isolation: this.isolation,
+      });
+      return result;
+    }
+    if (this.#platform !== "darwin") {
+      // Button titles exist only in the macOS dialog.
+      for (const option of ["fallbackTitle", "cancelTitle"] as const) {
+        if (options[option] !== undefined) {
+          this.#logger.debug({ event: "option.ignored", option, platform: this.#platform });
+        }
+      }
     }
     if (!owner.ok) {
       return this.#fail("window_unavailable", { details: { windowProblem: owner.problem } });
