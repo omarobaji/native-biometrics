@@ -52,9 +52,12 @@ describe("parseHelperMessage", () => {
   });
 });
 
+/** The default policy: Touch ID or the device password. */
+const POLICY = { allowDevicePassword: true };
+
 describe("parseParentMessage", () => {
   it("accepts availability and info", () => {
-    const a = { v: 1, id: 1, type: "availability" };
+    const a = { v: 1, id: 1, type: "availability", payload: { policy: POLICY } };
     const i = { v: 1, id: 2, type: "info" };
     expect(parseParentMessage(a)).toBe(a);
     expect(parseParentMessage(i)).toBe(i);
@@ -65,13 +68,28 @@ describe("parseParentMessage", () => {
       v: 1,
       id: 3,
       type: "verify",
-      payload: { owner: null, message: "Unlock", ifHidden: "restore" },
+      payload: { owner: null, message: "Unlock", ifHidden: "restore", policy: POLICY },
     };
     const owned = { ...verify, payload: { ...verify.payload, owner: "1234" } };
     const cancel = { v: 1, id: 4, type: "cancel", payload: { verifyId: 3 } };
     expect(parseParentMessage(verify)).toBe(verify);
     expect(parseParentMessage(owned)).toBe(owned);
     expect(parseParentMessage(cancel)).toBe(cancel);
+  });
+
+  it("accepts a biometrics-only verify with macOS button titles", () => {
+    const verify = {
+      v: 1,
+      id: 5,
+      type: "verify",
+      payload: {
+        owner: null,
+        message: "unlock your vault",
+        ifHidden: "restore",
+        policy: { allowDevicePassword: false, fallbackTitle: "", cancelTitle: "Not now" },
+      },
+    };
+    expect(parseParentMessage(verify)).toBe(verify);
   });
 
   it.each([
@@ -83,15 +101,53 @@ describe("parseParentMessage", () => {
     ["verify without payload", { v: 1, id: 1, type: "verify" }],
     [
       "verify with numeric owner",
-      { v: 1, id: 1, type: "verify", payload: { owner: 5, message: "x", ifHidden: "restore" } },
+      {
+        v: 1,
+        id: 1,
+        type: "verify",
+        payload: { owner: 5, message: "x", ifHidden: "restore", policy: POLICY },
+      },
     ],
     [
       "verify with non-string message",
-      { v: 1, id: 1, type: "verify", payload: { owner: null, message: 5, ifHidden: "restore" } },
+      {
+        v: 1,
+        id: 1,
+        type: "verify",
+        payload: { owner: null, message: 5, ifHidden: "restore", policy: POLICY },
+      },
     ],
     [
       "verify with unknown ifHidden",
-      { v: 1, id: 1, type: "verify", payload: { owner: null, message: "x", ifHidden: "maybe" } },
+      {
+        v: 1,
+        id: 1,
+        type: "verify",
+        payload: { owner: null, message: "x", ifHidden: "maybe", policy: POLICY },
+      },
+    ],
+    ["availability without policy", { v: 1, id: 1, type: "availability" }],
+    [
+      "availability with a non-boolean allowDevicePassword",
+      { v: 1, id: 1, type: "availability", payload: { policy: { allowDevicePassword: "no" } } },
+    ],
+    [
+      "verify without policy",
+      { v: 1, id: 1, type: "verify", payload: { owner: null, message: "x", ifHidden: "restore" } },
+    ],
+    [
+      "verify with a non-string cancel title",
+      {
+        v: 1,
+        id: 1,
+        type: "verify",
+        payload: {
+          owner: null,
+          message: "x",
+          ifHidden: "restore",
+          policy: { allowDevicePassword: false, cancelTitle: 5 },
+        },
+      },
     ],
     ["cancel without payload", { v: 1, id: 1, type: "cancel" }],
     [

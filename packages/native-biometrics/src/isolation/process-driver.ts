@@ -13,6 +13,7 @@ import type {
   DriverInfo,
   DriverVerify,
   IfWindowHidden,
+  NativePolicy,
 } from "../driver.js";
 import type { SafeLogger } from "../logger.js";
 import { helperError } from "../make-error.js";
@@ -131,13 +132,14 @@ export class ProcessDriver implements Driver {
     this.#helperPath = helperPath;
   }
 
-  async availability(): Promise<DriverAvailability> {
+  async availability(policy: NativePolicy): Promise<DriverAvailability> {
     const failure = await this.#ensureHelper();
     if (failure) return failure;
     return (await this.#request({
       v: PROTOCOL_VERSION,
       id: this.#id(),
       type: "availability",
+      payload: { policy },
     })) as DriverAvailability;
   }
 
@@ -145,6 +147,7 @@ export class ProcessDriver implements Driver {
     owner: string | null,
     message: string,
     ifHidden: IfWindowHidden,
+    policy: NativePolicy,
   ): { id: number; result: Promise<DriverVerify> } {
     const id = this.#id();
     const result = (async (): Promise<DriverVerify> => {
@@ -154,7 +157,7 @@ export class ProcessDriver implements Driver {
         v: PROTOCOL_VERSION,
         id,
         type: "verify",
-        payload: { owner, message, ifHidden },
+        payload: { owner, message, ifHidden, policy },
       })) as DriverVerify;
     })();
     return { id, result };

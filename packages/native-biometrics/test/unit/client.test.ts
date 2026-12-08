@@ -1,7 +1,7 @@
 // The public API through the mock driver: every result code, timeout, abort,
 // single flight, validation, logging rules. Runs on any OS (PLAN.md §19).
 import { describe, expect, it, vi } from "vitest";
-import { createBiometrics, mapNativeVerify } from "../../src/client.js";
+import { createBiometrics, mapNativeVerify, nativePolicy } from "../../src/client.js";
 import { BiometricError } from "../../src/errors.js";
 import { SafeLogger } from "../../src/logger.js";
 import type { BiometricsLogEvent } from "../../src/options/validate.js";
@@ -276,5 +276,41 @@ describe("native answer warnings", () => {
     );
     expect(result).toEqual({ ok: true });
     expect(events).toContainEqual(["warn", expect.objectContaining({ event: "prompt.behind" })]);
+  });
+});
+
+describe("nativePolicy", () => {
+  const options = {
+    reason: "unlock your vault",
+    window: undefined,
+    timeoutMs: undefined,
+    signal: undefined,
+    ifWindowHidden: "restore" as const,
+    focusAssist: false,
+    allowDevicePassword: false,
+    fallbackTitle: "",
+    cancelTitle: "Not now",
+  };
+
+  it("passes the macOS button titles on darwin", () => {
+    expect(nativePolicy(options, "darwin")).toEqual({
+      allowDevicePassword: false,
+      fallbackTitle: "",
+      cancelTitle: "Not now",
+    });
+  });
+
+  it("passes only allowDevicePassword elsewhere (no titles in the Windows Hello dialog)", () => {
+    expect(nativePolicy(options, "win32")).toEqual({ allowDevicePassword: false });
+  });
+
+  it("leaves out titles that were not set", () => {
+    const plain = {
+      ...options,
+      allowDevicePassword: true,
+      fallbackTitle: undefined,
+      cancelTitle: undefined,
+    };
+    expect(nativePolicy(plain, "darwin")).toEqual({ allowDevicePassword: true });
   });
 });

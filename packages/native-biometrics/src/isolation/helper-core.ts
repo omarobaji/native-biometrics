@@ -61,12 +61,12 @@ export function startHelper(env: HelperEnvironment): Helper {
           v: PROTOCOL_VERSION,
           id: message.id,
           type: "result",
-          payload: await driver.availability(),
+          payload: await driver.availability(message.payload.policy),
         });
         return;
       case "verify": {
-        const { owner, message: text, ifHidden } = message.payload;
-        const { id: nativeId, result } = driver.startVerify(owner, text, ifHidden);
+        const { owner, message: text, ifHidden, policy } = message.payload;
+        const { id: nativeId, result } = driver.startVerify(owner, text, ifHidden, policy);
         verifyIds.set(message.id, nativeId);
         const answer = await result;
         verifyIds.delete(message.id);

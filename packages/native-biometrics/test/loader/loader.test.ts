@@ -9,6 +9,9 @@ import {
   loadBinding,
 } from "../../src/loader/index.js";
 
+/** The default policy: Touch ID or the device password. */
+const POLICY = { allowDevicePassword: true } as const;
+
 const goodBinding = {
   availability: () => {},
   startVerify: () => {},
@@ -317,9 +320,9 @@ describe("import-never-throws matrix (TS3)", () => {
     "$scenario · $name → availability() and startVerify() resolve typed",
     async (row) => {
       const driver = new InProcessDriver(env(row.env));
-      const availability = await driver.availability();
+      const availability = await driver.availability(POLICY);
       expect(availability).toMatchObject({ ok: false, failure: { code: row.code } });
-      const started = driver.startVerify(null, "reason text", "restore");
+      const started = driver.startVerify(null, "reason text", "restore", POLICY);
       expect(started.id).toBe(0);
       await expect(started.result).resolves.toMatchObject({
         ok: false,
@@ -342,8 +345,8 @@ describe("import-never-throws matrix (TS3)", () => {
         },
       }),
     );
-    await driver.availability();
-    await driver.availability();
+    await driver.availability(POLICY);
+    await driver.availability(POLICY);
     expect(attempts).toBe(1);
     driver.reset();
     expect(driver.load().ok).toBe(true);

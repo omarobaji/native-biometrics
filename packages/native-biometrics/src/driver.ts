@@ -10,7 +10,12 @@ import {
   type NativeBinding,
 } from "./loader/index.js";
 import { osError } from "./make-error.js";
-import type { NativeAvailabilityResult, NativeInfo, NativeVerifyResult } from "./native.js";
+import type {
+  NativeAvailabilityResult,
+  NativeInfo,
+  NativePolicy,
+  NativeVerifyResult,
+} from "./native.js";
 
 export type IfWindowHidden = "restore" | "fail" | "unowned";
 
@@ -31,12 +36,14 @@ export interface DriverInfo {
 }
 
 export interface Driver {
-  availability(): Promise<DriverAvailability>;
+  /** `policy` is the resolved `allowDevicePassword` (titles don't apply). */
+  availability(policy: NativePolicy): Promise<DriverAvailability>;
   /** Starts a prompt. `owner` is a decimal window handle or null. Never throws. */
   startVerify(
     owner: string | null,
     message: string,
     ifHidden: IfWindowHidden,
+    policy: NativePolicy,
   ): { id: number; result: Promise<DriverVerify> };
   /** Answers prompt `id` as canceled and asks the OS to cancel it (Windows ignores that; decision 0018). */
   cancel(id: number): void;
@@ -69,16 +76,17 @@ export class InProcessDriver implements Driver {
     if (this.#load !== undefined && !this.#load.ok) this.#load = undefined;
   }
 
-  async availability(): Promise<DriverAvailability> {
+  async availability(policy: NativePolicy): Promise<DriverAvailability> {
     const load = this.load();
     if (!load.ok) return { ok: false, failure: load.error.toJSON() };
-    return guard(() => load.binding.availability());
+    return guard(() => load.binding.availability(policy));
   }
 
   startVerify(
     owner: string | null,
     message: string,
     ifHidden: IfWindowHidden,
+    policy: NativePolicy,
   ): { id: number; result: Promise<DriverVerify> } {
     const load = this.load();
     if (!load.ok) {
@@ -88,7 +96,7 @@ export class InProcessDriver implements Driver {
       };
     }
     try {
-      const handle = load.binding.startVerify(owner, message, ifHidden);
+      const handle = load.binding.startVerify(owner, message, ifHidden, policy);
       return { id: handle.id, result: guard(() => handle.result) };
     } catch (error) {
       return { id: 0, result: Promise.resolve<DriverVerify>(internalError(error)) };
@@ -153,4 +161,4 @@ function internalError(error: unknown): InternalError {
   };
 }
 
-export type { NativeBinding };
+export type { NativeBinding, NativePolicy };
