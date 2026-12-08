@@ -142,3 +142,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: new docs/SECURITY-MODEL.md (what consent-mode `verify()` does and does not protect, threat table, Electron helper limits, key-bound mode as not shipped); linked from README, SECURITY.md, ARCHITECTURE §9 and PLAN.md. It says the helper checks the sender `webContents` only, not the frame; EL3 (full review) is still open.
 - Needs owner: no new items. Worth a read in review: the threat table is conservative and says "not assessed" for dialog spoofing.
 - Next: DOC2 (README snippet check), EL3/EL4
+
+## 2026-12-08 (UTC) · run 18
+- Tasks: DOC2 ✅ (086fdeb). Branch already contained main; draft PR #20 open.
+- CI: green on 086fdeb (TypeScript 22/24/26 incl. the new README step, Rust fmt/clippy/core, MSRV, machete, deny, audit, npm audit, CodeQL, Windows).
+- Changed: `scripts/check-readme-snippets.mjs` (+ tests) typechecks every README `ts` block against the built package; CI runs it; documented in CONTRIBUTING. `electron` and `vault` are stubs, so it checks our API usage, not Electron's.
+- Needs owner: no
+- Next: EL3/EL4, DOC3 (lychee needs a pinned action, check SHA policy)

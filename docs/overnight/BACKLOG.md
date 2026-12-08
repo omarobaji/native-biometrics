@@ -87,7 +87,7 @@ What already holds, so nothing below should regress it:
 
 ### Docs
 - [x] DOC1 (a12e3c6, CI https://github.com/omarobaji/native-biometrics/actions/runs/47952576743) · `docs/SECURITY-MODEL.md`: what consent-mode unlock does and does not protect (it is a local user-presence check, not a cryptographic key; an attacker with code execution as the user is out of scope), threat model table, what key-bound mode would add (Phase 12, not shipped). Be explicit and conservative; do not overclaim. · Check: doc exists, README links it, SECURITY.md links it.
-- [ ] DOC2 · README code snippets are extracted and typechecked against the built package in CI. · Check: `scripts/check-readme-snippets.mjs` passes.
+- [x] DOC2 (086fdeb, CI https://github.com/omarobaji/native-biometrics/actions/runs/47961565910/job/147124992796; `npm run check:readme`, CI step on Node 26; `electron` and `vault` are ambient stubs, so Electron's own API is not checked; skip marker `<!-- snippet: skip -->`) · README code snippets are extracted and typechecked against the built package in CI. · Check: `scripts/check-readme-snippets.mjs` passes.
 - [ ] DOC3 · Link checker (lychee) on all Markdown, internal anchors included. · Check: CI green.
 - [ ] DOC4 · `docs/TROUBLESHOOTING.md`: one section per error code with the real-world cause (packaged app, VM, RDP, locked-out, CI runner image change), linked from every `docsUrl`. Do not assert unverified Windows behaviour; mark unverified items "unconfirmed, see manual checklist". · Check: every code in `codes.ts` has a section (test from TS2).
 - [ ] DOC5 · API reference generated with TypeDoc into `docs/api/` or published by CI artifact; README links it. · Check: generation step in CI succeeds with zero warnings.
