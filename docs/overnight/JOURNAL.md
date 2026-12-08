@@ -170,3 +170,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: new docs/TROUBLESHOOTING.md, one section per result code with the usual cause and what to check; claims come from ERRORS.md or the device A run, everything else says "unconfirmed" and names the checklist row. A test fails if a code has no section or an anchor is broken.
 - Needs owner: no new items. DOC3 still waits for B-8. `docsUrl` was left pointing at ERRORS.md (the task text said "linked from every docsUrl"; ERRORS.md links to the new page instead).
 - Next: EL5, CI3 (DOC3 once the SHA is supplied)
+
+## 2026-12-08 (UTC) · run 22
+- Tasks: EL5 ✅ (b7552ef), CI3 ✅ (43b378a). Branch already contained main; draft PR #20 open.
+- CI: green on b7552ef (all 13 checks); green on 43b378a too (all 13 checks).
+- Changed: `npm run check:examples` (CI, Node 26) typechecks and builds all four examples against the built package; `electron-isolation` became a real package with a lockfile; the check caught two stale examples (`handling-every-result` handled the never-returned `invalid_argument` and missed `prompt_still_open`; `electron-isolation` left the updater promise floating), both fixed. New `nightly.yml`: newest Node and Electron beta types, both non-blocking, no issues opened.
+- Needs owner: no. Nightly cannot run until it is on main (scheduled workflows only run from the default branch); glance at its first run after merge. DOC3 still waits for B-8.
+- Next: remaining open items are owner/device/partial; DOC4-adjacent doable ones are DOC5, DOC6, DOC7, CI2
