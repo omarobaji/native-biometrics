@@ -1,0 +1,90 @@
+name: Report a device test
+description: Tell us what happened on your Windows device (worked or not). Verified devices go into the README "Tested on" table.
+labels: ["device-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing. Reports of **working** setups are as useful as failures: the README lists which devices and authenticators are verified, and today most are not.
+        Something is broken? Use the bug report form instead. Security problem? See [SECURITY.md](https://github.com/omarobaji/native-biometrics/blob/main/SECURITY.md).
+        Details of what to test: [docs/device-testing/windows.md](https://github.com/omarobaji/native-biometrics/blob/main/docs/device-testing/windows.md).
+
+  - type: input
+    id: device
+    attributes:
+      label: Device model
+      placeholder: "Lenovo ThinkPad X1 Carbon Gen 11"
+    validations:
+      required: true
+
+  - type: input
+    id: windows
+    attributes:
+      label: Windows edition and build
+      description: Run `winver`, or `[System.Environment]::OSVersion.Version` in PowerShell.
+      placeholder: "Windows 11 Pro 24H2, 10.0.26100"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: authenticator
+    attributes:
+      label: Windows Hello authenticator you used
+      multiple: true
+      options:
+        - PIN
+        - Fingerprint
+        - Face (IR camera)
+        - Security key
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: cpu
+    attributes:
+      label: CPU architecture
+      options:
+        - x64
+        - arm64
+        - ia32
+    validations:
+      required: true
+
+  - type: input
+    id: runtime
+    attributes:
+      label: Node.js version, and Electron version if you use it
+      placeholder: "Node 24.1.0, Electron 41.0.0"
+    validations:
+      required: true
+
+  - type: textarea
+    id: self-check
+    attributes:
+      label: Output of `npx native-biometrics self-check`
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: verify
+    attributes:
+      label: Output of `npx native-biometrics verify`
+      description: Complete the prompt once, then run it again and cancel it. Paste what each run printed.
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: verify-electron
+    attributes:
+      label: Output of `npx native-biometrics verify --electron`
+      description: Only if you have Electron installed in the project.
+      render: text
+
+  - type: textarea
+    id: odd
+    attributes:
+      label: Anything odd
+      description: Dialog behind other windows, slow start, a second dialog, remote desktop, a VM, anything you noticed.

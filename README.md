@@ -1,6 +1,6 @@
 # native-biometrics
 
-> **Status: pre-release (`next`). Windows, and macOS in beta.** Install with `npm install native-biometrics@next`. Windows: tested on real Windows 11 x64 hardware with a PIN; Windows 10, arm64 devices and fingerprint/face readers are not yet verified ([docs/device-testing/windows.md](docs/device-testing/windows.md)). macOS: Touch ID tested on an Apple silicon MacBook Pro with macOS 27; Intel Macs, Touch ID keyboards and signed apps are being verified ([docs/device-testing/macos.md](docs/device-testing/macos.md)). The Windows binaries are not code-signed yet and the macOS binary is ad-hoc signed (see [Code signing policy](#code-signing-policy)). Changes: [CHANGELOG.md](CHANGELOG.md).
+> **Status: pre-release (`next`). Windows, and macOS in beta.** Install with `npm install native-biometrics@next`. Windows: tested on real Windows 11 x64 hardware with a PIN ([Tested on](#tested-on); [report your device](https://github.com/omarobaji/native-biometrics/issues/new?template=device-report.yml)); Windows 10, arm64 devices and fingerprint/face readers are not yet verified ([docs/device-testing/windows.md](docs/device-testing/windows.md)). macOS: Touch ID tested on an Apple silicon MacBook Pro with macOS 27; Intel Macs, Touch ID keyboards and signed apps are being verified ([docs/device-testing/macos.md](docs/device-testing/macos.md)). The Windows binaries are not code-signed yet and the macOS binary is ad-hoc signed (see [Code signing policy](#code-signing-policy)). Changes: [CHANGELOG.md](CHANGELOG.md).
 
 Biometric and device-owner verification for Node.js and Electron apps: **Windows Hello** and **Touch ID** behind one small, typed API.
 
@@ -177,6 +177,14 @@ Each one, with cause, owner and recommended UX: [`docs/ERRORS.md`](docs/ERRORS.m
 | Timeout / abort closes the dialog | no (the answer is ignored; `prompt_still_open` guards against a second dialog) | yes | — |
 | Secret tied to the biometric | v1.x, TPM-backed key | v1.x, Keychain | later |
 | CPU | x64, arm64, ia32 (32-bit) | one universal binary: x64 and arm64 | x64 (later) |
+
+### Tested on
+
+Verified on real hardware, one row per device and authenticator. Anything not listed is untested, not known to work. Add yours with the [device report form](https://github.com/omarobaji/native-biometrics/issues/new?template=device-report.yml); what to run is in [docs/device-testing/windows.md](docs/device-testing/windows.md).
+
+| Device | Windows | CPU | Authenticator | Node / Electron | Report |
+|---|---|---|---|---|---|
+| Lenovo 83JC laptop (owner) | Windows 11, 10.0.26300 | x64 | PIN | Node 26.14.0 / Electron 45.6.1 | [run log, device A, 2026-12-07](docs/overnight/MANUAL-WINDOWS-CHECKLIST.md#run-log) |
 
 ### macOS notes
 
