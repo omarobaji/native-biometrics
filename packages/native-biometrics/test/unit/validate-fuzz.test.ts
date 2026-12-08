@@ -5,12 +5,8 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { BiometricError } from "../../src/errors.js";
-import {
-  isWindowLike,
-  normalizeConfig,
-  normalizeVerifyOptions,
-  toOwnerHandle,
-} from "../../src/options/validate.js";
+import { normalizeVerifyOptions } from "../../src/options/resolve.js";
+import { isWindowLike, normalizeConfig, toOwnerHandle } from "../../src/options/validate.js";
 import { createMockBiometrics } from "../../src/testing.js";
 
 const RUNS = 1000;

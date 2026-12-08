@@ -8,6 +8,7 @@ export {
   MESSAGES,
   type MessageEntry,
   type SimpleCode,
+  UNSUPPORTED_OPTION_MESSAGES,
 } from "./common.js";
 
 type Overrides = Partial<Record<SimpleCode, Partial<MessageEntry>>>;

@@ -15,7 +15,8 @@ export type { RendererAvailability, RendererVerifyResult } from "./shared.js";
 /** The object your renderer sees as `window[key]`. */
 export interface BiometricsBridge {
   isAvailable(): Promise<RendererAvailability>;
-  verify(options: { reason: string; timeoutMs?: number }): Promise<RendererVerifyResult>;
+  /** `reason` may be left out when the main process sets it (client `defaults` or `resolveOptions`). */
+  verify(options?: { reason?: string; timeoutMs?: number }): Promise<RendererVerifyResult>;
   /** Stops waiting for an open prompt; the pending `verify()` resolves `aborted`. Windows may keep its dialog open. */
   cancel(): Promise<void>;
 }

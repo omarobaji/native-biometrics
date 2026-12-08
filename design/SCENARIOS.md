@@ -169,6 +169,17 @@ Tests: L1, L3, L4, L5 are covered by `packages/native-biometrics/test/loader/loa
 | X12 | No personal data or reason text in logs by default (`test/unit/logging.test.ts`) |
 | X13 | Pluggable logger; debug mode via environment variable `NATIVE_BIOMETRICS_DEBUG=1` (`test/unit/logging.test.ts`) |
 
+### Option layers (decision 0022, feature 0004; `test/unit/options-resolve.test.ts`, `test/electron/electron-security.test.ts`)
+
+| ID | Item |
+|---|---|
+| O1 | The app's `defaults` apply to every call that leaves an option out |
+| O2 | `platforms.<os>` overrides `defaults` on that platform only; `reason` can differ per platform |
+| O3 | A call overrides the app's layers when the option is not locked |
+| O4 | A call (or a renderer through IPC) that changes a locked option gets `invalid_argument`; the same value is allowed |
+| O5 | The renderer may pass only `rendererOptions` (default `reason`, `timeoutMs`); `resolveOptions` sets options per window; a throwing resolver refuses the call |
+| O6 | `allowDevicePassword: false` on Windows: `"fail"` answers `unsupported_platform` without prompting, `"warn"` prompts and logs `option.unsupported` |
+
 ## 8. Platform plan
 
 | Capability | Windows | macOS | Linux |

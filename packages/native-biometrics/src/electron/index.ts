@@ -9,6 +9,9 @@
  *   main process started itself (auto-lock timers) and stops the helper cleanly.
  * - The renderer only receives `{ ok, code, message }`; full error details stay
  *   in the main process (`onFailed`).
+ * - The renderer may only pass the options in `rendererOptions` (default `reason`
+ *   and `timeoutMs`); security options come from the client's layers and from
+ *   `resolveOptions`, and the client's locks apply to everything (decision 0022).
  *
  * Electron is required lazily inside the function, so importing this module in
  * plain Node never fails.
@@ -16,7 +19,9 @@
 import { createRequire } from "node:module";
 import type { BiometricsClient, VerifyResult } from "../client.js";
 import type { FailureCode, UnavailableReason } from "../codes.js";
+import { BiometricError } from "../errors.js";
 import { invalidArgument } from "../make-error.js";
+import type { VerifyOptions } from "../options/validate.js";
 import { reasonTooLongMessage } from "../options/validate.js";
 import { CHANNEL_PREFIX, type RendererAvailability, type RendererVerifyResult } from "./shared.js";
 
@@ -64,6 +69,14 @@ interface ElectronMainLike {
   };
 }
 
+/** Options a renderer may pass to `verify()` through the bridge. */
+export type RendererOption = "reason" | "timeoutMs";
+
+/** What `resolveOptions` may set for a window: any verify option except the window and signal, which the handler owns. */
+export type ResolvedIpcOptions = Omit<VerifyOptions, "window" | "signal">;
+
+const RENDERER_OPTIONS: readonly RendererOption[] = ["reason", "timeoutMs"];
+
 export interface RegisterBiometricsIpcOptions {
   /** The client to use (e.g. `biometrics`, or one created with `createBiometrics({ isolation: "process" })`). */
   client: BiometricsClient;
@@ -78,6 +91,22 @@ export interface RegisterBiometricsIpcOptions {
   onVerified?: (webContents: WebContentsLike) => void | Promise<void>;
   /** Receives every non-ok result with the full error (for your logs). */
   onFailed?: (result: Extract<VerifyResult, { ok: false }>, webContents: WebContentsLike) => void;
+  /**
+   * The only keys a renderer request may carry (default `["reason", "timeoutMs"]`).
+   * Anything else is refused with `invalid_argument`. Pass `[]` to let the main
+   * process decide everything (with `resolveOptions` or the client's `defaults`).
+   */
+  rendererOptions?: readonly RendererOption[];
+  /**
+   * Options for the window that asked, chosen in the main process (for example a
+   * stricter policy for a settings window). Merged before the renderer's values;
+   * the client's locks apply to both. A function that throws refuses the call
+   * (`unknown`, fixed message), like `isTrustedSender` and `onVerified`.
+   */
+  resolveOptions?: (
+    webContents: WebContentsLike,
+    senderFrame?: SenderFrameLike,
+  ) => ResolvedIpcOptions | undefined;
   /** Channel name prefix; must match `exposeBiometrics({ channelPrefix })`. Default `"native-biometrics"`. */
   channelPrefix?: string;
   /** Inject Electron (tests). Default: `require("electron")`. */
@@ -88,13 +117,17 @@ export interface RegisterBiometricsIpcOptions {
 export function registerBiometricsIpc(options: RegisterBiometricsIpcOptions): () => void {
   if (typeof options !== "object" || options === null)
     throw invalidArgument("registerBiometricsIpc() needs an options object.");
-  const { client, isTrustedSender, onVerified, onFailed } = options;
+  const { client, isTrustedSender, onVerified, onFailed, resolveOptions } = options;
   if (typeof client?.verify !== "function")
     throw invalidArgument('"client" must be a native-biometrics client.');
   if (typeof isTrustedSender !== "function") {
     throw invalidArgument(
       '"isTrustedSender" must be a function that returns true for your own webContents.',
     );
+  }
+  const allowedFromRenderer = checkRendererOptions(options.rendererOptions);
+  if (resolveOptions !== undefined && typeof resolveOptions !== "function") {
+    throw invalidArgument('"resolveOptions" must be a function that returns verify options.');
   }
   const prefix = options.channelPrefix ?? CHANNEL_PREFIX;
   const electron =
@@ -111,6 +144,17 @@ export function registerBiometricsIpc(options: RegisterBiometricsIpcOptions): ()
     }
   };
 
+  // The app's per-window options. A throw refuses the call (fail closed): the
+  // app meant to choose a policy for this window and could not.
+  const optionsFor = (event: IpcMainInvokeEventLike): ResolvedIpcOptions | "refused" => {
+    if (resolveOptions === undefined) return {};
+    try {
+      return resolveOptions(event.sender, event.senderFrame ?? undefined) ?? {};
+    } catch {
+      return "refused";
+    }
+  };
+
   // One controller per webContents with a prompt open.
   const controllers = new Map<number, AbortController>();
   const abortAll = () => {
@@ -120,7 +164,21 @@ export function registerBiometricsIpc(options: RegisterBiometricsIpcOptions): ()
   ipcMain.handle(`${prefix}:is-available`, async (event): Promise<RendererAvailability> => {
     if (!trusted(event))
       return { available: false, reason: "unknown", message: "Request refused." };
-    const result = await client.isAvailable();
+    const resolved = optionsFor(event);
+    if (resolved === "refused") {
+      return { available: false, reason: "unknown", message: RESOLVER_FAILED };
+    }
+    let result: Awaited<ReturnType<BiometricsClient["isAvailable"]>>;
+    try {
+      result = await client.isAvailable(
+        resolved.allowDevicePassword === undefined
+          ? undefined
+          : { allowDevicePassword: resolved.allowDevicePassword },
+      );
+    } catch (error) {
+      // A locked or invalid policy from resolveOptions: an app bug, answered, not thrown.
+      return { available: false, reason: "unknown", message: invalidMessage(error) };
+    }
     return result.available
       ? { available: true }
       : { available: false, reason: result.reason, message: result.error.message };
@@ -136,17 +194,28 @@ export function registerBiometricsIpc(options: RegisterBiometricsIpcOptions): ()
       string,
       unknown
     >;
+    for (const [key, value] of Object.entries(input)) {
+      if (value !== undefined && !allowedFromRenderer.includes(key as RendererOption)) {
+        return {
+          ok: false,
+          code: "invalid_argument",
+          message: `Option "${key}" is not allowed from the renderer.`,
+        };
+      }
+    }
     const reason = input["reason"];
     const timeoutMs = input["timeoutMs"];
-    if (typeof reason !== "string" || reason.trim() === "") {
-      return {
-        ok: false,
-        code: "invalid_argument",
-        message: '"reason" must be a non-empty string.',
-      };
+    if (reason !== undefined) {
+      if (typeof reason !== "string" || reason.trim() === "") {
+        return {
+          ok: false,
+          code: "invalid_argument",
+          message: '"reason" must be a non-empty string.',
+        };
+      }
+      const tooLong = reasonTooLongMessage(reason);
+      if (tooLong !== undefined) return { ok: false, code: "invalid_argument", message: tooLong };
     }
-    const tooLong = reasonTooLongMessage(reason);
-    if (tooLong !== undefined) return { ok: false, code: "invalid_argument", message: tooLong };
     if (
       timeoutMs !== undefined &&
       (typeof timeoutMs !== "number" || !Number.isFinite(timeoutMs) || timeoutMs <= 0)
@@ -157,6 +226,8 @@ export function registerBiometricsIpc(options: RegisterBiometricsIpcOptions): ()
         message: '"timeoutMs" must be a positive number.',
       };
     }
+    const resolved = optionsFor(event);
+    if (resolved === "refused") return { ok: false, code: "unknown", message: RESOLVER_FAILED };
     if (controllers.has(sender.id)) {
       return {
         ok: false,
@@ -180,11 +251,15 @@ export function registerBiometricsIpc(options: RegisterBiometricsIpcOptions): ()
     let result: VerifyResult;
     try {
       result = await client.verify({
-        reason,
+        ...resolved,
+        ...(typeof reason === "string" ? { reason } : {}),
         ...(window === null || window.isDestroyed() ? {} : { window }),
         ...(typeof timeoutMs === "number" ? { timeoutMs } : {}),
         signal: controller.signal,
       });
+    } catch (error) {
+      // Invalid or locked options (from the renderer or resolveOptions): answered, never thrown.
+      return { ok: false, code: "invalid_argument", message: invalidMessage(error) };
     } finally {
       controllers.delete(sender.id);
     }
@@ -231,6 +306,28 @@ export function registerBiometricsIpc(options: RegisterBiometricsIpcOptions): ()
     powerMonitor.removeListener("suspend", abortAll);
     powerMonitor.removeListener("lock-screen", abortAll);
   };
+}
+
+const RESOLVER_FAILED = "The app could not choose the options for this window.";
+
+/** The message of an `invalid_argument` thrown by the client; anything else gets a fixed text. */
+function invalidMessage(error: unknown): string {
+  return error instanceof BiometricError && error.code === "invalid_argument"
+    ? error.message
+    : "The request could not be validated.";
+}
+
+function checkRendererOptions(value: unknown): readonly RendererOption[] {
+  if (value === undefined) return RENDERER_OPTIONS;
+  if (
+    !Array.isArray(value) ||
+    value.some((name) => !RENDERER_OPTIONS.includes(name as RendererOption))
+  ) {
+    throw invalidArgument(
+      '"rendererOptions" must be an array of "reason" and/or "timeoutMs" (security options are set in the main process).',
+    );
+  }
+  return value as RendererOption[];
 }
 
 /** True when the window is shown, not minimized and focused: safe to auto-prompt on launch (W6). */

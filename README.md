@@ -81,17 +81,18 @@ More in [`examples/`](examples/).
 
 | Call | Returns | Throws? |
 |---|---|---|
-| `biometrics.isAvailable()` | `{ available: true, platform }` or `{ available: false, reason, error }` | Never |
+| `biometrics.isAvailable(options?)` | `{ available: true, platform }` or `{ available: false, reason, error }`. `options.allowDevicePassword` checks another policy | Only for invalid or locked options |
 | `biometrics.verify(options)` | `{ ok: true }` or `{ ok: false, code, error }` | Only for invalid arguments (`invalid_argument`) |
-| `createBiometrics(config)` | A client with its own isolation mode and logger | Only for invalid config |
+| `createBiometrics(config)` | A client with its own isolation mode, logger and option layers ([Configuration](#configuration-one-policy-per-app)) | Only for invalid config |
+| `client.options` | The resolved configuration for this platform, frozen; text the user sees shows only as `"<set>"` | — |
 | `client.shutdown()` | Stops the helper process (isolation `"process"`), e.g. before an auto-update | Never |
 | `client.reload()` | Retries loading the native binary after a `native_load_failed` | Never |
-| `selfCheck({ client? })` | Diagnostic report: platform, arch, binary path, load result, availability, isolation | Never |
-| `native-biometrics/testing` | `createMockBiometrics({ availability, next, delayMs })`: same client logic over a scripted driver, for your app's tests on any OS | Only for invalid arguments |
-| `native-biometrics/electron` | `registerBiometricsIpc({ client, isTrustedSender, onVerified?, onFailed? })`, a safe main-process IPC handler. Aborts prompts when their window closes, the system suspends or the screen locks, and shuts the client down when the app quits (also ending prompts the main process started itself). `isWindowReadyForPrompt(win)` tells you whether an automatic prompt will be in front | Only for invalid config |
-| `native-biometrics/electron/preload` | `exposeBiometrics({ key })` → `window[key]` with `isAvailable()`, `verify({ reason, timeoutMs? })`, `cancel()` | — |
+| `selfCheck({ client? })` | Diagnostic report: platform, arch, binary path, load result, availability, isolation, resolved options | Never |
+| `native-biometrics/testing` | `createMockBiometrics({ availability, next, delayMs, defaults, platforms, lock, onUnsupportedOption, platform })`: same client logic over a scripted driver, for your app's tests on any OS; `platform` lets a Linux CI check your Windows policy | Only for invalid arguments |
+| `native-biometrics/electron` | `registerBiometricsIpc({ client, isTrustedSender, onVerified?, onFailed?, rendererOptions?, resolveOptions? })`, a safe main-process IPC handler. The renderer may pass only `rendererOptions` (default `reason`, `timeoutMs`); `resolveOptions(webContents, frame)` sets options per window. Aborts prompts when their window closes, the system suspends or the screen locks, and shuts the client down when the app quits (also ending prompts the main process started itself). `isWindowReadyForPrompt(win)` tells you whether an automatic prompt will be in front | Only for invalid config |
+| `native-biometrics/electron/preload` | `exposeBiometrics({ key })` → `window[key]` with `isAvailable()`, `verify({ reason?, timeoutMs? })`, `cancel()` | — |
 
-`biometrics` is a default client created with `createBiometrics()`. Types exported: `VerifyResult`, `Availability`, `ResultCode`, `BiometricError`, `BiometricsBridge`.
+`biometrics` is a default client created with `createBiometrics()`. Types exported: `VerifyResult`, `Availability`, `ResultCode`, `BiometricError`, `BiometricsBridge`, and for configuration `Reason`, `VerifyDefaults`, `PlatformDefaults`, `LockableOption`, `ClientOptions`.
 
 CLI: `npx native-biometrics self-check` prints the diagnostic report; `npx native-biometrics verify-package --platform win32 --arch arm64 <dir>` checks a packaged app contains the right binary outside the ASAR (see [docs/PACKAGING.md](docs/PACKAGING.md)); `npx native-biometrics verify` shows a real prompt, and `verify --electron` shows it attached to a window of your project's Electron (see [Try it first](#try-it-first)).
 
@@ -103,12 +104,14 @@ CLI: `npx native-biometrics self-check` prints the diagnostic report; `npx nativ
 
 | Option | Default | Meaning |
 |---|---|---|
-| `reason` | required | Short text shown in the OS dialog, at most `MAX_REASON_LENGTH` (250) characters, or `invalid_argument` is thrown: Windows never shortens it and a long text grows the dialog past small screens. Translate it. Never put secrets in it. |
+| `reason` | required, here or in the client's `defaults` | Short text shown in the OS dialog: a string, or `{ default, macos?, windows? }` for different wording per platform. Each string at most `MAX_REASON_LENGTH` (250) characters, or `invalid_argument` is thrown: Windows never shortens it and a long text grows the dialog past small screens. Translate it. Never put secrets in it. |
 | `window` | none | `BrowserWindow`, native handle `Buffer`, or `bigint` HWND. Owns the dialog on Windows. |
 | `timeoutMs` | none | Stop waiting after this many ms and resolve `timeout`. Windows keeps its dialog open until the user closes it (that answer is ignored), so prefer no timeout. See [docs/ERRORS.md](docs/ERRORS.md#windows-keeps-the-dialog-open). |
 | `signal` | none | `AbortSignal`; aborting resolves `aborted` at once. Same caveat: the Windows dialog may stay until the user closes it. |
 | `ifWindowHidden` | `"restore"` | `"restore"`, `"fail"` (`window_unavailable`) or `"unowned"`. |
 | `focusAssist` | `false` | Windows only. Opt-in workaround for the dialog opening behind other windows (v0.2; accepted and logged as unavailable until then). |
+| `allowDevicePassword` | `true` | `false` asks for biometrics only. Windows Hello always offers the PIN, so there the client's `onUnsupportedOption` decides: `"fail"` (default) answers `unsupported_platform` without prompting. |
+| `fallbackTitle`, `cancelTitle` | system titles | macOS button titles (`fallbackTitle: ""` hides "Use Password…"). Ignored on other platforms (logged at debug). |
 
 Client config (`createBiometrics`):
 
@@ -117,10 +120,45 @@ Client config (`createBiometrics`):
 | `isolation` | `"none"` | `"none"` or `"process"` (`"worker"` arrives in v0.2 and throws `invalid_argument` until then). See [ARCHITECTURE.md](ARCHITECTURE.md#7-isolation-modes). |
 | `logger` | none | `{ debug, info, warn, error }`. Receives structured events. |
 | `helperStartupTimeoutMs` | `5000` | Isolation `"process"` only: how long the helper may take to start. |
+| `defaults` | none | Any `verify` option except `window` and `signal`, applied to every call of this client. |
+| `platforms` | none | `{ win32?, darwin?, linux? }`: the same options for one platform, applied after `defaults`. |
+| `lock` | `[]` | Options a call may not change (`reason`, `allowDevicePassword`, `timeoutMs`, `ifWindowHidden`, `focusAssist`): a different value throws `invalid_argument`. |
+| `onUnsupportedOption` | `"fail"` | What happens when the resolved options ask for something this OS cannot do (today `allowDevicePassword: false` on Windows): `"fail"` answers `unsupported_platform`, `"warn"` prompts anyway and logs `option.unsupported`. |
+
+### Configuration: one policy per app
+
+The app that installs the package decides its policy once, in `createBiometrics()`; individual calls adjust only what it leaves open, and through Electron IPC the renderer can pass only `reason` and `timeoutMs` (narrow it with `rendererOptions`, set options per window with `resolveOptions`). Each `verify()` and `isAvailable()` resolves its options in this order, a later layer winning unless the option is locked:
+
+| # | Layer | Set by |
+|---|---|---|
+| 1 | Built-in defaults (`allowDevicePassword: true`, `ifWindowHidden: "restore"`, no timeout) | the package |
+| 2 | `defaults` | your app, in `createBiometrics()` |
+| 3 | `platforms.win32` / `platforms.darwin` / `platforms.linux` | your app |
+| 4 | the `verify()` / `isAvailable()` call | the calling code |
+
+```ts
+import { createBiometrics } from "native-biometrics";
+
+// A password manager: the OS prompt or the device password may unlock the vault,
+// and no call site (or renderer bug) can change that policy.
+export const vaultBiometrics = createBiometrics({
+  defaults: {
+    reason: { default: "Unlock your vault", macos: "unlock your vault" },
+    allowDevicePassword: true,
+  },
+  platforms: { win32: { ifWindowHidden: "restore" } },
+  lock: ["allowDevicePassword", "reason"],
+});
+
+const result = await vaultBiometrics.verify({ timeoutMs: 60_000 }); // reason and policy from the layers
+console.log(vaultBiometrics.options); // { reason: "<set>", allowDevicePassword: true, lock: [...], ... }
+```
+
+There is no `package.json` field or environment variable for these options: bundled apps lose `package.json` lookups, several clients may need different policies, and a variable on a user's machine could weaken the check. The default `biometrics` client keeps the built-in defaults; create your own client to set a policy.
 
 ### Logging
 
-The `logger` receives structured events (`{ event: "prompt.end", code, durationMs, ... }`). By default it never receives the `reason` text, user names or file paths; a test (`test/unit/logging.test.ts`) fails if one of the events it exercises gains a field that is not on its list of documented fields. Events: `availability`, `prompt.start`, `prompt.end`, `prompt.unowned`, `prompt.long_reason` (length only), `prompt.late_reply`, `prompt.behind`, `prompt.owner_ignored`, `focus_assist.unavailable`, `helper.ready`, `helper.exit`, `helper.start_timeout`, `helper.spawn_failed`, `helper.bad_message`, `helper.error` (error text from inside the helper), `shutdown`, `reload`. Operating-system error text (`helper.spawn_failed.message`, `error.details.osMessage`) is passed through as the OS gave it.
+The `logger` receives structured events (`{ event: "prompt.end", code, durationMs, ... }`). By default it never receives the `reason` text, user names or file paths; a test (`test/unit/logging.test.ts`) fails if one of the events it exercises gains a field that is not on its list of documented fields. Events: `availability`, `prompt.start`, `prompt.end`, `prompt.unowned`, `prompt.long_reason` (length only), `prompt.late_reply`, `prompt.behind`, `prompt.owner_ignored`, `focus_assist.unavailable`, `option.unsupported` (an option this OS cannot honour, `onUnsupportedOption: "warn"`), `option.ignored` (a macOS-only option on another OS, debug), `helper.ready`, `helper.exit`, `helper.start_timeout`, `helper.spawn_failed`, `helper.bad_message`, `helper.error` (error text from inside the helper), `shutdown`, `reload`. Operating-system error text (`helper.spawn_failed.message`, `error.details.osMessage`) is passed through as the OS gave it.
 
 Without a `logger`, nothing is written. To see the events on stderr while debugging, start the app with `NATIVE_BIOMETRICS_DEBUG=1` (exactly `1`); a `logger` you pass replaces that output.
 

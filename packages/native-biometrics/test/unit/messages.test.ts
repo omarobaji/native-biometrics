@@ -7,7 +7,13 @@ import { describe, expect, it } from "vitest";
 import { RESULT_CODES } from "../../src/codes.js";
 import { type BiometricError, formatHresult } from "../../src/errors.js";
 import { errorFor, helperError, loadError, osError } from "../../src/make-error.js";
-import { HELPER_MESSAGES, LOAD_MESSAGES, MESSAGES, messagesFor } from "../../src/messages/index.js";
+import {
+  HELPER_MESSAGES,
+  LOAD_MESSAGES,
+  MESSAGES,
+  messagesFor,
+  UNSUPPORTED_OPTION_MESSAGES,
+} from "../../src/messages/index.js";
 
 const docs = readFileSync(
   join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "docs", "ERRORS.md"),
@@ -71,6 +77,13 @@ describe("message catalogue vs docs/ERRORS.md", () => {
     },
   );
 
+  it.each(Object.entries(UNSUPPORTED_OPTION_MESSAGES))(
+    "unsupported_platform/%s: message matches the docs table",
+    (option, entry) => {
+      expect(entry.message).toBe(tableMessage(option));
+    },
+  );
+
   it.each(Object.entries(HELPER_MESSAGES))(
     "helper_failed/%s: message matches the docs table",
     (reason, entry) => {
@@ -83,18 +96,20 @@ describe("message catalogue vs docs/ERRORS.md", () => {
     expect(prose(entry.fix)).toBe(documentedField(code, "Fix"));
   });
 
-  it.each([...Object.entries(LOAD_MESSAGES), ...Object.entries(HELPER_MESSAGES)])(
-    "%s: why and fix match the docs table",
-    (reason, entry) => {
-      expect(prose(entry.why)).toBe(tableField(reason, "Why"));
-      expect(prose(entry.fix)).toBe(tableField(reason, "Fix"));
-    },
-  );
+  it.each([
+    ...Object.entries(LOAD_MESSAGES),
+    ...Object.entries(HELPER_MESSAGES),
+    ...Object.entries(UNSUPPORTED_OPTION_MESSAGES),
+  ])("%s: why and fix match the docs table", (reason, entry) => {
+    expect(prose(entry.why)).toBe(tableField(reason, "Why"));
+    expect(prose(entry.fix)).toBe(tableField(reason, "Fix"));
+  });
 
   it.each([
     ...Object.values(MESSAGES),
     ...Object.values(LOAD_MESSAGES),
     ...Object.values(HELPER_MESSAGES),
+    ...Object.values(UNSUPPORTED_OPTION_MESSAGES),
   ])("every entry has a non-empty why and fix (Rule 1): %s", (entry) => {
     expect(entry.why.length).toBeGreaterThan(10);
     expect(entry.fix.length).toBeGreaterThan(10);

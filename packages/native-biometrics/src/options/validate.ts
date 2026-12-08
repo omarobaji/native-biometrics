@@ -3,6 +3,13 @@
 import type { Isolation } from "../codes.js";
 import type { IfWindowHidden } from "../driver.js";
 import { invalidArgument } from "../make-error.js";
+import type {
+  LockableOption,
+  PlatformDefaults,
+  Reason,
+  UnsupportedOptionPolicy,
+  VerifyDefaults,
+} from "./types.js";
 
 /** Anything that can own the prompt: an Electron `BrowserWindow`, its native handle `Buffer`, or an HWND as `bigint`. */
 export type WindowLike =
@@ -11,8 +18,11 @@ export type WindowLike =
   | bigint;
 
 export interface VerifyOptions {
-  /** Short text shown in the OS dialog. Translate it; never put secrets in it. */
-  reason: string;
+  /**
+   * Short text shown in the OS dialog: a string, or one per platform. Translate it;
+   * never put secrets in it. Required here unless the client sets it in `defaults`.
+   */
+  reason?: Reason | undefined;
   /** Owns the dialog on Windows. */
   window?: WindowLike | undefined;
   /**
@@ -26,15 +36,29 @@ export interface VerifyOptions {
   ifWindowHidden?: IfWindowHidden | undefined;
   /** Windows only, opt-in workaround for a dialog opening behind other windows (v0.2). */
   focusAssist?: boolean | undefined;
+  /**
+   * `true` (default): the device password or PIN is accepted. `false`: biometrics only,
+   * where the OS can enforce it; Windows Hello always offers the PIN, so there
+   * `onUnsupportedOption` decides.
+   */
+  allowDevicePassword?: boolean | undefined;
+  /** macOS only: password button title in biometrics-only mode; `""` hides it. Ignored elsewhere. */
+  fallbackTitle?: string | undefined;
+  /** macOS only: cancel button title. Ignored elsewhere. */
+  cancelTitle?: string | undefined;
 }
 
 export interface NormalizedVerifyOptions {
+  /** The reason for this platform. */
   reason: string;
   window: WindowLike | undefined;
   timeoutMs: number | undefined;
   signal: AbortSignal | undefined;
   ifWindowHidden: IfWindowHidden;
   focusAssist: boolean;
+  allowDevicePassword: boolean;
+  fallbackTitle: string | undefined;
+  cancelTitle: string | undefined;
 }
 
 /** Structured log events. `event` names are stable; fields may be added. */
@@ -57,12 +81,32 @@ export interface BiometricsConfig {
   logger?: BiometricsLogger | undefined;
   /** Isolation `"process"`: how long the helper may take to start. Default 5000. */
   helperStartupTimeoutMs?: number | undefined;
+  /** Verify options for every call of this client (decision 0022). */
+  defaults?: VerifyDefaults | undefined;
+  /** Verify options for one platform, applied after `defaults`. */
+  platforms?: PlatformDefaults | undefined;
+  /** Options a call may not change: a different value throws `invalid_argument`. */
+  lock?: readonly LockableOption[] | undefined;
+  /**
+   * What happens when the resolved options ask for something this OS cannot do
+   * (today: `allowDevicePassword: false` on Windows). `"fail"` (default): answer
+   * `unsupported_platform` without prompting. `"warn"`: prompt anyway and log.
+   */
+  onUnsupportedOption?: UnsupportedOptionPolicy | undefined;
 }
+
+/** A validated `VerifyDefaults` layer (`timeoutMs` floored). */
+export type VerifyLayer = VerifyDefaults;
 
 export interface NormalizedConfig {
   isolation: Isolation;
   logger: BiometricsLogger | undefined;
   helperStartupTimeoutMs: number;
+  /** Option layers; absent means built-in defaults only. */
+  defaults?: VerifyLayer;
+  platforms?: { win32?: VerifyLayer; darwin?: VerifyLayer; linux?: VerifyLayer };
+  lock?: readonly LockableOption[];
+  onUnsupportedOption?: UnsupportedOptionPolicy;
 }
 
 export const DEFAULT_HELPER_STARTUP_TIMEOUT_MS = 5_000;
@@ -70,6 +114,26 @@ export const DEFAULT_HELPER_STARTUP_TIMEOUT_MS = 5_000;
 const MAX_TIMER_MS = 2_147_483_647;
 const HIDDEN_POLICIES: readonly IfWindowHidden[] = ["restore", "fail", "unowned"];
 const ISOLATIONS: readonly Isolation[] = ["none", "worker", "process"];
+export const LOCKABLE_OPTIONS: readonly LockableOption[] = [
+  "reason",
+  "allowDevicePassword",
+  "timeoutMs",
+  "ifWindowHidden",
+  "focusAssist",
+];
+const LAYER_KEYS: readonly (keyof VerifyDefaults)[] = [
+  "reason",
+  "allowDevicePassword",
+  "timeoutMs",
+  "ifWindowHidden",
+  "focusAssist",
+  "fallbackTitle",
+  "cancelTitle",
+];
+const PLATFORM_KEYS = ["win32", "darwin", "linux"] as const;
+const REASON_KEYS = ["default", "macos", "windows"] as const;
+/** Longest macOS button title accepted, in characters. */
+export const MAX_TITLE_LENGTH = 64;
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -124,18 +188,28 @@ export function reasonTooLongMessage(reason: string): string | undefined {
   return `"reason" is ${length} characters; the limit is ${MAX_REASON_LENGTH}. Windows shows it in full and grows the dialog, which can push the PIN field off a small screen. Use one short sentence, like "Unlock your workspace".`;
 }
 
-export function normalizeVerifyOptions(options: unknown): NormalizedVerifyOptions {
+/** A call's options after validation; `undefined` means "not given" (the layers decide). */
+export interface ValidatedCall {
+  reason: Reason | undefined;
+  window: WindowLike | undefined;
+  timeoutMs: number | undefined;
+  signal: AbortSignal | undefined;
+  ifWindowHidden: IfWindowHidden | undefined;
+  focusAssist: boolean | undefined;
+  allowDevicePassword: boolean | undefined;
+  fallbackTitle: string | undefined;
+  cancelTitle: string | undefined;
+}
+
+/** Validates what a `verify()` call passed, without applying any default. Throws `invalid_argument`. */
+export function validateCallOptions(options: unknown): ValidatedCall {
   if (!isPlainObject(options)) {
     throw invalidArgument(
       `verify() needs an options object like { reason: "Unlock your workspace" }, got ${describe(options)}.`,
     );
   }
-  const { reason, window, timeoutMs, signal, ifWindowHidden, focusAssist } = options;
-  if (typeof reason !== "string" || reason.trim() === "") {
-    throw invalidArgument(`"reason" must be a non-empty string, got ${describe(reason)}.`);
-  }
-  const tooLong = reasonTooLongMessage(reason);
-  if (tooLong !== undefined) throw invalidArgument(tooLong);
+  const { window, signal } = options;
+  const layer = validateLayer("verify() options", options, { allowOtherKeys: true });
   if (window !== undefined && window !== null && !isWindowLike(window)) {
     throw invalidArgument(
       `"window" must be a BrowserWindow, the Buffer from getNativeWindowHandle(), or a bigint window handle, got ${describe(window)}.`,
@@ -151,22 +225,146 @@ export function normalizeVerifyOptions(options: unknown): NormalizedVerifyOption
   ) {
     throw invalidArgument(`"signal" must be an AbortSignal, got ${describe(signal)}.`);
   }
-  if (ifWindowHidden !== undefined && !HIDDEN_POLICIES.includes(ifWindowHidden as IfWindowHidden)) {
+  return {
+    reason: layer.reason,
+    window: window === null ? undefined : (window as WindowLike | undefined),
+    timeoutMs: layer.timeoutMs,
+    signal: signal as AbortSignal | undefined,
+    ifWindowHidden: layer.ifWindowHidden,
+    focusAssist: layer.focusAssist,
+    allowDevicePassword: layer.allowDevicePassword,
+    fallbackTitle: layer.fallbackTitle,
+    cancelTitle: layer.cancelTitle,
+  };
+}
+
+/** Validates one reason string: non-empty, at most `MAX_REASON_LENGTH` characters. */
+function checkReasonText(name: string, value: unknown): string {
+  if (typeof value !== "string" || value.trim() === "") {
+    throw invalidArgument(`"${name}" must be a non-empty string, got ${describe(value)}.`);
+  }
+  const tooLong = reasonTooLongMessage(value);
+  if (tooLong !== undefined) throw invalidArgument(tooLong.replace('"reason"', `"${name}"`));
+  return value;
+}
+
+/** Validates a `Reason`: a string, or `{ default, macos?, windows? }`. */
+export function checkReason(value: unknown): Reason {
+  if (!isPlainObject(value)) return checkReasonText("reason", value);
+  for (const key of Object.keys(value)) {
+    if (!(REASON_KEYS as readonly string[]).includes(key)) {
+      throw invalidArgument(
+        `"reason" object may only have "default", "macos" and "windows", got "${key}".`,
+      );
+    }
+  }
+  const reason: { default: string; macos?: string; windows?: string } = {
+    default: checkReasonText("reason.default", value["default"]),
+  };
+  if (value["macos"] !== undefined) reason.macos = checkReasonText("reason.macos", value["macos"]);
+  if (value["windows"] !== undefined)
+    reason.windows = checkReasonText("reason.windows", value["windows"]);
+  return reason;
+}
+
+function checkTitle(name: string, value: unknown, allowEmpty: boolean): string {
+  if (typeof value !== "string" || (!allowEmpty && value.trim() === "")) {
     throw invalidArgument(
-      `"ifWindowHidden" must be "restore", "fail" or "unowned", got ${describe(ifWindowHidden)}.`,
+      `"${name}" must be a ${allowEmpty ? "" : "non-empty "}string, got ${describe(value)}.`,
     );
   }
-  if (focusAssist !== undefined && typeof focusAssist !== "boolean") {
-    throw invalidArgument(`"focusAssist" must be a boolean, got ${describe(focusAssist)}.`);
+  if (reasonLength(value) > MAX_TITLE_LENGTH) {
+    throw invalidArgument(
+      `"${name}" is ${reasonLength(value)} characters; the limit is ${MAX_TITLE_LENGTH}.`,
+    );
   }
-  return {
-    reason,
-    window: window === null ? undefined : (window as WindowLike | undefined),
-    timeoutMs: timeoutMs === undefined ? undefined : checkTimeout("timeoutMs", timeoutMs),
-    signal: signal as AbortSignal | undefined,
-    ifWindowHidden: (ifWindowHidden as IfWindowHidden | undefined) ?? "restore",
-    focusAssist: focusAssist === true,
-  };
+  return value;
+}
+
+/**
+ * Validates a set of verify options (a `defaults` / `platforms.<os>` layer, or a call).
+ * Unknown keys are refused in layers (a typo would otherwise be ignored silently).
+ */
+export function validateLayer(
+  name: string,
+  value: unknown,
+  { allowOtherKeys = false }: { allowOtherKeys?: boolean } = {},
+): VerifyLayer {
+  if (!isPlainObject(value)) {
+    throw invalidArgument(`"${name}" must be an object, got ${describe(value)}.`);
+  }
+  if (!allowOtherKeys) {
+    for (const key of Object.keys(value)) {
+      if (!(LAYER_KEYS as readonly string[]).includes(key)) {
+        throw invalidArgument(
+          `"${name}" has an unknown option "${key}". Allowed: ${LAYER_KEYS.join(", ")}.`,
+        );
+      }
+    }
+  }
+  const { reason, allowDevicePassword, timeoutMs, ifWindowHidden, focusAssist } = value;
+  const { fallbackTitle, cancelTitle } = value;
+  const layer: VerifyLayer = {};
+  if (reason !== undefined) layer.reason = checkReason(reason);
+  if (allowDevicePassword !== undefined) {
+    if (typeof allowDevicePassword !== "boolean") {
+      throw invalidArgument(
+        `"allowDevicePassword" must be a boolean, got ${describe(allowDevicePassword)}.`,
+      );
+    }
+    layer.allowDevicePassword = allowDevicePassword;
+  }
+  if (timeoutMs !== undefined) layer.timeoutMs = checkTimeout("timeoutMs", timeoutMs);
+  if (ifWindowHidden !== undefined) {
+    if (!HIDDEN_POLICIES.includes(ifWindowHidden as IfWindowHidden)) {
+      throw invalidArgument(
+        `"ifWindowHidden" must be "restore", "fail" or "unowned", got ${describe(ifWindowHidden)}.`,
+      );
+    }
+    layer.ifWindowHidden = ifWindowHidden as IfWindowHidden;
+  }
+  if (focusAssist !== undefined) {
+    if (typeof focusAssist !== "boolean") {
+      throw invalidArgument(`"focusAssist" must be a boolean, got ${describe(focusAssist)}.`);
+    }
+    layer.focusAssist = focusAssist;
+  }
+  if (fallbackTitle !== undefined)
+    layer.fallbackTitle = checkTitle("fallbackTitle", fallbackTitle, true);
+  if (cancelTitle !== undefined) layer.cancelTitle = checkTitle("cancelTitle", cancelTitle, false);
+  return layer;
+}
+
+function checkPlatforms(value: unknown): NonNullable<NormalizedConfig["platforms"]> {
+  if (!isPlainObject(value)) {
+    throw invalidArgument(`"platforms" must be an object, got ${describe(value)}.`);
+  }
+  const platforms: NonNullable<NormalizedConfig["platforms"]> = {};
+  for (const [key, layer] of Object.entries(value)) {
+    if (!(PLATFORM_KEYS as readonly string[]).includes(key)) {
+      throw invalidArgument(
+        `"platforms" has an unknown platform "${key}". Allowed: ${PLATFORM_KEYS.join(", ")}.`,
+      );
+    }
+    if (layer !== undefined) {
+      platforms[key as (typeof PLATFORM_KEYS)[number]] = validateLayer(`platforms.${key}`, layer);
+    }
+  }
+  return platforms;
+}
+
+function checkLock(value: unknown): readonly LockableOption[] {
+  if (!Array.isArray(value)) {
+    throw invalidArgument(`"lock" must be an array of option names, got ${describe(value)}.`);
+  }
+  for (const name of value) {
+    if (!LOCKABLE_OPTIONS.includes(name as LockableOption)) {
+      throw invalidArgument(
+        `"lock" can hold ${LOCKABLE_OPTIONS.map((o) => `"${o}"`).join(", ")}, got ${describe(name)}.`,
+      );
+    }
+  }
+  return Object.freeze([...new Set(value as LockableOption[])]);
 }
 
 export function normalizeConfig(config: unknown): NormalizedConfig {
@@ -182,7 +380,8 @@ export function normalizeConfig(config: unknown): NormalizedConfig {
       `createBiometrics() needs a config object or nothing, got ${describe(config)}.`,
     );
   }
-  const { isolation, logger, helperStartupTimeoutMs } = config;
+  const { isolation, logger, helperStartupTimeoutMs, defaults, platforms, lock } = config;
+  const { onUnsupportedOption } = config;
   if (isolation !== undefined && !ISOLATIONS.includes(isolation as Isolation)) {
     throw invalidArgument(
       `"isolation" must be "none", "worker" or "process", got ${describe(isolation)}.`,
@@ -201,7 +400,16 @@ export function normalizeConfig(config: unknown): NormalizedConfig {
       );
     }
   }
-  return {
+  if (
+    onUnsupportedOption !== undefined &&
+    onUnsupportedOption !== "fail" &&
+    onUnsupportedOption !== "warn"
+  ) {
+    throw invalidArgument(
+      `"onUnsupportedOption" must be "fail" or "warn", got ${describe(onUnsupportedOption)}.`,
+    );
+  }
+  const normalized: NormalizedConfig = {
     isolation: (isolation as Isolation | undefined) ?? "none",
     logger: logger as BiometricsLogger | undefined,
     helperStartupTimeoutMs:
@@ -209,6 +417,12 @@ export function normalizeConfig(config: unknown): NormalizedConfig {
         ? DEFAULT_HELPER_STARTUP_TIMEOUT_MS
         : checkTimeout("helperStartupTimeoutMs", helperStartupTimeoutMs),
   };
+  if (defaults !== undefined) normalized.defaults = validateLayer("defaults", defaults);
+  if (platforms !== undefined) normalized.platforms = checkPlatforms(platforms);
+  if (lock !== undefined) normalized.lock = checkLock(lock);
+  if (onUnsupportedOption !== undefined)
+    normalized.onUnsupportedOption = onUnsupportedOption as UnsupportedOptionPolicy;
+  return normalized;
 }
 
 /** Result of turning a `WindowLike` into a native handle string. */

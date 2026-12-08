@@ -74,6 +74,11 @@ ignored, it never unlocks anything.
 - **Usual cause:** the OS or CPU has no implementation (Linux, macOS, or Windows
   before 10). No native load is attempted.
 - **Check:** do not show the option on that platform.
+- **`details.unsupportedOption` is set:** the platform is supported, but the
+  app asked for something it cannot do: `allowDevicePassword: false` on Windows,
+  where Hello always offers the PIN, with `onUnsupportedOption: "fail"` (the
+  default). Allow the PIN for `win32`, or choose `"warn"` to prompt anyway.
+  `client.options.unsupported` lists it without prompting.
 
 ## Raised by the package
 

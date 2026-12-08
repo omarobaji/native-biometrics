@@ -2,6 +2,7 @@ import { type BiometricsClient, Client, createBiometrics } from "./client.js";
 import type { Isolation } from "./codes.js";
 import type { BiometricErrorJSON } from "./errors.js";
 import type { NativeInfo } from "./native.js";
+import type { ClientOptions } from "./options/types.js";
 
 declare const __PACKAGE_VERSION__: string;
 
@@ -16,6 +17,8 @@ export interface SelfCheckReport {
     processType?: string;
   };
   isolation: Isolation;
+  /** The client's resolved policy (`client.options`); user-visible text shows only as `"<set>"`. */
+  options: ClientOptions;
   binary: { loaded: boolean; path?: string; native?: NativeInfo; error?: BiometricErrorJSON };
   availability: { available: boolean; reason?: string; error?: BiometricErrorJSON };
   createdAt: string;
@@ -71,6 +74,7 @@ export async function selfCheck(
     },
     runtime,
     isolation: client.isolation,
+    options: client.options,
     binary,
     availability,
     createdAt: new Date().toISOString(),
