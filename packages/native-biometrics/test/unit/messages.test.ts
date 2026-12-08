@@ -8,10 +8,14 @@ import { RESULT_CODES } from "../../src/codes.js";
 import { type BiometricError, formatHresult } from "../../src/errors.js";
 import { errorFor, helperError, loadError, osError } from "../../src/make-error.js";
 import {
+  DARWIN_MESSAGES,
   HELPER_MESSAGES,
   LOAD_MESSAGES,
   MESSAGES,
+  type MessageEntry,
   messagesFor,
+  type SimpleCode,
+  TOUCH_ID_SETTINGS_URL,
   UNSUPPORTED_OPTION_MESSAGES,
 } from "../../src/messages/index.js";
 
@@ -145,7 +149,7 @@ describe("BiometricError", () => {
     expect(json).toMatchObject({
       name: "BiometricError",
       code: "helper_failed",
-      message: "The biometrics helper process did not start within 5000 ms.",
+      message: "The biometrics helper did not start within 5000 ms.",
       details: { helperReason: "start_timeout", isolation: "process" },
     });
     expect(error).toBeInstanceOf(Error);
@@ -174,6 +178,38 @@ describe("messagesFor (per-platform catalogue, decision 0023)", () => {
 
   it("is the common catalogue on a platform without overrides", () => {
     expect(messagesFor("linux")).toBe(MESSAGES);
-    expect(messagesFor("darwin")).toBe(MESSAGES);
+  });
+
+  it("macOS: common entries with the darwin fields merged in", () => {
+    const darwin = messagesFor("darwin");
+    for (const [code, entry] of Object.entries(MESSAGES) as [SimpleCode, MessageEntry][]) {
+      expect(darwin[code]).toEqual({ ...entry, ...DARWIN_MESSAGES[code] });
+    }
+    expect(darwin.not_configured.fix).toContain(TOUCH_ID_SETTINGS_URL);
+    expect(darwin.prompt_still_open).toEqual(MESSAGES.prompt_still_open);
+  });
+
+  it.each(
+    Object.entries(DARWIN_MESSAGES).flatMap(([code, entry]) =>
+      Object.entries(entry ?? {}).map(([field, text]) => [code, field, text] as const),
+    ),
+  )("%s: the macOS %s matches the docs (macOS) line", (code, field, text) => {
+    const label = { message: "Message", why: "Why", fix: "Fix" }[field as keyof MessageEntry];
+    const section = docs.split(/^### /m).find((s) => s.startsWith(`\`${code}\``));
+    const line = section?.split("\n").find((l) => l.startsWith(`- **${label} (macOS):**`));
+    expect(line, `docs/ERRORS.md has no "${label} (macOS)" line for ${code}`).toBeDefined();
+    expect(prose(line?.replace(`- **${label} (macOS):**`, "") ?? "")).toBe(prose(text));
+  });
+
+  it("every (macOS) line in the docs has a darwin override", () => {
+    for (const section of docs.split(/^### /m)) {
+      const code = /^`([a-z_]+)`/.exec(section)?.[1];
+      for (const line of section.split("\n")) {
+        const label = /^- \*\*(Message|Why|Fix) \(macOS\):\*\*/.exec(line)?.[1];
+        if (code === undefined || label === undefined) continue;
+        const field = label.toLowerCase() as keyof MessageEntry;
+        expect(DARWIN_MESSAGES[code as SimpleCode]?.[field], `${code}.${field}`).toBeDefined();
+      }
+    }
   });
 });

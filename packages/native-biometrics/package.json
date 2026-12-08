@@ -1,6 +1,6 @@
 {
   "name": "native-biometrics",
-  "version": "0.1.0-beta.1",
+  "version": "0.2.0-beta.0",
   "private": true,
   "description": "Windows Hello and Touch ID for Node.js and Electron: prebuilt, typed results, never freezes or crashes your app.",
   "keywords": [

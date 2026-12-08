@@ -397,11 +397,11 @@ Versioning: semver. During `0.x`, a minor version may contain breaking changes, 
 ## Phase 10: v0.2 hardening (focus assist, worker mode)
 
 - [ ] **Focus assist** (W4, R3): feature file first. Detect the credential dialog window owned by the system's credential UI process, bring it forward using documented Win32 calls, retry briefly, log every attempt and outcome. Opt-in `focusAssist: true`. Written from Microsoft documentation only (decision 0009).
-- [ ] **Worker mode** (`isolation: "worker"`): load and run the binary in a `worker_thread`; confirm Node-API environment cleanup on worker exit.
-- [ ] `reason` length handling based on E13 results.
+- [x] **Worker mode** (`isolation: "worker"`): load and run the binary in a `worker_thread`; confirm Node-API environment cleanup on worker exit. (2026-12-08: the process helper over a `worker_threads` spawner, same watchdog and restarts; cleanup tested with the mock binding; feature 0006.)
+- [x] `reason` length handling based on E13 results (decision 0019: capped at 250 characters; 250 also fit in full on macOS, spike S1.13).
 - [ ] Fixes and new HRESULT mappings from dogfood telemetry and public issues.
 - [ ] Optional: combined Windows binary package (x64 + arm64) if cross-CPU confusion shows up in issues (decision 0003 follow-up).
-- [ ] **Option layers and locks** (decision 0022, D-M12): `createBiometrics({ defaults, platforms, lock, onUnsupportedOption })`, `isAvailable({ allowDevicePassword })`, per-platform `reason`, `registerBiometricsIpc({ rendererOptions, resolveOptions })`, `client.options`. Tickets MAC-030 to MAC-036 in [`docs/plans/MACOS-RUNBOOK.md`](docs/plans/MACOS-RUNBOOK.md); design in `local/features/0004-macos-touch-id.md`. Ships on Windows first so adopters move before macOS adds platform keys.
+- [x] **Option layers and locks** (decision 0022, D-M12): `createBiometrics({ defaults, platforms, lock, onUnsupportedOption })`, `isAvailable({ allowDevicePassword })`, per-platform `reason`, `registerBiometricsIpc({ rendererOptions, resolveOptions })`, `client.options`. Tickets MAC-030 to MAC-036 in [`docs/plans/MACOS-RUNBOOK.md`](docs/plans/MACOS-RUNBOOK.md); design in `local/features/0004-macos-touch-id.md`. Ships on Windows first so adopters move before macOS adds platform keys.
 
 **Exit gate:** `0.2.0` released; focus assist validated on the machines that showed the bug.
 
@@ -415,8 +415,8 @@ The macOS work has its own plan and runbook; they replace the task list that was
 - **Tickets:** [`docs/plans/MACOS-RUNBOOK.md`](docs/plans/MACOS-RUNBOOK.md): MAC-001 to MAC-052, one PR each, ticked there.
 - **Design:** [`design/macos/`](design/macos/README.md). **Competitors:** [`docs/research/COMPETITIVE.md`](docs/research/COMPETITIVE.md).
 - **Decisions:** 0022 (macOS platform, release placement), 0023 (repository layout v2). **Feature:** `local/features/0004-macos-touch-id.md`.
-- **Progress:** MAC-001 to MAC-006 done (PR #21); MAC-007 (spike probe) in progress; MAC-008/009 need the Mac. Live status: the runbook's Progress section.
-- **Releases (0022, D-M12):** option layers in `0.2.0` with Phase 10; macOS as `0.3.0-beta.N` on `next` once `0.1.0` and `0.2.0` are on `latest`; then `1.0.0`.
+- **Progress:** MAC-001 to MAC-019 merged (PRs #21 to #23); MAC-020 to MAC-050 in the single `0.2.0-beta.0` PR. Live status: the runbook's Progress section.
+- **Releases (0022, D-M12, amended 2026-12-08):** everything ships as `0.2.0-beta.0` on `next` for a whole-package test; `0.2.0` stable waits for Phase 10's exit gate; macOS leaves beta after the device matrix (MAC-051); then `1.0.0`.
 
 ### 11.3 1.0 criteria
 - [ ] API reviewed and frozen; deprecated names removed.

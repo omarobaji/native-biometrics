@@ -21,6 +21,7 @@ import type {
   BiometricsConfig,
   BiometricsLogEvent,
   BiometricsLogger,
+  BiometryType,
   ClientOptions,
   FailureCode,
   HelperReason,
@@ -32,6 +33,7 @@ import type {
   Reason,
   ResultCode,
   SelfCheckReport,
+  SubReason,
   UnavailableReason,
   UnsupportedOption,
   UnsupportedOptionPolicy,
@@ -47,7 +49,12 @@ import {
   RESULT_CODES,
   selfCheck,
 } from "../../src/index.js";
-import type { MockBiometricsClient, MockOptions, MockOutcome } from "../../src/testing.js";
+import type {
+  MacMockName,
+  MockBiometricsClient,
+  MockOptions,
+  MockOutcome,
+} from "../../src/testing.js";
 import { createMockBiometrics } from "../../src/testing.js";
 
 describe("result codes", () => {
@@ -92,6 +99,7 @@ describe("result codes", () => {
       | "disabled_by_policy"
       | "device_not_present"
       | "device_busy"
+      | "retries_exhausted"
       | "unsupported_platform"
       | "native_load_failed"
       | "helper_failed"
@@ -102,8 +110,17 @@ describe("result codes", () => {
 
   it("reason enums", () => {
     expectTypeOf<LoadReason>().toEqualTypeOf<
-      "binary_not_found" | "binary_in_asar" | "wrong_arch" | "load_blocked" | "other"
+      | "binary_not_found"
+      | "binary_in_asar"
+      | "wrong_arch"
+      | "load_blocked"
+      | "signature_rejected"
+      | "other"
     >();
+    expectTypeOf<SubReason>().toEqualTypeOf<
+      "no_fingerprints" | "no_password" | "keyboard_not_paired" | "keyboard_disconnected" | "no_ui"
+    >();
+    expectTypeOf<BiometryType>().toEqualTypeOf<"touch_id" | "windows_hello" | "none">();
     expectTypeOf<HelperReason>().toEqualTypeOf<"start_timeout" | "crashed" | "spawn_failed">();
     expectTypeOf<Isolation>().toEqualTypeOf<"none" | "worker" | "process">();
     expectTypeOf<IfWindowHidden>().toEqualTypeOf<"restore" | "fail" | "unowned">();
@@ -120,7 +137,12 @@ describe("result unions", () => {
 
   it("Availability narrows on `available`", () => {
     expectTypeOf<Availability>().toEqualTypeOf<
-      | { available: true; platform: NodeJS.Platform }
+      | {
+          available: true;
+          platform: NodeJS.Platform;
+          biometryType?: BiometryType;
+          biometricsOnly?: boolean;
+        }
       | { available: false; reason: UnavailableReason; error: BiometricError }
     >();
   });
@@ -146,7 +168,12 @@ describe("error shape", () => {
       arch: string;
       hresult?: string;
       osCode?: number;
+      osDomain?: string;
       osMessage?: string;
+      subReason?: SubReason;
+      userFallback?: boolean;
+      canceledBy?: "user" | "system";
+      lockedOut?: boolean;
       loadReason?: LoadReason;
       helperReason?: HelperReason;
       windowProblem?: string;
@@ -272,7 +299,8 @@ describe("electron entry points", () => {
       { ok: true } | { ok: false; code: Exclude<ResultCode, "verified">; message: string }
     >();
     expectTypeOf<RendererAvailability>().toEqualTypeOf<
-      { available: true } | { available: false; reason: UnavailableReason; message: string }
+      | { available: true; biometryType?: BiometryType }
+      | { available: false; reason: UnavailableReason; message: string }
     >();
   });
 
@@ -304,7 +332,16 @@ describe("testing entry point", () => {
     expectTypeOf(createMockBiometrics).toEqualTypeOf<
       (options?: MockOptions) => MockBiometricsClient
     >();
-    expectTypeOf<MockOutcome>().toExtend<ResultCode>();
+    expectTypeOf<Exclude<MockOutcome, MacMockName>>().toExtend<ResultCode>();
+    expectTypeOf<MacMockName>().toEqualTypeOf<
+      | "user_fallback"
+      | "system_cancel"
+      | "lockout"
+      | "no_fingerprints"
+      | "no_password"
+      | "keyboard_not_paired"
+      | "not_interactive"
+    >();
     expectTypeOf<"timeout">().not.toExtend<MockOutcome>();
   });
 });

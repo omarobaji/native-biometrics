@@ -2,6 +2,33 @@
 
 All notable changes to `native-biometrics` and its `@native-biometrics/binding-*` packages, which always share one version. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/). Pre-releases are published on the npm dist-tag `next` only.
 
+## 0.2.0-beta.0 — unreleased
+
+Pre-release on `next`: macOS (beta), option layers and worker isolation. Install with `npm install native-biometrics@next`.
+
+### Added
+
+- **macOS: Touch ID consent prompt** (beta) through Apple's LocalAuthentication: Touch ID or the Mac password by default, Touch ID only with `allowDevicePassword: false`. One universal binary for both Mac CPUs (`@native-biometrics/binding-darwin-universal`, macOS 11 or later, ad-hoc signed). Timeout and abort close the macOS dialog. `fallbackTitle` / `cancelTitle` set the button titles; `fallbackTitle: ""` hides "Use Password…". See the README's macOS notes and [docs/platforms/macos.md](docs/platforms/macos.md).
+- **macOS answers in detail:** `error.details.userFallback` (the password button of a biometrics-only prompt), `canceledBy: "system"` (screen locked), `lockedOut`, `subReason` (`no_fingerprints`, `no_password`, `keyboard_not_paired`, `keyboard_disconnected`, `no_ui`), `osCode` and `osDomain`. `why` and `fix` use macOS wording on a Mac, including the Touch ID settings link.
+- **`isAvailable()` says which biometric:** `biometryType` (`"touch_id"`, `"windows_hello"`, or `"none"` when only the device password works right now) and `biometricsOnly`. The Electron bridge passes `biometryType` to the renderer for button labels.
+- **Option layers** (decision 0022): `createBiometrics({ defaults, platforms, lock, onUnsupportedOption })`, `reason` per platform (`{ default, macos?, windows? }`), `isAvailable({ allowDevicePassword })`, `client.options`, and `registerBiometricsIpc({ rendererOptions, resolveOptions })`.
+- **`isolation: "worker"`:** the native code runs in a `worker_thread`; a binary load that hangs answers `helper_failed` / `start_timeout` instead of stalling the main thread.
+- **Testing:** `createMockBiometrics({ platform: "darwin", next: "user_fallback" })` and the other Touch ID names (`system_cancel`, `lockout`, `no_fingerprints`, `no_password`, `keyboard_not_paired`, `not_interactive`); `client.calls` records each prompt's `allowDevicePassword`.
+- **`self-check`** reports `runtime.osVersion` (e.g. "macOS 27 (Darwin 26.0.0)") and `availability.biometryType`.
+- **`verify-package --platform darwin`** finds the binary inside a packaged `.app`.
+
+### Changed
+
+- `native_load_failed` gains `loadReason: "signature_rejected"` (macOS library validation refused the binary: sign the app so nested code gets your Team ID). `load_blocked` now says "The OS refused…" instead of "Windows refused…".
+- `isAvailable()` can answer `reason: "retries_exhausted"` (macOS, biometrics only, Touch ID locked).
+- `helper_failed` messages say "helper" instead of "helper process", and `details.isolation` is `"worker"` in worker mode.
+- Electron helper: `isTrustedSender(webContents, senderFrame)` gets the sending frame and must return exactly `true`; a throwing `onVerified` fails closed.
+
+### Known limitations of this pre-release
+
+- **macOS is beta:** tested on an Apple silicon MacBook Pro with macOS 27. Intel Macs, desktop Macs with a Touch ID keyboard, signed and notarised apps, the Electron helper process and Mac App Store builds are being verified ([docs/device-testing/macos.md](docs/device-testing/macos.md)).
+- **Windows binaries are still unsigned**; the macOS binary is ad-hoc signed.
+
 ## 0.1.0-beta.1 — 2026-12-07
 
 First published pre-release. `0.1.0-beta.0` was tagged but never reached npm: the release workflow passed the tarballs to `npm publish` without `./`, so npm treated them as GitHub repositories. This version is the same code with that fixed, and every release dry run now runs `npm publish --dry-run` on each tarball.

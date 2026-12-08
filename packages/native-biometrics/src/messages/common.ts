@@ -104,9 +104,14 @@ export const LOAD_MESSAGES: Record<LoadReason, MessageEntry> = {
     fix: "Install the binary for the target CPU before packaging (npm install --os={platform} --cpu={arch}).",
   },
   load_blocked: {
-    message: "Windows refused to load the native binary (access denied).",
-    why: "Usually antivirus or application control quarantined or blocked the file.",
-    fix: "Check the security product's log and allow the file. The binaries are not code-signed yet; ship the unmodified file from npm (compare its SHA-256 with SHA256SUMS in the GitHub release).",
+    message: "The OS refused to load the native binary (access denied).",
+    why: "Usually antivirus or application control quarantined or blocked the file; on macOS, Gatekeeper quarantine.",
+    fix: "Check the security product's log and allow the file (macOS: remove the quarantine attribute, or install from npm instead of a download). The Windows binaries are not code-signed yet; ship the unmodified file from npm (compare its SHA-256 with SHA256SUMS in the GitHub release).",
+  },
+  signature_rejected: {
+    message: "The app's code-signing rules rejected the native binary.",
+    why: "macOS library validation (hardened runtime) only loads code signed with the app's own Team ID; the binary from npm is ad-hoc signed.",
+    fix: "Sign the app so nested code is re-signed with your Team ID (electron-builder and Forge do this when signing is configured). See docs/PACKAGING.md#macos.",
   },
   other: {
     message: "The native binary failed to load.",
@@ -126,18 +131,18 @@ export const UNSUPPORTED_OPTION_MESSAGES: Record<UnsupportedOption, MessageEntry
 
 export const HELPER_MESSAGES: Record<HelperReason, MessageEntry> = {
   start_timeout: {
-    message: "The biometrics helper process did not start within {helperStartupTimeoutMs} ms.",
-    why: "The machine is slow or busy, or antivirus delayed the new process.",
+    message: "The biometrics helper did not start within {helperStartupTimeoutMs} ms.",
+    why: "The machine is slow or busy, or antivirus delayed loading the native binary.",
     fix: "Raise the timeout on slow machines; check antivirus logs.",
   },
   crashed: {
-    message: "The biometrics helper process exited unexpectedly.",
-    why: "The native code or the OS crashed inside the helper; your app was protected by isolation.",
+    message: "The biometrics helper exited unexpectedly.",
+    why: "The native code or the OS failed inside the helper; your app kept running because of isolation.",
     fix: "The next call restarts it (at most 3 restarts per minute, then reload()). If it repeats, send details in a bug report.",
   },
   spawn_failed: {
-    message: "The biometrics helper process could not be started.",
-    why: "The OS or a security policy refused to start the process, or the helper script is missing from the package.",
-    fix: "Check that the app is allowed to start child processes.",
+    message: "The biometrics helper could not be started.",
+    why: "The OS or a security policy refused to start it (a process or a worker thread), or the helper script is missing from the package.",
+    fix: "Check that the app may start child processes or worker threads, and that the package was installed completely.",
   },
 };

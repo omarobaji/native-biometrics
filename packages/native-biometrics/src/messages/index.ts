@@ -1,5 +1,6 @@
 // Messages per platform: the common catalogue plus each platform's overrides.
 import { MESSAGES, type MessageEntry, type SimpleCode } from "./common.js";
+import { DARWIN_MESSAGES } from "./darwin.js";
 import { WIN32_MESSAGES } from "./win32.js";
 
 export {
@@ -10,11 +11,13 @@ export {
   type SimpleCode,
   UNSUPPORTED_OPTION_MESSAGES,
 } from "./common.js";
+export { DARWIN_MESSAGES, TOUCH_ID_SETTINGS_URL } from "./darwin.js";
 
 type Overrides = Partial<Record<SimpleCode, Partial<MessageEntry>>>;
 
 const PLATFORM_OVERRIDES: Partial<Record<string, Overrides>> = {
   win32: WIN32_MESSAGES,
+  darwin: DARWIN_MESSAGES,
 };
 
 /** The message catalogue for `platform` (`process.platform`): common entries, with that platform's overrides merged per field. */

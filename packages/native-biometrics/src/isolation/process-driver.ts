@@ -6,6 +6,7 @@ import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { Worker } from "node:worker_threads";
 import type {
   Driver,
   DriverAvailability,
@@ -106,6 +107,28 @@ export const defaultSpawner: HelperSpawner = (helperPath) => {
   };
 };
 
+/**
+ * Isolation "worker": the helper runs in a `worker_thread` of this process
+ * (decision 0007, feature 0006). Same protocol and watchdog as a process; a
+ * native crash still ends the whole process.
+ */
+export const workerSpawner: HelperSpawner = (helperPath) => {
+  // Kept referenced, like the process helper: a script awaiting verify()
+  // must not exit mid-prompt. client.shutdown() terminates it.
+  const worker = new Worker(helperPath);
+  return {
+    send: (message) => worker.postMessage(message),
+    onMessage: (listener) => worker.on("message", listener),
+    onExit: (listener) => worker.on("exit", (code) => listener(code)),
+    // An uncaught error in the worker ends it: "exit" follows and reports
+    // `crashed`. A failure to start the worker at all arrives here too.
+    onSpawnError: (listener) => worker.on("error", listener),
+    kill: () => {
+      void worker.terminate();
+    },
+  };
+};
+
 type Pending = { resolve: (value: DriverAvailability | DriverVerify | DriverInfo) => void };
 
 export class ProcessDriver implements Driver {
@@ -130,6 +153,15 @@ export class ProcessDriver implements Driver {
     this.#logger = logger;
     this.#spawner = spawner;
     this.#helperPath = helperPath;
+  }
+
+  /** `helper_failed` for this driver's isolation mode ("process" or "worker"). */
+  #helperError(
+    reason: Parameters<typeof helperError>[0],
+    options: Omit<NonNullable<Parameters<typeof helperError>[1]>, "isolation"> = {},
+  ) {
+    const isolation = this.#config.isolation === "worker" ? "worker" : "process";
+    return helperError(reason, { ...options, isolation });
   }
 
   async availability(policy: NativePolicy): Promise<DriverAvailability> {
@@ -192,7 +224,7 @@ export class ProcessDriver implements Driver {
     });
     channel.kill();
     await exited;
-    this.#failAll(helperError("crashed").toJSON());
+    this.#failAll(this.#helperError("crashed").toJSON());
     this.#channel = undefined;
     this.#ready = undefined;
     this.#stopping = false;
@@ -213,7 +245,7 @@ export class ProcessDriver implements Driver {
         this.#channel?.send(message);
       } catch {
         this.#pending.delete(message.id);
-        resolve({ ok: false, failure: helperError("crashed").toJSON() });
+        resolve({ ok: false, failure: this.#helperError("crashed").toJSON() });
       }
     });
   }
@@ -238,7 +270,7 @@ export class ProcessDriver implements Driver {
       // Crash loop: stay failed until reload() creates a new driver.
       return Promise.resolve({
         ok: false,
-        failure: helperError("crashed", {
+        failure: this.#helperError("crashed", {
           details: {
             osMessage: `helper restarted ${MAX_RESTARTS} times within ${RESTART_WINDOW_MS / 1000} s; call reload() to try again`,
           },
@@ -268,7 +300,9 @@ export class ProcessDriver implements Driver {
         this.#logger.error({ event: "helper.spawn_failed", message: String(error) });
         finishStart({
           ok: false,
-          failure: helperError("spawn_failed", { details: { osMessage: String(error) } }).toJSON(),
+          failure: this.#helperError("spawn_failed", {
+            details: { osMessage: String(error) },
+          }).toJSON(),
         });
         return;
       }
@@ -283,7 +317,7 @@ export class ProcessDriver implements Driver {
         // Record the reason before killing: kill() fires the exit handler ("crashed").
         finishStart({
           ok: false,
-          failure: helperError("start_timeout", {
+          failure: this.#helperError("start_timeout", {
             values: { helperStartupTimeoutMs: this.#config.helperStartupTimeoutMs },
             details: { durationMs: Date.now() - startedAt },
           }).toJSON(),
@@ -293,7 +327,7 @@ export class ProcessDriver implements Driver {
 
       channel.onSpawnError((error) => {
         this.#logger.error({ event: "helper.spawn_failed", message: error.message });
-        const failure = helperError("spawn_failed", {
+        const failure = this.#helperError("spawn_failed", {
           details: { osMessage: error.message },
         }).toJSON();
         finishStart({ ok: false, failure });
@@ -322,7 +356,7 @@ export class ProcessDriver implements Driver {
         // quitting); open calls still fail below, but it is not a crash.
         if (code === 0) this.#logger.warn({ event: "helper.exit", code });
         else this.#logger.error({ event: "helper.exit", code });
-        const failure = helperError("crashed", {
+        const failure = this.#helperError("crashed", {
           details: {
             osMessage: `helper exited with code ${code === null ? "null (killed)" : String(code)}`,
           },

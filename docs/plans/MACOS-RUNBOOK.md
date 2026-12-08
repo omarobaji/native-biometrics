@@ -6,9 +6,10 @@ Written 2026-12-08 against `522c9ea` (0.1.0-beta.1 published); reconciled the sa
 
 ## Progress
 
-- **Done:** MAC-001 to MAC-006 (PR #21, `de5d382`, CI 13/13 green on 2026-12-08). Decisions 0022 and 0023, feature 0004 in `local/`.
-- **In progress:** MAC-007 (`spikes/macos/`: `la-probe` and the step-by-step guide; CI workflow `spikes.yml` builds it).
-- **Waiting for the Mac:** MAC-008, MAC-009.
+- **Done:** MAC-001 to MAC-006 (PR #21). MAC-007, MAC-008 first run (PR #22). MAC-010 to MAC-019 (PR #23).
+- **In the single PR for `0.2.0-beta.0` (owner 2026-12-08, amends D-M12):** MAC-020 to MAC-024, MAC-030 to MAC-035, MAC-037 to MAC-048, MAC-050; PLAN Phase 10 worker mode. MAC-049: no change until S4 says the dialog opens behind.
+- **Waiting for the Mac:** device tests `device_*`; MAC-008 rows S1.15, S1.16, S2.2, S4–S6; MAC-009 (S7, S8); S3 (helper process); MAC-051 device matrix after the beta is on npm.
+- **Not started:** focus assist (Phase 10, Windows, needs the owner's Windows machine); MAC-052 (docs and 1.0).
 
 ## How to use this file
 
@@ -28,7 +29,9 @@ Written 2026-12-08 against `522c9ea` (0.1.0-beta.1 published); reconciled the sa
 | **0.3.0-beta.N** | macOS binary and backend (MAC-010 to MAC-029, MAC-037 to MAC-052) | `next` only |
 | **1.0.0** | macOS stable after M7 dogfood; API frozen (PLAN.md 1.0 criteria). No `0.3.0` stable in between. | `latest` |
 
-Rules:
+**Amended 2026-12-08 (owner):** everything (option layers, worker mode, the whole macOS switch-on) goes into one PR and ships as **`0.2.0-beta.0` on `next`**, installed and tested as a whole from npm. `latest` is not touched. Rules 1 and 2 below are superseded for this beta; the 0.2.0 stable release still waits for Phase 10's exit gate (focus assist) and the macOS device matrix decides when macOS leaves beta.
+
+Rules (original):
 1. No macOS package is published before `0.1.0` and `0.2.0` are on `latest`.
 2. **Switch-on tickets** merge to `main` only after `0.2.0` is cut: MAC-023 (darwin loader targets), MAC-037 to MAC-043 (TS macOS surface), MAC-047 (publish the darwin package). Earlier macOS tickets change nothing for Windows users and may merge before; otherwise a `0.2.x` cut from `main` would point Macs at an unpublished package (`binary_not_found` instead of `unsupported_platform`).
 3. Backlog RC2 (edits `hresult.rs`) lands before MAC-003 or after it, and overnight runs pause while MAC-003 is open.

@@ -2,14 +2,14 @@
 # 0022 D-M3) the way a release will, checks it, and loads it on both CPUs.
 # Lets contributors test without a Mac toolchain.
 #
-# Separate from binaries.yml until the darwin package is switched on (MAC-047,
-# after 0.2.0; MACOS-RUNBOOK.md "Release placement"): release.yml calls
-# binaries.yml, and a Mac build must not be able to block a Windows release
-# before macOS ships.
+# Separate from binaries.yml so each can run on its own; release.yml calls
+# both (workflow_call) and packs the artifact uploaded here into
+# @native-biometrics/binding-darwin-universal (MAC-047).
 name: Binaries · macOS
 
 on:
   workflow_dispatch:
+  workflow_call:
   push:
     branches: [main]
   pull_request:
@@ -25,8 +25,10 @@ on:
 # Least privilege: nothing by default; each job asks for what it needs.
 permissions: {}
 
+# github.workflow is the caller's name when called, so a release never shares
+# (and cancels) the group of a push or pull-request run on the same ref.
 concurrency:
-  group: binaries-macos-${{ github.event.pull_request.number || github.ref }}
+  group: binaries-macos-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 env:

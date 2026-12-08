@@ -117,9 +117,7 @@ describe("ProcessDriver", () => {
     expect(result).toMatchObject({ ok: false, code: "helper_failed" });
     if (!result.ok) {
       expect(result.error.details.helperReason).toBe("start_timeout");
-      expect(result.error.message).toBe(
-        "The biometrics helper process did not start within 200 ms.",
-      );
+      expect(result.error.message).toBe("The biometrics helper did not start within 200 ms.");
     }
     expect(helpers[0]?.killed).toBe(true);
   });

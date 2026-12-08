@@ -1,6 +1,6 @@
 # native-biometrics
 
-> **Status: `0.1.0-beta.1` pre-release, Windows only.** Install with `npm install native-biometrics`. Tested on real Windows 11 x64 hardware with a PIN; Windows 10, arm64 devices and fingerprint/face readers are not yet verified ([docs/device-testing/windows.md](docs/device-testing/windows.md)). The binaries are not code-signed yet (see [Code signing policy](#code-signing-policy)). Changes: [CHANGELOG.md](CHANGELOG.md).
+> **Status: pre-release (`next`). Windows, and macOS in beta.** Install with `npm install native-biometrics@next`. Windows: tested on real Windows 11 x64 hardware with a PIN; Windows 10, arm64 devices and fingerprint/face readers are not yet verified ([docs/device-testing/windows.md](docs/device-testing/windows.md)). macOS: Touch ID tested on an Apple silicon MacBook Pro with macOS 27; Intel Macs, Touch ID keyboards and signed apps are being verified ([docs/device-testing/macos.md](docs/device-testing/macos.md)). The Windows binaries are not code-signed yet and the macOS binary is ad-hoc signed (see [Code signing policy](#code-signing-policy)). Changes: [CHANGELOG.md](CHANGELOG.md).
 
 Biometric and device-owner verification for Node.js and Electron apps: **Windows Hello** and **Touch ID** behind one small, typed API.
 
@@ -59,7 +59,7 @@ import { biometrics } from "native-biometrics";
 ipcMain.handle("vault:unlock-with-biometrics", async (event) => {
   const availability = await biometrics.isAvailable();
   if (!availability.available) {
-    // e.g. "not_configured": user never set up a Windows Hello PIN
+    // e.g. "not_configured": no Windows Hello PIN, or no Touch ID fingerprint
     return { method: "password", reason: availability.reason };
   }
 
@@ -81,18 +81,18 @@ More in [`examples/`](examples/).
 
 | Call | Returns | Throws? |
 |---|---|---|
-| `biometrics.isAvailable(options?)` | `{ available: true, platform }` or `{ available: false, reason, error }`. `options.allowDevicePassword` checks another policy | Only for invalid or locked options |
+| `biometrics.isAvailable(options?)` | `{ available: true, platform, biometryType, biometricsOnly }` or `{ available: false, reason, error }`. `biometryType` is `"touch_id"`, `"windows_hello"`, or `"none"` when only the device password works right now; `options.allowDevicePassword` checks another policy | Only for invalid or locked options |
 | `biometrics.verify(options)` | `{ ok: true }` or `{ ok: false, code, error }` | Only for invalid arguments (`invalid_argument`) |
 | `createBiometrics(config)` | A client with its own isolation mode, logger and option layers ([Configuration](#configuration-one-policy-per-app)) | Only for invalid config |
 | `client.options` | The resolved configuration for this platform, frozen; text the user sees shows only as `"<set>"` | — |
-| `client.shutdown()` | Stops the helper process (isolation `"process"`), e.g. before an auto-update | Never |
+| `client.shutdown()` | Stops the helper (isolation `"process"` or `"worker"`), e.g. before an auto-update | Never |
 | `client.reload()` | Retries loading the native binary after a `native_load_failed` | Never |
 | `selfCheck({ client? })` | Diagnostic report: platform, arch, binary path, load result, availability, isolation, resolved options | Never |
-| `native-biometrics/testing` | `createMockBiometrics({ availability, next, delayMs, defaults, platforms, lock, onUnsupportedOption, platform })`: same client logic over a scripted driver, for your app's tests on any OS; `platform` lets a Linux CI check your Windows policy | Only for invalid arguments |
+| `native-biometrics/testing` | `createMockBiometrics({ availability, next, delayMs, defaults, platforms, lock, onUnsupportedOption, platform })`: same client logic over a scripted driver, for your app's tests on any OS; `platform` lets a Linux CI check your Windows or macOS policy and wording. Touch ID answers have their own names (`user_fallback`, `system_cancel`, `lockout`, `no_fingerprints`, …); `client.calls` records each prompt's `allowDevicePassword` | Only for invalid arguments |
 | `native-biometrics/electron` | `registerBiometricsIpc({ client, isTrustedSender, onVerified?, onFailed?, rendererOptions?, resolveOptions? })`, a safe main-process IPC handler. The renderer may pass only `rendererOptions` (default `reason`, `timeoutMs`); `resolveOptions(webContents, frame)` sets options per window. Aborts prompts when their window closes, the system suspends or the screen locks, and shuts the client down when the app quits (also ending prompts the main process started itself). `isWindowReadyForPrompt(win)` tells you whether an automatic prompt will be in front | Only for invalid config |
 | `native-biometrics/electron/preload` | `exposeBiometrics({ key })` → `window[key]` with `isAvailable()`, `verify({ reason?, timeoutMs? })`, `cancel()` | — |
 
-`biometrics` is a default client created with `createBiometrics()`. Types exported: `VerifyResult`, `Availability`, `ResultCode`, `BiometricError`, `BiometricsBridge`, and for configuration `Reason`, `VerifyDefaults`, `PlatformDefaults`, `LockableOption`, `ClientOptions`.
+`biometrics` is a default client created with `createBiometrics()`. Types exported: `VerifyResult`, `Availability`, `BiometryType`, `SubReason`, `ResultCode`, `BiometricError`, `BiometricsBridge`, and for configuration `Reason`, `VerifyDefaults`, `PlatformDefaults`, `LockableOption`, `ClientOptions`.
 
 CLI: `npx native-biometrics self-check` prints the diagnostic report; `npx native-biometrics verify-package --platform win32 --arch arm64 <dir>` checks a packaged app contains the right binary outside the ASAR (see [docs/PACKAGING.md](docs/PACKAGING.md)); `npx native-biometrics verify` shows a real prompt, and `verify --electron` shows it attached to a window of your project's Electron (see [Try it first](#try-it-first)).
 
@@ -104,10 +104,10 @@ CLI: `npx native-biometrics self-check` prints the diagnostic report; `npx nativ
 
 | Option | Default | Meaning |
 |---|---|---|
-| `reason` | required, here or in the client's `defaults` | Short text shown in the OS dialog: a string, or `{ default, macos?, windows? }` for different wording per platform. Each string at most `MAX_REASON_LENGTH` (250) characters, or `invalid_argument` is thrown: Windows never shortens it and a long text grows the dialog past small screens. Translate it. Never put secrets in it. |
-| `window` | none | `BrowserWindow`, native handle `Buffer`, or `bigint` HWND. Owns the dialog on Windows. |
-| `timeoutMs` | none | Stop waiting after this many ms and resolve `timeout`. Windows keeps its dialog open until the user closes it (that answer is ignored), so prefer no timeout. See [docs/ERRORS.md](docs/ERRORS.md#windows-keeps-the-dialog-open). |
-| `signal` | none | `AbortSignal`; aborting resolves `aborted` at once. Same caveat: the Windows dialog may stay until the user closes it. |
+| `reason` | required, here or in the client's `defaults` | Short text shown in the OS dialog: a string, or `{ default, macos?, windows? }` for different wording per platform. Each string at most `MAX_REASON_LENGTH` (250) characters, or `invalid_argument` is thrown: Windows never shortens it and a long text grows the dialog past small screens. macOS shows it as "*YourApp* is trying to *reason*." and adds the period, so write `macos` as a verb phrase without a final period ("unlock your vault"). Translate it. Never put secrets in it. |
+| `window` | none | `BrowserWindow`, native handle `Buffer`, or `bigint` HWND. Owns the dialog on Windows. macOS places the dialog itself, centred on screen; the window is still restored and shown first by the Electron helper. |
+| `timeoutMs` | none | Stop waiting after this many ms and resolve `timeout`. Windows keeps its dialog open until the user closes it (that answer is ignored), so prefer no timeout. See [docs/ERRORS.md](docs/ERRORS.md#windows-keeps-the-dialog-open). macOS closes its dialog. |
+| `signal` | none | `AbortSignal`; aborting resolves `aborted` at once. Same caveat: the Windows dialog may stay until the user closes it; macOS closes it. |
 | `ifWindowHidden` | `"restore"` | `"restore"`, `"fail"` (`window_unavailable`) or `"unowned"`. |
 | `focusAssist` | `false` | Windows only. Opt-in workaround for the dialog opening behind other windows (v0.2; accepted and logged as unavailable until then). |
 | `allowDevicePassword` | `true` | `false` asks for biometrics only. Windows Hello always offers the PIN, so there the client's `onUnsupportedOption` decides: `"fail"` (default) answers `unsupported_platform` without prompting. |
@@ -117,9 +117,9 @@ Client config (`createBiometrics`):
 
 | Option | Default | Meaning |
 |---|---|---|
-| `isolation` | `"none"` | `"none"` or `"process"` (`"worker"` arrives in v0.2 and throws `invalid_argument` until then). See [ARCHITECTURE.md](ARCHITECTURE.md#7-isolation-modes). |
+| `isolation` | `"none"` | `"none"`, `"worker"` (native code in a `worker_thread`: a load that hangs can't stall your main thread) or `"process"` (a helper process: a native crash ends only the helper). See [ARCHITECTURE.md](ARCHITECTURE.md#7-isolation-modes). |
 | `logger` | none | `{ debug, info, warn, error }`. Receives structured events. |
-| `helperStartupTimeoutMs` | `5000` | Isolation `"process"` only: how long the helper may take to start. |
+| `helperStartupTimeoutMs` | `5000` | Isolation `"process"` and `"worker"`: how long the helper may take to start (including loading the binary). |
 | `defaults` | none | Any `verify` option except `window` and `signal`, applied to every call of this client. |
 | `platforms` | none | `{ win32?, darwin?, linux? }`: the same options for one platform, applied after `defaults`. |
 | `lock` | `[]` | Options a call may not change (`reason`, `allowDevicePassword`, `timeoutMs`, `ifWindowHidden`, `focusAssist`): a different value throws `invalid_argument`. |
@@ -158,7 +158,7 @@ There is no `package.json` field or environment variable for these options: bund
 
 ### Logging
 
-The `logger` receives structured events (`{ event: "prompt.end", code, durationMs, ... }`). By default it never receives the `reason` text, user names or file paths; a test (`test/unit/logging.test.ts`) fails if one of the events it exercises gains a field that is not on its list of documented fields. Events: `availability`, `prompt.start`, `prompt.end`, `prompt.unowned`, `prompt.long_reason` (length only), `prompt.late_reply`, `prompt.behind`, `prompt.owner_ignored`, `focus_assist.unavailable`, `option.unsupported` (an option this OS cannot honour, `onUnsupportedOption: "warn"`), `option.ignored` (a macOS-only option on another OS, debug), `helper.ready`, `helper.exit`, `helper.start_timeout`, `helper.spawn_failed`, `helper.bad_message`, `helper.error` (error text from inside the helper), `shutdown`, `reload`. Operating-system error text (`helper.spawn_failed.message`, `error.details.osMessage`) is passed through as the OS gave it.
+The `logger` receives structured events (`{ event: "prompt.end", code, durationMs, ... }`). By default it never receives the `reason` text, user names or file paths; a test (`test/unit/logging.test.ts`) fails if one of the events it exercises gains a field that is not on its list of documented fields. Events: `availability`, `prompt.start`, `prompt.end`, `prompt.unowned`, `prompt.long_reason` (length only), `prompt.late_reply`, `prompt.behind`, `prompt.owner_ignored`, `prompt.system_placed` (macOS, debug: a window was passed and the system placed the dialog), `focus_assist.unavailable`, `option.unsupported` (an option this OS cannot honour, `onUnsupportedOption: "warn"`), `option.ignored` (a macOS-only option on another OS, debug), `helper.ready`, `helper.exit`, `helper.start_timeout`, `helper.spawn_failed`, `helper.bad_message`, `helper.error` (error text from inside the helper), `shutdown`, `reload`. Operating-system error text (`helper.spawn_failed.message`, `error.details.osMessage`) is passed through as the OS gave it.
 
 Without a `logger`, nothing is written. To see the events on stderr while debugging, start the app with `NATIVE_BIOMETRICS_DEBUG=1` (exactly `1`); a `logger` you pass replaces that output.
 
@@ -172,10 +172,28 @@ Each one, with cause, owner and recommended UX: [`docs/ERRORS.md`](docs/ERRORS.m
 
 | | Windows 10/11 | macOS | Linux |
 |---|---|---|---|
-| Consent prompt | v1, Windows Hello | v1, Touch ID / password | later (polkit / fprintd) |
-| Dialog owned by your window | v1, Windows 11 (build 22000+); Windows 10 shows it unowned and logs `prompt.owner_ignored`. The owned dialog is modal, and if your app is in the background Windows opens it behind the active window (logs `prompt.behind`) | system places it | — |
+| Consent prompt | v1, Windows Hello | **beta**, Touch ID or the Mac password (`allowDevicePassword: false`: Touch ID only); macOS 11 or later | later (polkit / fprintd) |
+| Dialog owned by your window | v1, Windows 11 (build 22000+); Windows 10 shows it unowned and logs `prompt.owner_ignored`. The owned dialog is modal, and if your app is in the background Windows opens it behind the active window (logs `prompt.behind`) | system places it, centred on screen; it shows your app's name and icon | — |
+| Timeout / abort closes the dialog | no (the answer is ignored; `prompt_still_open` guards against a second dialog) | yes | — |
 | Secret tied to the biometric | v1.x, TPM-backed key | v1.x, Keychain | later |
-| CPU | x64, arm64, ia32 (32-bit) | x64, arm64 | x64 (later) |
+| CPU | x64, arm64, ia32 (32-bit) | one universal binary: x64 and arm64 | x64 (later) |
+
+### macOS notes
+
+- **Name and icon in the dialog:** macOS shows the name and icon of the app that asks: your Electron app's bundle. A plain Node.js script shows `node` and a generic icon; the package can't change either (LocalAuthentication has no icon option).
+- **Button titles:** `fallbackTitle` and `cancelTitle` (at most 64 characters). `fallbackTitle: ""` hides the password button of a biometrics-only prompt.
+- **What a cancel means:** `error.details.userFallback` is `true` when the user clicked the password button of a biometrics-only prompt (show your password field at once), and `error.details.canceledBy` is `"system"` when the screen locked or the user switched.
+- **Not set up:** `not_configured` with `details.subReason` (`no_fingerprints`, `no_password`); link users to `x-apple.systempreferences:com.apple.Touch-ID-Settings.extension`.
+- **Signed apps:** sign and notarise as usual; your signing tool re-signs the binary with your Team ID. Packaging, universal builds and the hardened runtime: [docs/PACKAGING.md](docs/PACKAGING.md#macos).
+
+```ts
+// Test your app's Touch ID handling on any OS
+import { createMockBiometrics } from "native-biometrics/testing";
+
+const biometrics = createMockBiometrics({ platform: "darwin", next: "user_fallback" });
+const result = await biometrics.verify({ reason: "unlock your vault", allowDevicePassword: false });
+// result.code === "canceled", result.error.details.userFallback === true
+```
 
 ## Documentation
 
@@ -191,16 +209,18 @@ Each one, with cause, owner and recommended UX: [`docs/ERRORS.md`](docs/ERRORS.m
 - [docs/RELEASING.md](docs/RELEASING.md): how a version is built, (signed,) published to npm, and rolled back
 - [docs/MIGRATING-FROM-NODERT.md](docs/MIGRATING-FROM-NODERT.md)
 - [docs/device-testing/windows.md](docs/device-testing/windows.md): manual checks on real Windows Hello hardware
+- [docs/device-testing/macos.md](docs/device-testing/macos.md): manual checks on real Touch ID hardware
+- [docs/platforms/macos.md](docs/platforms/macos.md): how the macOS backend talks to LocalAuthentication
 - [docs/INTEGRATION-TESTING.md](docs/INTEGRATION-TESTING.md): the Test Bench plan, from manual sessions to automated integration tests
 
 ## Code signing policy
 
-**Status:** the `.node` binaries are **not code-signed** yet. The SignPath Foundation open-source program declined the first application (December 2026) because the project is too new to show public adoption; we plan to reapply once it has. This section will then say which release was the first signed one.
+**Status:** the Windows `.node` binaries are **not code-signed** yet. The macOS binary is **ad-hoc signed** (no Developer ID): that is what macOS requires to load it, and apps that sign and notarise re-sign it with their own Team ID ([PACKAGING.md](docs/PACKAGING.md#macos)). The SignPath Foundation open-source program declined the first application (December 2026) because the project is too new to show public adoption; we plan to reapply once it has. This section will then say which release was the first signed one.
 
 Until then, you can check that what you installed is what this repository built:
 
 - **npm provenance:** every package is published from the release workflow with a signed provenance attestation. Run `npm audit signatures` in your project; npmjs.com also shows a provenance badge linking each version to its workflow run.
-- **Checksums:** each [GitHub release](https://github.com/omarobaji/native-biometrics/releases) attaches `SHA256SUMS` for the four npm tarballs, plus a CycloneDX SBOM.
+- **Checksums:** each [GitHub release](https://github.com/omarobaji/native-biometrics/releases) attaches `SHA256SUMS` for the npm tarballs, plus a CycloneDX SBOM.
 
 If the project is accepted later: free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org), under these rules:
 

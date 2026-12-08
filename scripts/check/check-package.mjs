@@ -17,8 +17,11 @@ import { syncPackageDocs } from "../build/sync-package-docs.mjs";
 // Raised 2026-12-08 from 150 kB / 600 kB for the option layers (decision 0022):
 // measured 141 kB packed / 622 kB unpacked, about half of the growth in source maps.
 // Raise again only deliberately, with the measured sizes in this comment.
+// Raised 2026-12-08 to 760 kB unpacked for macOS (darwin messages, mapping,
+// worker isolation): measured 159 kB packed / 703 kB unpacked, of which source
+// maps are 423 kB (60 %). Dropping the maps instead is an open owner decision.
 export const MAX_PACKED_BYTES = 170_000;
-export const MAX_UNPACKED_BYTES = 700_000;
+export const MAX_UNPACKED_BYTES = 760_000;
 
 const formats = ["cjs", "mjs"];
 const dts = ["d.cts", "d.mts"];

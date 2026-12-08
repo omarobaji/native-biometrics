@@ -387,11 +387,6 @@ export function normalizeConfig(config: unknown): NormalizedConfig {
       `"isolation" must be "none", "worker" or "process", got ${describe(isolation)}.`,
     );
   }
-  if (isolation === "worker") {
-    throw invalidArgument(
-      '"isolation: \\"worker\\"" is not available yet (planned for v0.2). Use "none" (default) or "process".',
-    );
-  }
   if (logger !== undefined) {
     const methods = ["debug", "info", "warn", "error"] as const;
     if (!isPlainObjectLike(logger) || methods.some((m) => typeof logger[m] !== "function")) {

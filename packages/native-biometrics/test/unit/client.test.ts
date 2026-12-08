@@ -28,7 +28,9 @@ describe("verify() outcomes", () => {
     await expect(client.verify({ reason: "Unlock", window: fakeWindow() })).resolves.toEqual({
       ok: true,
     });
-    expect(client.calls).toEqual([{ reasonLength: 6, owned: true, ifWindowHidden: "restore" }]);
+    expect(client.calls).toEqual([
+      { reasonLength: 6, owned: true, ifWindowHidden: "restore", allowDevicePassword: true },
+    ]);
   });
 
   const failures: MockOutcome[] = [
@@ -205,7 +207,6 @@ describe("invalid arguments throw synchronously (only they throw)", () => {
 
   it.each([
     ["unknown isolation", { isolation: "thread" }],
-    ["worker isolation (v0.2)", { isolation: "worker" }],
     ["logger without methods", { logger: {} }],
     ["bad helper timeout", { helperStartupTimeoutMs: 0 }],
   ])("createBiometrics: %s", (_name, config) => {

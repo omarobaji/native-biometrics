@@ -6,7 +6,7 @@
  */
 import { type BiometricsClient, createBiometrics } from "./client.js";
 
-export type { Availability, BiometricsClient, VerifyResult } from "./client.js";
+export type { Availability, BiometricsClient, BiometryType, VerifyResult } from "./client.js";
 export { createBiometrics } from "./client.js";
 export type {
   FailureCode,
@@ -18,7 +18,7 @@ export type {
 } from "./codes.js";
 export { RESULT_CODES } from "./codes.js";
 export type { IfWindowHidden } from "./driver.js";
-export type { BiometricErrorDetails, BiometricErrorJSON } from "./errors.js";
+export type { BiometricErrorDetails, BiometricErrorJSON, SubReason } from "./errors.js";
 export { BiometricError } from "./errors.js";
 export type {
   AvailabilityOptions,
