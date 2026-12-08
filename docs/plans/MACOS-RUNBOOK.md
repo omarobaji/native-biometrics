@@ -4,6 +4,12 @@ Companion to [`MACOS.md`](MACOS.md) (the why and the design). This file is the *
 
 Written 2026-12-08 against `522c9ea` (0.1.0-beta.1 published); reconciled the same day with `main` at `601ced8` (overnight hardening, PR #20: `src/verify-package.ts`, `docs/TROUBLESHOOTING.md` with a drift test, `docs/SECURITY-MODEL.md`, README snippet and example typechecks, Electron `senderFrame`, nightly workflow). Decisions: 0022 (macOS platform), 0023 (layout v2); 0024 is reserved by `LINUX.md`.
 
+## Progress
+
+- **Done:** MAC-001 to MAC-006 (PR #21, `de5d382`, CI 13/13 green on 2026-12-08). Decisions 0022 and 0023, feature 0004 in `local/`.
+- **In progress:** MAC-007 (`spikes/macos/`: `la-probe` and the step-by-step guide; CI workflow `spikes.yml` builds it).
+- **Waiting for the Mac:** MAC-008, MAC-009.
+
 ## How to use this file
 
 - One ticket = one branch = one PR, unless the ticket says otherwise. Branch name `mac/<ticket-id>-<slug>`.
@@ -51,17 +57,17 @@ flowchart LR
 
 ## M0 · Decisions, restructure, scaffolding
 
-### MAC-001 · Decision record 0022 (macOS platform)
+### MAC-001 · Decision record 0022 (macOS platform) · done
 - **Files:** `local/decisions/0022-macos-platform.md` (template `local/templates/decision.md`), ARCHITECTURE §13 row.
 - **Content:** D-M1 to D-M10 and D-M12 from `MACOS.md` §Decisions and this file. Amend 0003 (package list), 0011 (scope wording), 0013 (universal package name), 0014 (macOS row: macOS 11.0+, x64 + arm64 via one universal binary).
 - **Check:** each amended record has a "Changelog" line pointing to 0022.
 
-### MAC-002 · Decision record 0023 (repo layout v2) and feature file
+### MAC-002 · Decision record 0023 (repo layout v2) and feature file · done
 - **Files:** `local/decisions/0023-repo-layout-v2.md`, `local/features/0004-macos-touch-id.md`, `PLAN.md` Phase 11 (replace its task list with a link to this runbook).
 - **Check:** PLAN.md Phase 11 links `docs/plans/MACOS.md` and this file.
 - **Also:** PLAN.md §2 M5/M6 rows, Phase 10 (option layers), §23 Q10–Q14, §24 hours; ARCHITECTURE §13 row 0023; this runbook and `MACOS.md` reconciled with `main` at `601ced8`.
 
-### MAC-003 · Moves-only restructure (one PR, no behaviour change)
+### MAC-003 · Moves-only restructure (one PR, no behaviour change) · done
 Run on the owner's machine or after delete permission (git moves delete). Use `git mv` for every row.
 
 | From | To |
@@ -89,20 +95,21 @@ Run on the owner's machine or after delete permission (git moves delete). Use `g
 - **Also update in the same PR:** root `package.json` scripts, package `package.json` scripts, `tsdown.config.ts` entries, `vitest.config.ts` include globs and coverage paths, `.github/workflows/*.yml` script paths (incl. `nightly.yml`), `scripts/check/check-workflows.mjs` expectations, `scripts/check/check-package.mjs` exact file list (dist paths unchanged), import paths in moved files, `CONTRIBUTING.md`, `SETUP.md`, `ARCHITECTURE.md` §3, README links, `docs/RELEASING.md`, `docs/TROUBLESHOOTING.md` and `docs/SECURITY-MODEL.md` links, `docs/overnight/RUNBOOK.md` and `BACKLOG.md` paths, `local/README.md`. `src/verify-package.ts`, `src/cli.ts` and `src/self-check.ts` stay where they are.
 - **Check:** `npm run check` green; `git log --follow` works on a moved file; packed tarball file list identical to `main` (the `check:package` gate proves it); `grep -rn "scripts/check-deps\|src/validate.ts\|windows_hello.rs" --include=*.{md,json,yml,mjs,ts,rs}` returns nothing outside CHANGELOG history.
 
-### MAC-004 · Split the Windows module
+### MAC-004 · Split the Windows module · done
 - `platform/windows/hello.rs` keeps `WindowsAuthenticator`; move the WinRT worker (`run_on_winrt_thread`, `start_winrt_thread`, `Job`) to `winrt_thread.rs`; move `prepare_owner_window`, `owner_has_hello_dialog`, `is_foreground`, `to_hwnd` to `window.rs`. No logic change.
 - **Check:** `cargo test`, `cargo clippy --target x86_64-pc-windows-msvc -D warnings` green; Windows CI job green.
 
-### MAC-005 · Split loader and messages
+### MAC-005 · Split loader and messages · done
 - `src/loader/targets.ts`: `SUPPORTED_TARGETS` and `platformPackageName`/`binaryFileName`; `src/loader/classify.ts`: `classifyLoadError`, `isInsideAsar`; `src/loader/index.ts`: `loadBinding`, `defaultLoaderEnvironment`.
 - `src/messages/common.ts`: today's `MESSAGES`, `LOAD_MESSAGES`, `HELPER_MESSAGES`; `src/messages/win32.ts`: empty override map typed `Partial<Record<SimpleCode, Partial<MessageEntry>>>`; `src/messages/index.ts`: `messagesFor(platform)` merging common + overrides; `fill` unchanged.
 - **Check:** messages drift test unchanged and green; no public export changes (`exports.test.ts`).
 
-### MAC-006 · CI scaffolding for Apple targets (no macOS code yet)
+### MAC-006 · CI scaffolding for Apple targets (no macOS code yet) · done
 - `rust-toolchain.toml` targets add `aarch64-apple-darwin`, `x86_64-apple-darwin`; `deny.toml` `[graph] targets` add both.
 - `ci.yml` rust job: `cargo check --workspace --all-targets --target aarch64-apple-darwin` and the x86_64 one (expected to pass now; no Apple code yet).
 - `ci.yml` msrv job: the same Apple check on 1.88 (`cargo +1.88 check ... --target aarch64-apple-darwin`), for the reason RC11 added the Windows one: macOS-only code is not compiled on Linux. The objc2 crates' `rust-version` must stay ≤ 1.88 (MAC-011 checks it).
 - **Check:** CI green. If the check needs an Apple SDK on Linux once objc2 lands (MAC-011), move it to the macOS job and note it in SETUP.
+- **Result (PR #21):** both Apple `cargo check` steps pass on `ubuntu-latest` without an SDK (no Apple code yet). Note for MAC-011: `objc2` and `block2` refuse non-Apple targets at compile time, so the Linux check covers macOS code only for the Apple triples, which is what these steps run.
 
 ---
 
@@ -110,8 +117,10 @@ Run on the owner's machine or after delete permission (git moves delete). Use `g
 
 ### MAC-007 · Spike harness
 - `spikes/macos/la-probe/` (throwaway crate, not a workspace member): a CLI that runs one scenario per flag: `--availability <policy>`, `--verify <policy> --reason <text>`, `--cancel-after <ms>`, `--titles`. Prints JSON: `{ ok, domain, code, localizedDescription, ms }`. Uses `objc2-local-authentication` exactly as MAC-012 will.
-- `spikes/macos/node-probe.mjs`: loads a debug `.node` (after MAC-020) for S2/S3.
-- **Check:** builds on the Mac with `cargo run`.
+- `spikes/macos/README.md`: Mac setup (build on the Mac, or download the universal binary from the `spikes.yml` workflow) and exact steps for S1, S2, S4–S8 with what to record.
+- `.github/workflows/spikes.yml`: builds both slices on `macos-26`, merges, ad-hoc signs, runs `info` and `availability` (never `verify`), uploads `la-probe-universal`.
+- **Moved:** `node-probe.mjs` and spike S3 (prompt from an Electron `utilityProcess`) need the real binding, so they come with MAC-020. S2.3 in the guide runs the probe as a child of `node` as a first look. S3 only decides D-M7 (docs recommendation), not the core, so M2 is gated by S1 and S2.
+- **Check:** builds on the Mac with `cargo run`, or the `spikes.yml` run is green. Type-checked and clippy-clean (pedantic) on Linux against the real bindings via objc2's GNUstep backend, which is an approximation.
 
 ### MAC-008 · Run spikes S1–S6, record results
 Record every row in `docs/device-testing/macos.md` (new, same table shape as Windows).
@@ -120,7 +129,7 @@ Record every row in `docs/device-testing/macos.md` (new, same table shape as Win
 |---|---|---|
 | S1 codes | For each: cancel; Esc; "Use Password…" (biometrics policy); 3 wrong fingers; 5+ wrong across calls (lockout); remove all fingerprints; close the lid on an external display; reason at 50/100/250 chars; open the Touch ID settings URL candidates | domain, code, description per case; truncation point; working settings URL |
 | S2 CLI | `node node-probe.mjs` from Terminal, iTerm, VS Code terminal; `ssh localhost` then run | dialog shown? app name and icon shown; result code over SSH |
-| S3 helper | `examples/electron-unlock` packaged, `EXAMPLE_ISOLATION=process` | dialog name/icon; focus; result |
+| S3 helper (after MAC-020) | `examples/electron-unlock` packaged, `EXAMPLE_ISOLATION=process` | dialog name/icon; focus; result |
 | S4 focus | Prompt from a timer while another app is frontmost; from a full-screen Space; on a second display | dialog in front? which display? |
 | S5 concurrency | Two probes started within 100 ms | second queued, or first ends with systemCancel? |
 | S6 first call | Log out and in; run availability then verify immediately | errors on first call? |
