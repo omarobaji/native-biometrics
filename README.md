@@ -210,6 +210,7 @@ const result = await biometrics.verify({ reason: "unlock your vault", allowDevic
 - [ARCHITECTURE.md](ARCHITECTURE.md): layers, loading, threading, isolation, error model, security model
 - [SETUP.md](SETUP.md): local development setup, build, test, release
 - [CONTRIBUTING.md](CONTRIBUTING.md): the project rules, including documentation duties
+- [docs/API.md](docs/API.md): the generated API reference (TypeDoc) and how to build it
 - [docs/ERRORS.md](docs/ERRORS.md): the error contract
 - [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md): what each result code usually means in practice
 - [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md): what `verify()` protects and what it does not, threat model

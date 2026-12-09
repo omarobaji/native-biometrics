@@ -18,8 +18,14 @@ export type {
 } from "./codes.js";
 export { RESULT_CODES } from "./codes.js";
 export type { IfWindowHidden } from "./driver.js";
-export type { BiometricErrorDetails, BiometricErrorJSON, SubReason } from "./errors.js";
+export type {
+  BiometricErrorDetails,
+  BiometricErrorInit,
+  BiometricErrorJSON,
+  SubReason,
+} from "./errors.js";
 export { BiometricError } from "./errors.js";
+export type { NativeInfo } from "./native.js";
 export type {
   AvailabilityOptions,
   ClientOptions,

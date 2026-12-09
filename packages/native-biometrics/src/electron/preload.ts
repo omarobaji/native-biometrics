@@ -21,7 +21,7 @@ export interface BiometricsBridge {
   cancel(): Promise<void>;
 }
 
-interface ElectronPreloadLike {
+export interface ElectronPreloadLike {
   contextBridge: { exposeInMainWorld(key: string, api: unknown): void };
   ipcRenderer: { invoke(channel: string, ...args: unknown[]): Promise<unknown> };
 }

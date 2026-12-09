@@ -62,6 +62,18 @@ jobs:
           path: packages/native-biometrics/coverage
           if-no-files-found: ignore
           retention-days: 14
+      # TypeDoc has its own TypeScript 6 in tools/typedoc (it does not support 7 yet).
+      # Warnings fail the build (treatWarningsAsErrors in tools/typedoc/typedoc.json).
+      - name: API reference (TypeDoc, zero warnings)
+        if: matrix.node == 26
+        run: npm run docs:api
+      - name: Upload API reference
+        if: matrix.node == 26
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-reference
+          path: docs/api
+          retention-days: 14
       - name: Workflow permissions (least privilege)
         if: matrix.node == 26
         run: npm run check:workflows

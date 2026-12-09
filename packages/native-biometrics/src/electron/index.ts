@@ -28,7 +28,7 @@ import { CHANNEL_PREFIX, type RendererAvailability, type RendererVerifyResult } 
 export type { RendererAvailability, RendererVerifyResult } from "./shared.js";
 
 // Minimal structural types, so this file compiles without Electron's typings.
-interface WebContentsLike {
+export interface WebContentsLike {
   id: number;
   once(event: "destroyed", listener: () => void): void;
 }
@@ -37,11 +37,11 @@ export interface SenderFrameLike {
   url: string;
   parent: SenderFrameLike | null;
 }
-interface IpcMainInvokeEventLike {
+export interface IpcMainInvokeEventLike {
   sender: WebContentsLike;
   senderFrame?: SenderFrameLike | null;
 }
-interface BrowserWindowLike {
+export interface BrowserWindowLike {
   isDestroyed(): boolean;
   isMinimized(): boolean;
   isVisible(): boolean;
@@ -50,7 +50,7 @@ interface BrowserWindowLike {
   once(event: "closed", listener: () => void): void;
   getNativeWindowHandle(): Buffer;
 }
-interface ElectronMainLike {
+export interface ElectronMainLike {
   ipcMain: {
     handle(
       channel: string,

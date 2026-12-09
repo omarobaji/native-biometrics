@@ -1,0 +1,16 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "name": "native-biometrics API",
+  "entryPoints": [
+    "../../packages/native-biometrics/src/index.ts",
+    "../../packages/native-biometrics/src/electron/index.ts",
+    "../../packages/native-biometrics/src/electron/preload.ts",
+    "../../packages/native-biometrics/src/testing.ts"
+  ],
+  "tsconfig": "../../packages/native-biometrics/tsconfig.json",
+  "out": "../../docs/api",
+  "treatWarningsAsErrors": true,
+  "validation": { "notExported": true, "invalidLink": true, "notDocumented": false },
+  "readme": "none",
+  "gitRevision": "main"
+}
