@@ -141,6 +141,25 @@ describe("loadBinding", () => {
     expect(loaded).toBe(false);
   });
 
+  it("a binary resolved through app.asar but unpacked on disk loads from app.asar.unpacked", () => {
+    const resolved =
+      "C:/App/resources/app.asar/node_modules/@native-biometrics/binding-win32-x64-msvc/x.node";
+    const unpacked = resolved.replace("app.asar", "app.asar.unpacked");
+    const loadedFrom: string[] = [];
+    const result = loadBinding(
+      env({
+        resolve: () => resolved,
+        exists: (p) => p === unpacked,
+        load: (p) => {
+          loadedFrom.push(p);
+          return goodBinding;
+        },
+      }),
+    );
+    expect(result.ok).toBe(true);
+    expect(loadedFrom).toEqual([unpacked]);
+  });
+
   it("app.asar.unpacked is fine", () => {
     expect(isInsideAsar("C:/App/resources/app.asar.unpacked/node_modules/x.node")).toBe(false);
     expect(

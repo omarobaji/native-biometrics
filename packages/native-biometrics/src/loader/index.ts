@@ -93,6 +93,12 @@ export function loadBinding(env: LoaderEnvironment = defaultLoaderEnvironment())
   }
 
   // 4. Pre-checks: Windows and macOS cannot load a library from inside app.asar.
+  // Electron's require.resolve reports the app.asar path even when the file was unpacked, so
+  // look for the real file in app.asar.unpacked before calling it packed inside the archive.
+  if (isInsideAsar(path)) {
+    const unpacked = path.replace(/app\.asar(?=[\\/])/, "app.asar.unpacked");
+    if (unpacked !== path && env.exists(unpacked)) path = unpacked;
+  }
   if (isInsideAsar(path)) {
     return {
       ok: false,
