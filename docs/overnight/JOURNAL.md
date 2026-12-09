@@ -213,3 +213,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Gaps (DOC7): 54 of 88 scenario IDs are named by no test, recorded as `untraced`: P2 P4 L2 C1-C5 R1 R3 R4 A1-A6 U1-U4 W1 W4 W5 W10 W11 I1-I4 D1 D3-D11 D13 D18-D20 X1-X3 X5-X8 X11 O2 O5. Many are probably covered by tests that never cite the ID; naming them is cheap follow-up work. Run `node scripts/check/check-scenarios.mjs --report`.
 - Needs owner: no. Note: local `biome ci .` reports two `useTemplate` infos-as-errors in check-workflows.test.mjs while CI is green; not touched.
 - Next: DOC5, then the open owner/device items
+
+## 2026-12-09 (UTC) · run 27
+- Tasks: DOC5 ✅ (f068119). Stopped after one task. `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #27 open.
+- CI: green on f068119 for TypeScript Node 22/24/26 (docs step runs on 26), Rust, MSRV, deny, audit, macOS, Windows; Fixtures and CodeQL · rust still running when written.
+- Changed: `npm run docs:api` builds the TypeDoc reference into git-ignored `docs/api/`; CI uploads it as artifact `api-reference` and fails on any warning. TypeDoc 0.28 supports TypeScript only up to 6.0 (repo uses 7), so `tools/typedoc` has its own package.json/lockfile pinning TypeScript 6. Seven types used in public signatures are now exported as types (WebContentsLike, ElectronMainLike, BrowserWindowLike, IpcMainInvokeEventLike, ElectronPreloadLike, BiometricErrorInit, NativeInfo). README links docs/API.md.
+- Needs owner: glance at the added type exports (small public API surface growth) and the second TypeScript version in tools/typedoc (`npm audit` there reports 2 moderate advisories in typedoc's minimatch, dev tool only, not covered by the CI audit job).
+- Next: the open owner/device items; no unchecked agent-doable task is left except partial ones (RC2, RC11, RE5, SG1) and P2 items (PL1-PL6, EX1-EX3, DOC9, CI1).
