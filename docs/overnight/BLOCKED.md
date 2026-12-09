@@ -11,11 +11,3 @@ Format is in [RUNBOOK.md](RUNBOOK.md).
 
 ### B-7 · Owner decisions waiting (not blocking runs) · 2026-12-07
 - RC10: whether to act on the orphaned-dialog finding depends on M18.
-- Glance in review: the three runtime fixes from TS5 (sub-millisecond timeouts now throw `invalid_argument`; `spawn_failed` instead of `unknown`; retry after a spawn failure) and PK1 (README copied into the tarball at pack time).
-
-### B-8 · DOC3 needs a pinned lychee action SHA · 2026-12-08
-- What I tried: planned the link-check job; check-workflows enforces full-SHA pins (SC1).
-- What failed: finding the SHA means reading `lycheeverse/lychee-action`, outside this session's repository scope.
-- What I need from the owner: the commit SHA and version of `lycheeverse/lychee-action` to pin.
-- Resolved 2026-12-08 (owner): `e7477775783ea5526144ba13e8db5eec57747ce8` = v2.9.0 (latest release; lightweight tag, points at the commit). Recorded on DOC3.
-

@@ -96,10 +96,23 @@ and on demand).
 - [ ] `npm run check` passes (lint, types, Rust clippy, tests).
 - [ ] If you change what gets published (`files`, `exports`, build outputs): `npm run build:ts && npm run check:package` passes. It lints the package (publint), checks type resolution (are-the-types-wrong) and asserts the exact tarball file list and size budget in `scripts/check/check-package.mjs`; a new output file needs a deliberate edit to `EXPECTED_FILES` there.
 - [ ] If you change the README's TypeScript examples or the public API: `npm run build:ts && npm run check:readme` passes. It extracts every `ts` block from the README and typechecks it against the built package (`electron` and the app's `vault` are small stubs in `scripts/check/check-readme-snippets.mjs`). Mark a block that is deliberately not compilable with `<!-- snippet: skip -->` on the line above its fence.
+- [ ] If you change packaging, the loader's asar handling or `docs/PACKAGING.md`: the `Fixtures` workflow (`.github/workflows/fixtures.yml`, Windows only) packages three tiny apps with electron-builder and Electron Forge and runs them with the mock binding. Locally on Windows x64: `npm run build:mock-native && npm run build:ts && npm ci --prefix fixtures/packaged --ignore-scripts && npm run test:fixtures`.
+- [ ] If you add a scenario to `design/SCENARIOS.md`: it also gets a row in PLAN.md §21 and a test that names its ID (or an entry in `design/scenario-status.json` as `manual`, `future` or, for a known gap, `untraced`). `npm run check:scenarios` enforces it; `node scripts/check/check-scenarios.mjs --report` lists the gaps.
+- [ ] If you change the supported Node versions: `SUPPORT.md`, the CI matrix and `engines.node` agree (`npm run check:support`).
 - [ ] If you add or change anything in `examples/`: `npm run build:ts && npm run check:examples` passes. It typechecks the plain Node examples (listed in `examples/tsconfig.plain.json`) and, for each example with its own `package.json`, runs `npm ci --ignore-scripts`, `typecheck` and `build` against the built package. A new example folder must be one or the other, have a README, and every `npm start` / `npm run <script>` its README mentions must exist.
 - [ ] On Windows changes: `dumpbin /dependents <file>.node | node scripts/check/check-pe.mjs -` shows no `vcruntime*`, `msvcp*` or `vccorlib*` (CI runs it in `binaries.yml`).
 - [ ] Docs updated in the same PR.
 - [ ] Examples still run.
+
+### Changesets and the changelog
+
+A pull request that changes the published package adds a changeset (`npm run changeset`, pick the bump, write one or two sentences for app developers; see `.changeset/README.md`). `npx changeset status` lists the pending bumps and works without any setup.
+
+What the changesets do and do not do here:
+
+- The pending `.changeset/*.md` files are the raw material for the release notes. The owner copies them into the root `CHANGELOG.md` (Keep a Changelog format) in the release PR.
+- Versions are **not** set by `changeset version`. The main package and the four binding packages share one version, and `node scripts/build/set-version.mjs <version>` moves all of them plus `Cargo.toml` and `Cargo.lock` together ([docs/RELEASING.md](docs/RELEASING.md)). Running `changeset version` would bump only `packages/native-biometrics/package.json`, delete the changeset files and write a second `CHANGELOG.md` under `packages/native-biometrics/`. Do not run it in the release PR.
+- The config (`.changeset/config.json`) is valid for this layout: the private root is not a workspace package, `packages/native-biometrics` is the only package changesets sees.
 
 Releases are cut by an owner with the release workflow; the steps, the one-time setup and the rollback procedure are in [docs/RELEASING.md](docs/RELEASING.md).
 

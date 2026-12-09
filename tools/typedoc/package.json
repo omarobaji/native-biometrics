@@ -1,0 +1,15 @@
+{
+  "name": "native-biometrics-typedoc",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Isolated TypeDoc toolchain. TypeDoc does not support TypeScript 7 yet, so it pins its own TypeScript 6 here and never touches the published package.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "typedoc"
+  },
+  "devDependencies": {
+    "typedoc": "0.28.20",
+    "typescript": "6.0.3"
+  }
+}

@@ -177,3 +177,67 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: `npm run check:examples` (CI, Node 26) typechecks and builds all four examples against the built package; `electron-isolation` became a real package with a lockfile; the check caught two stale examples (`handling-every-result` handled the never-returned `invalid_argument` and missed `prompt_still_open`; `electron-isolation` left the updater promise floating), both fixed. New `nightly.yml`: newest Node and Electron beta types, both non-blocking, no issues opened.
 - Needs owner: no. Nightly cannot run until it is on main (scheduled workflows only run from the default branch); glance at its first run after merge. DOC3 still waits for B-8.
 - Next: remaining open items are owner/device/partial; DOC4-adjacent doable ones are DOC5, DOC6, DOC7, CI2
+
+## 2026-12-09 (UTC) · run 23
+- Tasks: DV1 ✅ (91fe2ca). EL1 not started: it needs two packager fixtures (electron-builder, Electron Forge) built and run on windows-latest, which cannot be iterated inside this run's budget; left first in the queue. Branch was behind main (macOS work) and was merged with `origin/main` (clean); the earlier PR was merged, so draft PR #27 was opened.
+- CI: green on 91fe2ca (all checks except CodeQL · rust, still running when this was written).
+- Changed: new "Report a device test" issue form; README "Tested on" table (owner's Lenovo 83JC, Windows 11, x64, PIN row from the run log) linked from the status line; a test checks the form's structure and the README table.
+- Needs owner: no. Note: `add_repo` was not available in this session, but the existing clone could push, so access was fine. The form adds a `device-report` label that does not exist yet (GitHub creates it on first use, or create it in settings).
+- Next: EL1, then DOC5, DOC6, DOC7
+
+
+## 2026-12-09 (UTC) · run 23 (addendum)
+- Tasks: cargo-audit red on d763dc7 fixed in 7935665: `serde_core` and `serde_derive` 1.0.229 were yanked on crates.io, so `cargo audit --deny warnings` failed (not caused by this PR's diff; main's lockfile has the same pins). Lockfile-only bump to 1.0.230; core tests and clippy pass on stable.
+- CI: pending on 7935665. "Fixtures · packaged Electron apps (Windows)" is red on d763dc7 (EL1, pushed by a second session on this branch, session id differs from this run's); I did not touch it, that session owns it.
+- Needs owner: no. Two sessions wrote to this branch the same night; check EL1 state in review.
+- Next: EL1 (red on d763dc7), then DOC5, DOC6, DOC7
+
+## 2026-12-09 (UTC) · run 24
+- Tasks: EL1 ⚠ blocked after 3 CI attempts, reverted (see BLOCKED.md). RC2 not started: its remaining Check cannot be met (RC2b closed by the owner, no named HRESULT codes). `add_repo` was not available again; the existing clone pushed fine. Branch already contained main; draft PR #27 open.
+- CI: green on 0a0892c before my work; the three EL1 commits were red on `Fixtures · packaged Electron apps (Windows)` (a new job), everything else green; `cargo-audit` was red on yanked serde crates and fixed by 7935665 (another session). After the revert commits the branch has the same content as before EL1.
+- Changed: nothing user-visible. Learned (in BLOCKED.md): the electron-builder fixture runs end to end; the negative case reports `native_load_failed` + `loadReason: binary_in_asar`; `asarUnpack` needs `**/*.node`; Forge writes no exe on Node 26.
+- Needs owner: no.
+- Next: EL1 again (fresh budget, start from the findings), then DOC5, DOC6, DOC7
+
+## 2026-12-09 (UTC) · run 25
+- Tasks: EL1 ✅ (1cb5a43, loader fix 1a932d1). Stopped after one task. `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #27 open.
+- CI: green on 1a932d1 (all 17 checks, including the new Fixtures job).
+- Changed: loader fix, user-visible: in Electron `require.resolve` reports the `app.asar` path even for an unpacked binary, so a correctly unpacked app was answered `native_load_failed`/`binary_in_asar`. The loader now looks in `app.asar.unpacked` first (new unit test). Fixtures: electron-builder (`asarUnpack: **/*.node`), Forge (auto-unpack-natives) and a negative Forge fixture run the packaged exe with the mock binary; CI runs them on Node 24 (Forge wrote no exe on Node 26).
+- Needs owner: glance at the loader change. docs/PACKAGING.md advises `**/node_modules/@native-biometrics/**/*.node`; only `**/*.node` was verified on CI, the narrower glob is untested.
+- Next: DOC5, DOC6, DOC7
+
+## 2026-12-09 (UTC) · run 26
+- Tasks: DOC6 ✅ (3e13ac4, lint fix in 4f54c5c), DOC7 ✅ (4f54c5c). Stopped after two; DOC5 (TypeDoc, a new dependency) left for the next run. `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #27 open.
+- CI: green on 4f54c5c (all checks; CodeQL · rust still running when written).
+- Changed: new SUPPORT.md (supported Node/Electron/Windows/macOS, fix policy for 0.x, how to file a useful issue), linked from README and SECURITY.md; `check:support` fails if its Node row differs from the CI matrix or `engines.node`. `check:scenarios` fails if a scenario ID in design/SCENARIOS.md is missing from PLAN §21 or has no test file naming it, unless listed in `design/scenario-status.json`. PLAN §21 gained the missing O1-O6 row.
+- Gaps (DOC7): 54 of 88 scenario IDs are named by no test, recorded as `untraced`: P2 P4 L2 C1-C5 R1 R3 R4 A1-A6 U1-U4 W1 W4 W5 W10 W11 I1-I4 D1 D3-D11 D13 D18-D20 X1-X3 X5-X8 X11 O2 O5. Many are probably covered by tests that never cite the ID; naming them is cheap follow-up work. Run `node scripts/check/check-scenarios.mjs --report`.
+- Needs owner: no. Note: local `biome ci .` reports two `useTemplate` infos-as-errors in check-workflows.test.mjs while CI is green; not touched.
+- Next: DOC5, then the open owner/device items
+
+## 2026-12-09 (UTC) · run 27
+- Tasks: DOC5 ✅ (f068119). Stopped after one task. `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #27 open.
+- CI: green on f068119 for TypeScript Node 22/24/26 (docs step runs on 26), Rust, MSRV, deny, audit, macOS, Windows; Fixtures and CodeQL · rust still running when written.
+- Changed: `npm run docs:api` builds the TypeDoc reference into git-ignored `docs/api/`; CI uploads it as artifact `api-reference` and fails on any warning. TypeDoc 0.28 supports TypeScript only up to 6.0 (repo uses 7), so `tools/typedoc` has its own package.json/lockfile pinning TypeScript 6. Seven types used in public signatures are now exported as types (WebContentsLike, ElectronMainLike, BrowserWindowLike, IpcMainInvokeEventLike, ElectronPreloadLike, BiometricErrorInit, NativeInfo). README links docs/API.md.
+- Needs owner: glance at the added type exports (small public API surface growth) and the second TypeScript version in tools/typedoc (`npm audit` there reports 2 moderate advisories in typedoc's minimatch, dev tool only, not covered by the CI audit job).
+- Next: the open owner/device items; no unchecked agent-doable task is left except partial ones (RC2, RC11, RE5, SG1) and P2 items (PL1-PL6, EX1-EX3, DOC9, CI1).
+
+## 2026-12-09 (UTC) · run 28
+- Tasks: RE6 ✅ (c1ef5cf), PL5 ✅ (802ba56). `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #27 open; CI was green on becf722 at the start.
+- CI: first push c1ef5cf red (macOS and Windows checkout, case collision); fixed in 802ba56, all 17 checks green.
+- Changed: CONTRIBUTING.md "Changesets and the changelog" section (changesets feed the hand-written root CHANGELOG; `changeset version` must not be run in the release PR, shown by trying it in a copy). Bug form no longer says self-check does not exist; device-report-form test covers the bug form and the existing `pull_request_template.md`. Lesson: a first attempt added `PULL_REQUEST_TEMPLATE.md`, which collided by case with the existing lowercase file and failed the Windows and macOS checkout; removed.
+- Needs owner: no (glance: changesets are not used to set versions, by design of set-version.mjs).
+- Next: only partial or P2 items remain (RC2/RC11/RE5/SG1, PL1-PL4, PL6, EX1-EX3, DOC9, CI1, CI2).
+
+## 2026-12-09 (UTC) · run 29
+- Tasks: DOC3 ✅ (e546bbc, 3 attempts), EL2 ✅ (3859697, 2 attempts). `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #27 open; CI was green on 17e55e8 at the start.
+- CI: green on 3859697 (all checks, including the new `links` job and the three Electron matrix jobs).
+- Changed: new CI job checking links and anchors in all Markdown (lychee v0.22.0, config in lychee.toml); one stale CHANGELOG link and three dead external links fixed. New Fixtures matrix: electron-builder packaged app runs on Electron 43, 44 and 45; SUPPORT.md Electron row updated.
+- Needs owner: glance at the lychee host exclusions (npmjs.com, libraries.io, core.trac.wordpress.org: 403 to bots); lychee is pinned to v0.22.0 on purpose.
+- Next: only partial or P2 items remain (RC2/RC11/RE5/SG1, PL1-PL4, PL6, EX1-EX3, DOC9, CI1, CI2).
+
+### Owner review 2026-12-09
+- Added `.changeset/loader-asar-unpacked.md` (loader fix from EL1, newly exported types).
+- SUPPORT.md: older Electron versions are not blocked, but untested and not fixed.
+- B-8 removed from BLOCKED.md (resolved 2026-12-08, recorded on DOC3).
+- TS5 runtime fixes reviewed by the owner (eb41c3f): accepted as they are.
+- PK1 follow-up: the README copied into the package kept repo-root relative links, which npm resolves under `repository.directory` (packages/native-biometrics) and so break on the npm page. `sync-package-docs.mjs` now rewrites them to `https://github.com/omarobaji/native-biometrics/blob/main/...`, with tests. B-7 now holds only RC10.
