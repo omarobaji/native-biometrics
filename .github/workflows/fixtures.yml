@@ -92,7 +92,7 @@ jobs:
         with:
           node-version: 24
       - name: Package with electron-builder and run the packaged app
-        run: node scripts/fixtures/run-fixtures.mjs builder
+        run: npm run test:fixtures -- builder
       - name: Upload fixture reports on failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
