@@ -191,3 +191,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - CI: pending on 7935665. "Fixtures · packaged Electron apps (Windows)" is red on d763dc7 (EL1, pushed by a second session on this branch, session id differs from this run's); I did not touch it, that session owns it.
 - Needs owner: no. Two sessions wrote to this branch the same night; check EL1 state in review.
 - Next: EL1 (red on d763dc7), then DOC5, DOC6, DOC7
+
+## 2026-12-09 (UTC) · run 24
+- Tasks: EL1 ⚠ blocked after 3 CI attempts, reverted (see BLOCKED.md). RC2 not started: its remaining Check cannot be met (RC2b closed by the owner, no named HRESULT codes). `add_repo` was not available again; the existing clone pushed fine. Branch already contained main; draft PR #27 open.
+- CI: green on 0a0892c before my work; the three EL1 commits were red on `Fixtures · packaged Electron apps (Windows)` (a new job), everything else green; `cargo-audit` was red on yanked serde crates and fixed by 7935665 (another session). After the revert commits the branch has the same content as before EL1.
+- Changed: nothing user-visible. Learned (in BLOCKED.md): the electron-builder fixture runs end to end; the negative case reports `native_load_failed` + `loadReason: binary_in_asar`; `asarUnpack` needs `**/*.node`; Forge writes no exe on Node 26.
+- Needs owner: no.
+- Next: EL1 again (fresh budget, start from the findings), then DOC5, DOC6, DOC7
