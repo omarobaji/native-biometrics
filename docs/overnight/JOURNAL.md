@@ -227,3 +227,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: CONTRIBUTING.md "Changesets and the changelog" section (changesets feed the hand-written root CHANGELOG; `changeset version` must not be run in the release PR, shown by trying it in a copy). Bug form no longer says self-check does not exist; device-report-form test covers the bug form and the existing `pull_request_template.md`. Lesson: a first attempt added `PULL_REQUEST_TEMPLATE.md`, which collided by case with the existing lowercase file and failed the Windows and macOS checkout; removed.
 - Needs owner: no (glance: changesets are not used to set versions, by design of set-version.mjs).
 - Next: only partial or P2 items remain (RC2/RC11/RE5/SG1, PL1-PL4, PL6, EX1-EX3, DOC9, CI1, CI2).
+
+## 2026-12-09 (UTC) · run 29
+- Tasks: DOC3 ✅ (e546bbc, 3 attempts), EL2 ✅ (3859697, 2 attempts). `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #27 open; CI was green on 17e55e8 at the start.
+- CI: green on 3859697 (all checks, including the new `links` job and the three Electron matrix jobs).
+- Changed: new CI job checking links and anchors in all Markdown (lychee v0.22.0, config in lychee.toml); one stale CHANGELOG link and three dead external links fixed. New Fixtures matrix: electron-builder packaged app runs on Electron 43, 44 and 45; SUPPORT.md Electron row updated.
+- Needs owner: glance at the lychee host exclusions (npmjs.com, libraries.io, core.trac.wordpress.org: 403 to bots); lychee is pinned to v0.22.0 on purpose.
+- Next: only partial or P2 items remain (RC2/RC11/RE5/SG1, PL1-PL4, PL6, EX1-EX3, DOC9, CI1, CI2).
