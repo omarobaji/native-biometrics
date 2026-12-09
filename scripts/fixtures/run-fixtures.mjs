@@ -107,7 +107,11 @@ function stageApp(name, tarballs) {
   rmSync(join(work, name), { recursive: true, force: true });
   mkdirSync(app, { recursive: true });
   copyFileSync(join(root, "scripts", "fixtures", "app-main.cjs"), join(app, "main.cjs"));
-  const electron = readJson(join(tools, "node_modules", "electron", "package.json")).version;
+  // EL2: the version matrix sets FIXTURE_ELECTRON (for example "44.x"); otherwise the version the
+  // tools folder pins is used. Only electron's version is read at install time, see below.
+  const electron =
+    process.env.FIXTURE_ELECTRON ||
+    readJson(join(tools, "node_modules", "electron", "package.json")).version;
   writeFileSync(
     join(app, "package.json"),
     JSON.stringify(

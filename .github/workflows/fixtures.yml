@@ -56,3 +56,47 @@ jobs:
           name: fixture-reports
           path: fixtures/.work/**/self-check.json
           if-no-files-found: ignore
+
+  # EL2: the same packaged-app smoke test (electron-builder with asarUnpack) against the current
+  # Electron major and the two before it. Majors follow SUPPORT.md; when Electron 46 ships, move
+  # the list forward and update the Electron row there.
+  electron-matrix:
+    name: Fixtures · Electron ${{ matrix.electron }} (Windows)
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        electron: ["43.x", "44.x", "45.x"]
+    env:
+      FIXTURE_ELECTRON: ${{ matrix.electron }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install npm 11 (the root lockfile needs it)
+        run: npm install --global npm@11
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: npm ci
+      - name: Install the packagers (electron-builder)
+        run: npm ci --ignore-scripts --no-audit --no-fund --prefix fixtures/packaged
+      - name: Build the mock binding and the package
+        run: npm run build:mock-native && npm run build:ts
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Package with electron-builder and run the packaged app
+        run: node scripts/fixtures/run-fixtures.mjs builder
+      - name: Upload fixture reports on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fixture-reports-electron-${{ matrix.electron }}
+          path: fixtures/.work/**/self-check.json
+          if-no-files-found: ignore
