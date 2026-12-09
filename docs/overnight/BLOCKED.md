@@ -11,4 +11,3 @@ Format is in [RUNBOOK.md](RUNBOOK.md).
 
 ### B-7 · Owner decisions waiting (not blocking runs) · 2026-12-07
 - RC10: whether to act on the orphaned-dialog finding depends on M18.
-- Glance in review: the three runtime fixes from TS5 (sub-millisecond timeouts now throw `invalid_argument`; `spawn_failed` instead of `unknown`; retry after a spawn failure) and PK1 (README copied into the tarball at pack time).

@@ -239,3 +239,5 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Added `.changeset/loader-asar-unpacked.md` (loader fix from EL1, newly exported types).
 - SUPPORT.md: older Electron versions are not blocked, but untested and not fixed.
 - B-8 removed from BLOCKED.md (resolved 2026-12-08, recorded on DOC3).
+- TS5 runtime fixes reviewed by the owner (eb41c3f): accepted as they are.
+- PK1 follow-up: the README copied into the package kept repo-root relative links, which npm resolves under `repository.directory` (packages/native-biometrics) and so break on the npm page. `sync-package-docs.mjs` now rewrites them to `https://github.com/omarobaji/native-biometrics/blob/main/...`, with tests. B-7 now holds only RC10.
