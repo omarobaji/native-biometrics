@@ -205,3 +205,11 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: loader fix, user-visible: in Electron `require.resolve` reports the `app.asar` path even for an unpacked binary, so a correctly unpacked app was answered `native_load_failed`/`binary_in_asar`. The loader now looks in `app.asar.unpacked` first (new unit test). Fixtures: electron-builder (`asarUnpack: **/*.node`), Forge (auto-unpack-natives) and a negative Forge fixture run the packaged exe with the mock binary; CI runs them on Node 24 (Forge wrote no exe on Node 26).
 - Needs owner: glance at the loader change. docs/PACKAGING.md advises `**/node_modules/@native-biometrics/**/*.node`; only `**/*.node` was verified on CI, the narrower glob is untested.
 - Next: DOC5, DOC6, DOC7
+
+## 2026-12-09 (UTC) · run 26
+- Tasks: DOC6 ✅ (3e13ac4, lint fix in 4f54c5c), DOC7 ✅ (4f54c5c). Stopped after two; DOC5 (TypeDoc, a new dependency) left for the next run. `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #27 open.
+- CI: green on 4f54c5c (all checks; CodeQL · rust still running when written).
+- Changed: new SUPPORT.md (supported Node/Electron/Windows/macOS, fix policy for 0.x, how to file a useful issue), linked from README and SECURITY.md; `check:support` fails if its Node row differs from the CI matrix or `engines.node`. `check:scenarios` fails if a scenario ID in design/SCENARIOS.md is missing from PLAN §21 or has no test file naming it, unless listed in `design/scenario-status.json`. PLAN §21 gained the missing O1-O6 row.
+- Gaps (DOC7): 54 of 88 scenario IDs are named by no test, recorded as `untraced`: P2 P4 L2 C1-C5 R1 R3 R4 A1-A6 U1-U4 W1 W4 W5 W10 W11 I1-I4 D1 D3-D11 D13 D18-D20 X1-X3 X5-X8 X11 O2 O5. Many are probably covered by tests that never cite the ID; naming them is cheap follow-up work. Run `node scripts/check/check-scenarios.mjs --report`.
+- Needs owner: no. Note: local `biome ci .` reports two `useTemplate` infos-as-errors in check-workflows.test.mjs while CI is green; not touched.
+- Next: DOC5, then the open owner/device items
