@@ -42,3 +42,16 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: "deps(actions)"
+
+  # Packagers used by the packaged-app fixtures (EL1); they only run in CI.
+  - package-ecosystem: npm
+    directory: /fixtures/packaged
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 2
+    groups:
+      fixtures:
+        patterns: ["*"]
+    commit-message:
+      prefix: "deps(fixtures)"

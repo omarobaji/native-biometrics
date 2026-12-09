@@ -32,3 +32,6 @@ Thumbs.db
 
 # Mock test binding (npm run build:mock-native)
 packages/native-biometrics/test/.native/
+
+# Packaged-app fixture work files (scripts/fixtures/run-fixtures.mjs)
+fixtures/packaged/.work/
