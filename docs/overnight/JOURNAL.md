@@ -185,3 +185,9 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Needs owner: no. Note: `add_repo` was not available in this session, but the existing clone could push, so access was fine. The form adds a `device-report` label that does not exist yet (GitHub creates it on first use, or create it in settings).
 - Next: EL1, then DOC5, DOC6, DOC7
 
+
+## 2026-12-09 (UTC) · run 23 (addendum)
+- Tasks: cargo-audit red on d763dc7 fixed in 7935665: `serde_core` and `serde_derive` 1.0.229 were yanked on crates.io, so `cargo audit --deny warnings` failed (not caused by this PR's diff; main's lockfile has the same pins). Lockfile-only bump to 1.0.230; core tests and clippy pass on stable.
+- CI: pending on 7935665. "Fixtures · packaged Electron apps (Windows)" is red on d763dc7 (EL1, pushed by a second session on this branch, session id differs from this run's); I did not touch it, that session owns it.
+- Needs owner: no. Two sessions wrote to this branch the same night; check EL1 state in review.
+- Next: EL1 (red on d763dc7), then DOC5, DOC6, DOC7
