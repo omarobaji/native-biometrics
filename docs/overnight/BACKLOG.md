@@ -115,7 +115,7 @@ These come before P0. Each keeps its original priority tag and Check.
 - [ ] PL2 · `cargo-fuzz` target for the HRESULT mapper and TS validator parity. · Check: 60-second fuzz run in CI, non-blocking.
 - [ ] PL3 · Reproducible-build check: build x64 release twice on CI and compare hashes (expect differences from timestamps; document or fix). `ci` · Check: result documented in `docs/PACKAGING.md`.
 - [ ] PL4 · OpenSSF Scorecard workflow and badge. · Check: workflow green; actions to improve the score listed.
-- [x] PL5 (SHA_PLACEHOLDER; bug form already required self-check, its stale "before v0.1" note fixed; PR template added; test extended) · Issue/PR templates audited against CONTRIBUTING; `self-check` output required in bug reports. · Check: templates updated.
+- [x] PL5 (SHA_PLACEHOLDER; bug form already required self-check, its stale "before v0.1" note fixed; an existing PR template was kept (my duplicate collided by case on Windows/macOS and was removed); test extended) · Issue/PR templates audited against CONTRIBUTING; `self-check` output required in bug reports. · Check: templates updated.
 - [ ] PL6 · Benchmarks (call overhead, cold-load time) with a recorded baseline in `docs/PERFORMANCE.md`, measured on CI runner and labelled as such. · Check: script exists; numbers labelled with environment.
 
 ### Adoption (owner-added 2026-12-07, after the beta.1 review)
