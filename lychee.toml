@@ -26,4 +26,9 @@ exclude = [
   '^https?://localhost',
   '^https?://127\.0\.0\.1',
   '^https?://example\.(com|org)',
+  # These sites answer 403 to every automated client (checked 2026-12-09 from CI); the pages
+  # exist in a browser, so they cannot be verified here and are left out rather than failing.
+  '^https?://(www\.)?npmjs\.com/',
+  '^https?://libraries\.io/',
+  '^https?://core\.trac\.wordpress\.org/',
 ]
