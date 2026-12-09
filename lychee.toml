@@ -1,0 +1,29 @@
+# Link checker config (backlog DOC3). Run by the `links` job in .github/workflows/ci.yml,
+# and locally with `lychee --config lychee.toml '**/*.md'`.
+
+# Anchors inside files and between files must exist, not just the files.
+include_fragments = true
+
+# External sites are slow or rate-limit CI runners now and then: retry, and treat
+# "too many requests" as reachable rather than as a broken link.
+max_retries = 3
+retry_wait_time = 5
+timeout = 30
+max_concurrency = 8
+accept = ["200..=299", "429"]
+
+# Not part of the published docs: dependencies, build output, generated API reference
+# and the private working folder.
+exclude_path = [
+  "node_modules",
+  "target",
+  "docs/api",
+  "local",
+]
+
+# Placeholders and URLs that only exist after a release or on a user's machine.
+exclude = [
+  '^https?://localhost',
+  '^https?://127\.0\.0\.1',
+  '^https?://example\.(com|org)',
+]

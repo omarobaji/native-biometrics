@@ -55,5 +55,5 @@ First pre-release. Windows only; install with `npm install native-biometrics@nex
 ### Known limitations of this pre-release
 
 - **Unsigned binaries.** Code signing through the SignPath Foundation open-source program is being applied for (README, "Code signing policy").
-- **Tested on real hardware:** Windows 11 x64 with a PIN ([docs/DEVICE-TESTING.md](docs/DEVICE-TESTING.md)). Not yet verified on hardware: Windows 10, arm64 devices, fingerprint readers and face cameras.
+- **Tested on real hardware:** Windows 11 x64 with a PIN ([docs/device-testing/windows.md](docs/device-testing/windows.md)). Not yet verified on hardware: Windows 10, arm64 devices, fingerprint readers and face cameras.
 - **macOS (Touch ID)** is planned for v1; on other platforms `isAvailable()` answers `unsupported_platform`.
