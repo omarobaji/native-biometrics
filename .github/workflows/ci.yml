@@ -268,5 +268,7 @@ jobs:
       # Every Markdown file, internal anchors included (config in lychee.toml).
       - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
+          # Pinned to the version lychee.toml was written and tested against (0.24 changed config keys).
+          lycheeVersion: v0.22.0
           args: --config lychee.toml --no-progress './**/*.md'
           fail: true
