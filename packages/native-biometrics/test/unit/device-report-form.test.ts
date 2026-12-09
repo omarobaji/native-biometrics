@@ -69,3 +69,21 @@ describe("README device table", () => {
     expect(readme).toContain("docs/device-testing/windows.md");
   });
 });
+
+describe("bug report form and PR template", () => {
+  const bug = readFileSync(resolve(root, ".github/ISSUE_TEMPLATE/bug_report.yml"), "utf8");
+  const pr = readFileSync(resolve(root, ".github/PULL_REQUEST_TEMPLATE.md"), "utf8");
+
+  it("requires the self-check output in a bug report", () => {
+    const block = bug.slice(bug.indexOf("id: self-check"));
+    const field = block.slice(0, block.indexOf("\n  - type:"));
+    expect(field).toContain("native-biometrics self-check");
+    expect(field).toMatch(/required: true/);
+  });
+
+  it("has a PR template that points at the CONTRIBUTING checklist", () => {
+    expect(pr).toContain("CONTRIBUTING.md#pull-request-checklist");
+    expect(pr).toContain("npm run check");
+    expect(pr).toContain("changeset");
+  });
+});

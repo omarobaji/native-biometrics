@@ -14,7 +14,7 @@ body:
       label: Self-check output
       description: |
         Run `npx native-biometrics self-check` in your project (or call `selfCheck()` inside the packaged app) and paste the full output.
-        Before v0.1 this command does not exist yet: paste your Node.js, Electron and Windows/macOS versions and CPU (x64/arm64) instead.
+        If the command itself fails, paste that failure and your Node.js, Electron and Windows/macOS versions and CPU (x64/arm64) instead.
       render: text
     validations:
       required: true

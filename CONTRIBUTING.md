@@ -104,6 +104,16 @@ and on demand).
 - [ ] Docs updated in the same PR.
 - [ ] Examples still run.
 
+### Changesets and the changelog
+
+A pull request that changes the published package adds a changeset (`npm run changeset`, pick the bump, write one or two sentences for app developers; see `.changeset/README.md`). `npx changeset status` lists the pending bumps and works without any setup.
+
+What the changesets do and do not do here:
+
+- The pending `.changeset/*.md` files are the raw material for the release notes. The owner copies them into the root `CHANGELOG.md` (Keep a Changelog format) in the release PR.
+- Versions are **not** set by `changeset version`. The main package and the four binding packages share one version, and `node scripts/build/set-version.mjs <version>` moves all of them plus `Cargo.toml` and `Cargo.lock` together ([docs/RELEASING.md](docs/RELEASING.md)). Running `changeset version` would bump only `packages/native-biometrics/package.json`, delete the changeset files and write a second `CHANGELOG.md` under `packages/native-biometrics/`. Do not run it in the release PR.
+- The config (`.changeset/config.json`) is valid for this layout: the private root is not a workspace package, `packages/native-biometrics` is the only package changesets sees.
+
 Releases are cut by an owner with the release workflow; the steps, the one-time setup and the rollback procedure are in [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Licensing of contributions
