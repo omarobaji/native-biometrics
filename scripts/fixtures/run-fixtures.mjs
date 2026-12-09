@@ -9,7 +9,7 @@
 //
 // Usage: node scripts/fixtures/run-fixtures.mjs [builder|forge|forge-negative ...]
 // Needs: `npm run build:mock-native && npm run build:ts` at the repository root, and
-// `npm ci` in fixtures/packaged (the packagers). Work files go to fixtures/packaged/.work/.
+// `npm ci` in fixtures/packaged (the packagers). Work files go to fixtures/.work/.
 import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
@@ -26,7 +26,8 @@ import { checkReport } from "./assert-report.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const tools = join(root, "fixtures", "packaged");
-const work = join(tools, ".work");
+// Not inside fixtures/packaged: Electron Forge walks up from the app looking for its own project.
+const work = join(root, "fixtures", ".work");
 const FIXTURES = {
   builder: { expectation: "loads" },
   forge: { expectation: "loads" },
@@ -123,6 +124,7 @@ function stageApp(name, tarballs) {
           "@native-biometrics/binding-win32-x64-msvc": `file:${tarballs.binding}`,
         },
         devDependencies: { electron },
+        config: { forge: "./forge.config.cjs" },
       },
       null,
       2,
@@ -183,7 +185,10 @@ function runPackaged(dir, name) {
   rmSync(reportFile, { force: true });
   const status = run(exe, ["--self-check", reportFile], { timeout: 120_000, stdio: "inherit" });
   log(`${name}: packaged app exited with ${status}`);
-  return existsSync(reportFile) ? readJson(reportFile) : undefined;
+  if (!existsSync(reportFile)) return undefined;
+  const report = readJson(reportFile);
+  log(`${name}: self-check report\n${JSON.stringify(report, null, 2)}`);
+  return report;
 }
 
 function verifyPackageExit(dir) {

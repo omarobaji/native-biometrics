@@ -34,4 +34,4 @@ Thumbs.db
 packages/native-biometrics/test/.native/
 
 # Packaged-app fixture work files (scripts/fixtures/run-fixtures.mjs)
-fixtures/packaged/.work/
+fixtures/.work/
