@@ -198,3 +198,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: nothing user-visible. Learned (in BLOCKED.md): the electron-builder fixture runs end to end; the negative case reports `native_load_failed` + `loadReason: binary_in_asar`; `asarUnpack` needs `**/*.node`; Forge writes no exe on Node 26.
 - Needs owner: no.
 - Next: EL1 again (fresh budget, start from the findings), then DOC5, DOC6, DOC7
+
+## 2026-12-09 (UTC) · run 25
+- Tasks: EL1 ✅ (1cb5a43, loader fix 1a932d1). Stopped after one task. `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #27 open.
+- CI: green on 1a932d1 (all 17 checks, including the new Fixtures job).
+- Changed: loader fix, user-visible: in Electron `require.resolve` reports the `app.asar` path even for an unpacked binary, so a correctly unpacked app was answered `native_load_failed`/`binary_in_asar`. The loader now looks in `app.asar.unpacked` first (new unit test). Fixtures: electron-builder (`asarUnpack: **/*.node`), Forge (auto-unpack-natives) and a negative Forge fixture run the packaged exe with the mock binary; CI runs them on Node 24 (Forge wrote no exe on Node 26).
+- Needs owner: glance at the loader change. docs/PACKAGING.md advises `**/node_modules/@native-biometrics/**/*.node`; only `**/*.node` was verified on CI, the narrower glob is untested.
+- Next: DOC5, DOC6, DOC7
