@@ -40,6 +40,7 @@
     "check:release": "node --test scripts/build/set-version.test.mjs scripts/check/release-guard.test.mjs",
     "check:readme": "node --test scripts/check/check-readme-snippets.test.mjs && node scripts/check/check-readme-snippets.mjs",
     "check:examples": "node --test scripts/check/check-examples.test.mjs && node scripts/check/check-examples.mjs",
+    "check:support": "node --test scripts/check/check-support.test.mjs && node scripts/check/check-support.mjs",
     "check:package": "npm run check:package --workspace native-biometrics && node --test scripts/check/check-package.test.mjs scripts/build/sync-package-docs.test.mjs && node scripts/check/check-package.mjs",
     "test:fixtures": "node --test scripts/fixtures/assert-report.test.mjs && node scripts/fixtures/run-fixtures.mjs",
     "smoke:native": "node scripts/device/smoke-native.mjs",
