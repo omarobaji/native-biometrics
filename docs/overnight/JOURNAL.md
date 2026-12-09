@@ -222,8 +222,8 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Next: the open owner/device items; no unchecked agent-doable task is left except partial ones (RC2, RC11, RE5, SG1) and P2 items (PL1-PL6, EX1-EX3, DOC9, CI1).
 
 ## 2026-12-09 (UTC) · run 28
-- Tasks: RE6 ✅ (SHA_PLACEHOLDER), PL5 ✅ (SHA_PLACEHOLDER). `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #27 open; CI was green on becf722 at the start.
-- CI: see the next run's check (written before the check finished if not noted otherwise).
+- Tasks: RE6 ✅ (c1ef5cf), PL5 ✅ (802ba56). `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #27 open; CI was green on becf722 at the start.
+- CI: first push c1ef5cf red (macOS and Windows checkout, case collision); fixed in 802ba56, all 17 checks green.
 - Changed: CONTRIBUTING.md "Changesets and the changelog" section (changesets feed the hand-written root CHANGELOG; `changeset version` must not be run in the release PR, shown by trying it in a copy). Bug form no longer says self-check does not exist; device-report-form test covers the bug form and the existing `pull_request_template.md`. Lesson: a first attempt added `PULL_REQUEST_TEMPLATE.md`, which collided by case with the existing lowercase file and failed the Windows and macOS checkout; removed.
 - Needs owner: no (glance: changesets are not used to set versions, by design of set-version.mjs).
 - Next: only partial or P2 items remain (RC2/RC11/RE5/SG1, PL1-PL4, PL6, EX1-EX3, DOC9, CI1, CI2).
