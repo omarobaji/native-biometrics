@@ -145,7 +145,7 @@ function packageWithBuilder(app) {
         directories: { output: "dist" },
         files: ["main.cjs", "package.json", "node_modules/**/*"],
         asar: true,
-        asarUnpack: ["**/*.node"],
+        asarUnpack: ["**/node_modules/@native-biometrics/**"],
         npmRebuild: false,
         win: { target: "dir", signAndEditExecutable: false },
       },
@@ -178,21 +178,9 @@ module.exports = {
   return join(app, "out", "NbFixture-win32-x64");
 }
 
-function listTree(dir, depth) {
-  if (depth < 0 || !existsSync(dir)) return [];
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-    const path = join(dir, e.name);
-    return [path, ...(e.isDirectory() ? listTree(path, depth - 1) : [])];
-  });
-}
-
 function runPackaged(dir, name) {
   const exe = join(dir, "NbFixture.exe");
-  if (!existsSync(exe)) {
-    log(`Missing ${exe}. Contents of ${join(dir, "..")}:`);
-    for (const entry of listTree(join(dir, ".."), 3)) log(`  ${entry}`);
-    throw new Error(`The packager did not produce ${exe}.`);
-  }
+  if (!existsSync(exe)) throw new Error(`The packager did not produce ${exe}.`);
   const reportFile = join(work, name, "self-check.json");
   rmSync(reportFile, { force: true });
   const status = run(exe, ["--self-check", reportFile], { timeout: 120_000, stdio: "inherit" });

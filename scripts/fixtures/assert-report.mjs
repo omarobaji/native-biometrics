@@ -3,8 +3,7 @@
 //
 // Two expectations:
 //   "loads"       the binary was unpacked: the self-check loaded it from app.asar.unpacked
-//   "binary_in_asar"  the binary stayed inside app.asar: the loader refused it with
-//                 code native_load_failed and details.loadReason binary_in_asar (docs/ERRORS.md)
+//   "binary_in_asar"  the binary stayed inside app.asar: the loader refused it with that code
 //
 // A negative fixture passes ONLY when the expected error appears. A crash, a missing report or a
 // different error code is a failure, so it cannot go green for the wrong reason.
@@ -43,11 +42,8 @@ export function checkReport(expectation, report) {
       problems.push("Expected the load to fail with binary_in_asar, but the binary loaded.");
     }
     const code = binary.error?.code;
-    const reason = binary.error?.details?.loadReason;
-    if (code !== "native_load_failed" || reason !== "binary_in_asar") {
-      problems.push(
-        `Expected error native_load_failed with loadReason binary_in_asar, got ${code ?? "none"} / ${reason ?? "none"}.`,
-      );
+    if (code !== "binary_in_asar") {
+      problems.push(`Expected error code binary_in_asar, got ${code ?? "none"}.`);
     }
     return problems;
   }
