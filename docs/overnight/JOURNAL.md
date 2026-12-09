@@ -241,3 +241,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - B-8 removed from BLOCKED.md (resolved 2026-12-08, recorded on DOC3).
 - TS5 runtime fixes reviewed by the owner (eb41c3f): accepted as they are.
 - PK1 follow-up: the README copied into the package kept repo-root relative links, which npm resolves under `repository.directory` (packages/native-biometrics) and so break on the npm page. `sync-package-docs.mjs` now rewrites them to `https://github.com/omarobaji/native-biometrics/blob/main/...`, with tests. B-7 now holds only RC10.
+
+## 2026-12-10 (UTC) · run 30
+- Tasks: RE5 ✅ (1c8929f). Stopped after one task; everything else left is partial, owner, device or P2 needing new dependencies/design. `add_repo` not available; the existing clone pushed fine. The branch did not exist on origin, so the sync push created it from main. Draft PR #29 opened.
+- CI: green on 1c8929f (all checks; macOS smoke still queued when written). Release dry-run (workflow_dispatch, dry_run=true) green: publish and sign skipped.
+- Changed: the release dry-run now also writes a Cargo CycloneDX SBOM per shipped target (5 files) next to the npm one, listed in SHA256SUMS; RELEASING.md updated.
+- Needs owner: no. Glance: `cargo install cargo-cyclonedx` adds ~1.5 min to the pack job.
+- Next: P2 items (PL1-PL4, PL6, EX1-EX3, DOC9, CI1, CI2) or owner/device items.
