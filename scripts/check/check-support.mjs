@@ -40,7 +40,9 @@ export function checkSupport({ supportMd, ciYaml, enginesNode }) {
     problems.push(`SUPPORT.md Node majors [${doc}] differ from the CI matrix [${ci}]`);
   }
   if (doc && min !== undefined && Math.min(...doc) !== min) {
-    problems.push(`lowest Node major in SUPPORT.md (${Math.min(...doc)}) differs from engines.node (>=${min})`);
+    problems.push(
+      `lowest Node major in SUPPORT.md (${Math.min(...doc)}) differs from engines.node (>=${min})`,
+    );
   }
   return problems;
 }

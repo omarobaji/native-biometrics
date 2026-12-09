@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkSupport, ciNodeMajors, enginesMinMajor, supportedNodeMajors } from "./check-support.mjs";
+import {
+  checkSupport,
+  ciNodeMajors,
+  enginesMinMajor,
+  supportedNodeMajors,
+} from "./check-support.mjs";
 
 const md = "| What | S |\n|---|---|\n| Node.js | 22, 24, 26 | x |\n";
 const yaml = "    strategy:\n      matrix:\n        node: [22, 24, 26]\n";

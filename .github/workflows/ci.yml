@@ -83,6 +83,9 @@ jobs:
       - name: Support policy matches the CI matrix and engines
         if: matrix.node == 26
         run: npm run check:support
+      - name: Scenario traceability (SCENARIOS.md, PLAN §21, tests)
+        if: matrix.node == 26
+        run: npm run check:scenarios
       - name: Package shape (publint, are-the-types-wrong, exact file list, size)
         run: npm run check:package
 

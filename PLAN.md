@@ -543,6 +543,7 @@ Back up `local/` (private repo or synced folder) since git ignores it.
 | D16–D19 Runtime | Phases 5–6 |
 | D20 Logger hook | Phase 4 |
 | X1–X13 Developer experience | Phases 4–5, 8 (migration) |
+| O1–O6 Option layers and locks | macOS beta (decision 0022, MAC-030 to MAC-035) |
 
 ---
 
