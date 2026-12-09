@@ -234,7 +234,14 @@ jobs:
       - name: SBOM (CycloneDX) and checksums
         run: |
           npm sbom --sbom-format cyclonedx --omit dev --workspace native-biometrics > release/sbom.cdx.json
-          (cd release && sha256sum *.tgz sbom.cdx.json > SHA256SUMS)
+          # Crates compiled into the binaries, one SBOM per shipped target (RE5).
+          cargo install cargo-cyclonedx --version 0.5.7 --locked
+          for target in x86_64-pc-windows-msvc i686-pc-windows-msvc aarch64-pc-windows-msvc aarch64-apple-darwin x86_64-apple-darwin; do
+            cargo cyclonedx --manifest-path crates/node/Cargo.toml --format json --spec-version 1.5 \
+              --target "$target" --override-filename "sbom-cargo-$target"
+            mv "crates/node/sbom-cargo-$target.json" "release/sbom-cargo-$target.cdx.json"
+          done
+          (cd release && sha256sum *.tgz sbom.cdx.json sbom-cargo-*.cdx.json > SHA256SUMS)
           cat release/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
