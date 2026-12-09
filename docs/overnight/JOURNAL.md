@@ -234,3 +234,8 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: new CI job checking links and anchors in all Markdown (lychee v0.22.0, config in lychee.toml); one stale CHANGELOG link and three dead external links fixed. New Fixtures matrix: electron-builder packaged app runs on Electron 43, 44 and 45; SUPPORT.md Electron row updated.
 - Needs owner: glance at the lychee host exclusions (npmjs.com, libraries.io, core.trac.wordpress.org: 403 to bots); lychee is pinned to v0.22.0 on purpose.
 - Next: only partial or P2 items remain (RC2/RC11/RE5/SG1, PL1-PL4, PL6, EX1-EX3, DOC9, CI1, CI2).
+
+### Owner review 2026-12-09
+- Added `.changeset/loader-asar-unpacked.md` (loader fix from EL1, newly exported types).
+- SUPPORT.md: older Electron versions are not blocked, but untested and not fixed.
+- B-8 removed from BLOCKED.md (resolved 2026-12-08, recorded on DOC3).

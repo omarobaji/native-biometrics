@@ -14,6 +14,8 @@ The support matrix is decision 0014 (summarised in [ARCHITECTURE.md](ARCHITECTUR
 | macOS (beta) | 11 or later, Apple silicon and Intel (one universal binary) | build, Rust tests and an availability smoke test on a macOS runner |
 | Linux | not supported yet (polkit / fprintd is planned); the mock driver in `native-biometrics/testing` works everywhere | TypeScript tests and mock core tests |
 
+Older versions are not blocked: nothing checks the Electron or Node.js version at install or at runtime, and the binary only needs Node-API 8. An older Electron (for example 30) may well work, but it is untested and outside the table, so bugs that only appear there are not fixed. Upgrading to a supported Electron is the answer to those reports.
+
 What has been tried on real hardware is listed in [Tested on](README.md#tested-on). Anything not in that table is supported by design but unverified; a [device report](https://github.com/omarobaji/native-biometrics/issues/new?template=device-report.yml) helps.
 
 ## How long fixes are provided
