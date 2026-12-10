@@ -29,7 +29,7 @@ Both print `verified` or the result code with its message, cause and fix, and ex
 
 Electron has `systemPreferences.promptTouchID()` on macOS, but **nothing for Windows Hello**. The usual replacement, NodeRT's `windows.security.credentials.ui`, is unmaintained (last release 2020), compiles with node-gyp on every install, needs the Visual C++ runtime DLLs, has no way to attach the prompt to your window, and can crash the process on unexpected errors. See [`docs/MIGRATING-FROM-NODERT.md`](docs/MIGRATING-FROM-NODERT.md).
 
-WebAuthn in the renderer can reach Windows Hello too, but only as a passkey ceremony on an `https://` origin. Most Electron apps load from `file://` or a custom scheme and just need "is this still the owner of the machine?".
+WebAuthn in the renderer can reach Windows Hello too, but only as a passkey ceremony on an `https://` origin. Most Electron apps load from `file://` or a custom scheme and just need "is this still the owner of the machine?". See [`docs/NATIVE-BIOMETRICS-VS-WEBAUTHN.md`](docs/NATIVE-BIOMETRICS-VS-WEBAUTHN.md) for when to use which, and how they combine.
 
 | | native-biometrics | NodeRT `windows.security.credentials.ui` | WebAuthn in the renderer |
 |---|---|---|---|
