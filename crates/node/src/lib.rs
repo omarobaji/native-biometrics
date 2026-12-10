@@ -118,7 +118,7 @@ pub struct NativeVerifyResult {
     pub sub_reason: Option<String>,
     /// macOS: `canceled` because the user chose the password button in biometrics-only mode.
     pub user_fallback: Option<bool>,
-    /// macOS: `canceled` by the system (screen locked, user switched), not by the user.
+    /// macOS: `canceled` by the system, not by the user. A screen lock does not cancel (the dialog stays open).
     pub canceled_by_system: Option<bool>,
     /// macOS, `retries_exhausted`: whether Touch ID is now locked until the password is used.
     pub locked_out: Option<bool>,

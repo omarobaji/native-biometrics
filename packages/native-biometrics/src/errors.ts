@@ -31,7 +31,7 @@ export interface BiometricErrorDetails {
   subReason?: SubReason;
   /** macOS, `canceled`: the user chose the password button in a biometrics-only prompt. */
   userFallback?: boolean;
-  /** macOS, `canceled`: `"system"` when the screen locked or the user switched, not the user's choice. */
+  /** macOS, `canceled`: `"system"` when macOS ended the prompt, not the user (a screen lock does not; the dialog stays open). */
   canceledBy?: "user" | "system";
   /** macOS, `retries_exhausted`: Touch ID stays locked until the Mac password is used. */
   lockedOut?: boolean;

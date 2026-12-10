@@ -31,7 +31,7 @@ pub(crate) mod code {
     pub(crate) const USER_CANCEL: i64 = -2;
     /// The user clicked the fallback button ("Use Password…").
     pub(crate) const USER_FALLBACK: i64 = -3;
-    /// The system ended the prompt (screen locked, user switched).
+    /// The system ended the prompt. A screen lock does not: the dialog stays open (S7.1).
     pub(crate) const SYSTEM_CANCEL: i64 = -4;
     /// The account has no login password.
     pub(crate) const PASSCODE_NOT_SET: i64 = -5;

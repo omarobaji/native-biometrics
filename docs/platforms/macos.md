@@ -11,8 +11,11 @@ How the macOS backend (`crates/core/src/platform/macos/`) talks to Touch ID thro
 - **Timeout, abort, quit:** `invalidate()` closes the dialog and the reply (`appCancel`, −9) arrives within milliseconds and is dropped (spike S1.14). The cancel is queued behind the job that opened the prompt, so it can't miss one that is about to open. There is no `prompt_still_open` on macOS.
 - **No OS timeout:** a prompt stays open until the user answers (146 s observed, S2.3). `timeoutMs` is the only limit.
 - **Owner window:** LocalAuthentication has no owner-window parameter. The system places the dialog, centred on screen (S2.1); `window` is ignored natively and answers say `owned: false`; TS logs `prompt.system_placed` at debug.
+- **Focus:** the dialog comes to the front and takes focus even when another app was clicked a moment before, and when a full-screen app is in front (S4.1, S4.2, 2026-12-10). macOS needs no focus workaround; `focusAssist` stays Windows-only (MAC-049).
+- **Screen lock:** locking the screen does not end the prompt. The dialog is still there after unlocking and answers normally (S7.1, 2026-12-10). The Electron bridge still aborts prompts on `lock-screen` by design. Sleep and fast user switching are untested (S7.2, S7.3).
 - **Name and icon:** the dialog names the executable that calls LocalAuthentication, not its parent, and uses its app bundle's icon (S2.1, S2.3). In Electron that is your app (or its Helper with `isolation: "process"`, spike S3); a plain Node script shows `node`.
 - **Reason text:** macOS shows "*App* is trying to *reason*." and adds the final period; 250 characters fit in full (S1.13).
 - **Not interactive:** SSH sessions, launch agents and daemons can't show the dialog (Apple: Touch ID only from a standard app context): `device_not_present` with `subReason: "no_ui"`.
+- **Rosetta:** an x86_64 Node under Rosetta loads the x86_64 half and prompts as native (S8, 2026-12-10).
 - **Binary:** one universal file (x86_64 + arm64) in `@native-biometrics/binding-darwin-universal`, minimum macOS 11.0, ad-hoc signed (D-M3, D-M4). CI checks its slices, linked libraries and minimum version (`scripts/check/check-macho.mjs`).
 - **Touch ID settings link:** `x-apple.systempreferences:com.apple.Touch-ID-Settings.extension` opens Touch ID & Password (S1.17).

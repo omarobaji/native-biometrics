@@ -74,7 +74,7 @@ On macOS some codes carry more precise fields, and their **Why** / **Fix** text 
 |---|---|---|
 | Cancel or Esc | `canceled` | `canceledBy: "user"` |
 | Password button, biometrics-only prompt | `canceled` | `userFallback: true` |
-| Screen locked, user switched | `canceled` | `canceledBy: "system"` |
+| The system ended the prompt (a screen lock does not: the dialog stays open) | `canceled` | `canceledBy: "system"` |
 | Too many wrong fingers in one prompt | `retries_exhausted` | `lockedOut: false` |
 | Touch ID locked across prompts | `retries_exhausted` | `lockedOut: true` |
 | No fingerprints enrolled / no login password | `not_configured` | `subReason: "no_fingerprints"` / `"no_password"` |
@@ -94,7 +94,7 @@ Returned as `{ ok: true }`. Not an error. **UX:** continue. No success message n
 - **Message:** The user canceled the verification.
 - **Why:** The user pressed Cancel or Esc, or chose another sign-in option in the dialog.
 - **Fix:** None needed. Offer the password field; do not prompt again automatically.
-- **Why (macOS):** The user clicked Cancel or pressed Esc. details.userFallback: they clicked the password button of a biometrics-only prompt. details.canceledBy "system": the screen locked or the user switched.
+- **Why (macOS):** The user clicked Cancel or pressed Esc. details.userFallback: they clicked the password button of a biometrics-only prompt. details.canceledBy "system": macOS ended the prompt, not the user (a screen lock does not; the dialog stays open).
 - **Fix (macOS):** None needed. Offer the password field, at once if details.userFallback; do not prompt again automatically. After canceledBy "system", prompting again when the user is back is fine.
 - **Owner:** App decides.
 

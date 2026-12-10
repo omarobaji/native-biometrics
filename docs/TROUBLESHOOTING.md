@@ -37,8 +37,10 @@ ignored, it never unlocks anything.
 - **macOS:** Cancel and Esc both give `canceled` (S1.5, S1.6).
   `details.userFallback: true` means the user clicked the password button of a
   biometrics-only prompt (S1.7): show your own password field right away.
-  `details.canceledBy: "system"` means the screen locked or the user switched
-  (unconfirmed, S7.1 to S7.3): prompting again when they're back is fine.
+  `details.canceledBy: "system"` means macOS ended the prompt, not the user:
+  prompting again when they're back is fine. Locking the screen does not end it:
+  the dialog stays open and can be answered after unlocking (S7.1). Sleep and
+  fast user switching are not tested yet (S7.2, S7.3).
 
 ### `retries_exhausted`
 - **Usual cause:** repeated failed biometric attempts; the OS locks biometric

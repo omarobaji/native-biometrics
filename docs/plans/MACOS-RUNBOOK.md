@@ -7,8 +7,9 @@ Written 2026-12-08 against `522c9ea` (0.1.0-beta.1 published); reconciled the sa
 ## Progress
 
 - **Done:** MAC-001 to MAC-006 (PR #21). MAC-007, MAC-008 first run (PR #22). MAC-010 to MAC-019 (PR #23).
-- **In the single PR for `0.2.0-beta.0` (owner 2026-12-08, amends D-M12):** MAC-020 to MAC-024, MAC-030 to MAC-035, MAC-037 to MAC-048, MAC-050; PLAN Phase 10 worker mode. MAC-049: no change until S4 says the dialog opens behind.
-- **Waiting for the Mac:** device tests `device_*`; MAC-008 rows S1.15, S1.16, S2.2, S4–S6; MAC-009 (S7, S8); S3 (helper process); MAC-051 device matrix after the beta is on npm.
+- **Shipped as `0.2.0-beta.0` (PR #26, owner 2026-12-08, amends D-M12):** MAC-020 to MAC-024, MAC-030 to MAC-035, MAC-037 to MAC-048, MAC-050; PLAN Phase 10 worker mode.
+- **Done on the Mac 2026-12-10 (through the npm package, [device-testing/macos.md](../device-testing/macos.md#package-checks-2026-12-10)):** install, self-check, verify (touch, password, Cancel, Esc, timeout, lockout), `isolation` process and worker, `verify --electron`; S2.2 (Cursor), S4.1, S4.2, S7.1, S8 (Rosetta). The `device_*` Rust tests are covered by those runs (no clone on that Mac). **MAC-049 closed with no change:** the dialog comes to the front and takes focus (S4.1, S4.2), so macOS needs no focus workaround. S7.1 corrected the docs: a screen lock does not end the prompt.
+- **Still open on a Mac:** S1.15 clamshell, S1.16 no fingerprints, S2.4 ssh, S3 helper name, S4.3 second display, S5, S6, S7.2 sleep, S7.3 user switch; MAC-051 device matrix (an Intel Mac, a Mac without Touch ID).
 - **Not started:** focus assist (Phase 10, Windows, needs the owner's Windows machine); MAC-052 (docs and 1.0).
 
 ## How to use this file
@@ -385,7 +386,7 @@ On PRs: debug build, `test:rust`, `test:native-mock`, availability smoke with th
 
 ## Electron, examples, device matrix, 1.0
 
-### MAC-049 · Electron helper behaviour
+### MAC-049 · Electron helper behaviour (closed 2026-12-10, no change: S4.1 and S4.2 show the dialog in front)
 `registerBiometricsIpc` keeps restore/show; on darwin also calls `app.focus({ steal: true })` only **if S4 shows the dialog opens behind**; otherwise no change. Document D-M7 outcome in README.
 
 ### MAC-050 · Examples

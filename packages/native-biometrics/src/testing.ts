@@ -34,7 +34,7 @@ export type MockOutcome =
 /**
  * Touch ID answers with their details (the same names as the native mock):
  * - `user_fallback`: `canceled`, `details.userFallback` (password button, biometrics-only prompt)
- * - `system_cancel`: `canceled`, `details.canceledBy: "system"` (screen locked)
+ * - `system_cancel`: `canceled`, `details.canceledBy: "system"` (macOS ended the prompt)
  * - `lockout`: `retries_exhausted`, `details.lockedOut`
  * - `no_fingerprints` / `no_password`: `not_configured` with that `details.subReason`
  * - `keyboard_not_paired`: `device_not_present`, `details.subReason`

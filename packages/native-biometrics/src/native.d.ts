@@ -97,7 +97,7 @@ export interface NativeVerifyResult {
   subReason?: string
   /** macOS: `canceled` because the user chose the password button in biometrics-only mode. */
   userFallback?: boolean
-  /** macOS: `canceled` by the system (screen locked, user switched), not by the user. */
+  /** macOS: `canceled` by the system, not by the user. A screen lock does not cancel (the dialog stays open). */
   canceledBySystem?: boolean
   /** macOS, `retries_exhausted`: whether Touch ID is now locked until the password is used. */
   lockedOut?: boolean

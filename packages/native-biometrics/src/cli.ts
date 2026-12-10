@@ -53,7 +53,8 @@ async function main(argv: string[]): Promise<number> {
       }
       const timeout = arg(args, "--timeout");
       const result = await client.verify({
-        reason: arg(args, "--reason") ?? "native-biometrics device test",
+        // macOS shows "<app> is trying to <reason>", so the default reads as an action.
+        reason: arg(args, "--reason") ?? "run a native-biometrics device test",
         ...(timeout === undefined ? {} : { timeoutMs: Number(timeout) }),
       });
       print(result.ok ? "verified" : result.error.toString());

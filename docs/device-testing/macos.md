@@ -42,6 +42,7 @@ Rules taken from the first run, each with the row that shows it. MAC-012 (`laerr
 | Date | macOS | Mac | S1 | S2 | S3 | S4 | S5 | S6 | S7 | S8 | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 2026-12-08 | 27.0.1 (26A434) | MacBookPro18,1 (M1 Pro), arm64 native, Touch ID enrolled | ◐ codes as planned (table below); S1.15 clamshell and S1.16 no fingerprints not run | ◐ S2.1 and S2.3 ✓ (name = executable); S2.4 reported as planned; S2.2 iTerm / VS Code not run | after MAC-020 | pending | pending | pending | pending (MAC-009) | pending (MAC-009) | Probe from CI (`la-probe-universal`), run from Terminal/zsh by the owner. Raw lines: `local/spikes/macos/la-probe-results-2026-12-08.jsonl`; dialog photo: `S1-touch-S2.1-terminal.jpg`. |
+| 2026-12-10 | _fill in from `self-check` (`runtime.osVersion`)_ | _fill in_ (company-managed, Apple silicon, Touch ID enrolled) | ◐ through the package: password, Cancel, Esc, timeout and lockout as mapped; S1.15, S1.16 not run | ◐ S2.2: Cursor's terminal names `Node` (the executable); S2.4 not run | ◐ `isolation: "process"` and `"worker"` verified; helper name not recorded | ✓ S4.1, S4.2: in front, takes focus; S4.3 not run | not run | not run | ◐ S7.1: the dialog survives a screen lock; S7.2, S7.3 not run | ✓ Rosetta (x86_64 Node) | `native-biometrics@0.2.0-beta.0` from npm (`@next`), `npx native-biometrics self-check` / `verify` from a terminal, and `verify --electron`. Reported by the owner; no results file (company-managed Mac, no clone). |
 
 ### Codes per case (2026-12-08)
 
@@ -66,5 +67,29 @@ Domain is `com.apple.LocalAuthentication` for every failure. "File" means the li
 | S2.1 | From Terminal | any | dialog centred on screen; title "la-probe is trying to …."; fingerprint with a generic executable badge | photo |
 | S2.3 | Child of `node` | any | still "la-probe is trying to …"; open 146 s with no OS timeout; Cancel → −2 | file + reported (text) |
 | S2.4 | Over `ssh localhost` | any | as planned (−1004 `notInteractive` expected) | reported |
+
+### Package checks (2026-12-10)
+
+Run through the published package, so they test the mapping as users get it, not just the OS codes. Reported by the owner.
+
+| Check | Run | Result |
+|---|---|---|
+| Install | `npm install native-biometrics@next` in a fresh folder | `@native-biometrics/binding-darwin-universal` installed; `self-check`: loaded, `biometryType: "touch_id"` |
+| Touch | `verify`, touch | `verified` |
+| Password | `verify`, choose the password | `verified` |
+| Cancel / Esc | `verify`, Cancel or Esc | `canceled` |
+| Timeout | `verify --timeout 5000`, no action | `timeout`; the dialog closed by itself (covers `device_cancel_closes_the_dialog_and_drops_the_late_reply`) |
+| Isolation | `verify --isolation process` / `worker`, touch | `verified` |
+| Electron | `verify --electron`, touch | `verified`, dialog over the demo window |
+| Lockout | wrong finger until Touch ID locks, then `self-check`, then `verify` with the password | dialog falls back to the Mac password; `verified` after it |
+| Terminal host (S2.2) | `verify` in Cursor's terminal | "Node is trying to …" |
+| Background (S4.1) | `sleep 5; verify`, click Finder | dialog in front, takes focus |
+| Full screen (S4.2) | the same, switch to a full-screen app | dialog in front, takes focus |
+| Screen lock (S7.1) | `verify`, lock the screen, unlock | the dialog is still open after unlocking; touch → `verified` |
+| Rosetta (S8) | x86_64 Node under Rosetta, `self-check` and `verify` | loads the x86_64 slice, same answers as native |
+
+Found: the CLI's default reason read "Node is trying to native-biometrics device test." Fixed to "run a native-biometrics device test" (and the Electron demo's default). The Rust `device_*` tests were not run (no clone on this Mac); `self-check`, the touch and the timeout rows cover the same three checks through the package.
+
+Not run yet: S1.15 clamshell, S1.16 no fingerprints, S2.4 ssh, S3 helper name, S4.3 second display, S5 two prompts, S6 first call after login, S7.2 sleep, S7.3 user switch, an Intel Mac, a Mac without Touch ID (MAC-051).
 
 **Gate:** S1 and S2 pass for M2: every code the backend maps in M2 was seen as planned, and S1.14 settles how timeout and abort work on macOS. Before the macOS release (Phase 10, decision 0022 D-M12), rerun the rows marked "reported" so their lines are in a results file, and run S1.15, S1.16, S2.2 and S4–S8.

@@ -2,14 +2,27 @@
 
 All notable changes to `native-biometrics` and its `@native-biometrics/binding-*` packages, which always share one version. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/). Pre-releases are published on the npm dist-tag `next` only.
 
-## 0.2.0-beta.0 — unreleased
+## 0.2.0-beta.1 — unreleased
+
+Results from the first run of the package on a real Mac (2026-12-10, [docs/device-testing/macos.md](docs/device-testing/macos.md#package-checks-2026-12-10)).
+
+### Fixed
+
+- **macOS, screen lock:** `canceledBy: "system"` was documented as "the screen locked". A screen lock does not end the prompt: the Touch ID dialog stays open and is answered after unlocking (S7.1). `why`, ERRORS.md, TROUBLESHOOTING.md, the README and the type docs are corrected. The Electron bridge still aborts prompts on `lock-screen`, by design.
+- **CLI default reason:** `npx native-biometrics verify` showed "Node is trying to native-biometrics device test." Its default reason is now "run a native-biometrics device test" (and "run the native-biometrics demo" for `verify --electron`).
+
+### Changed
+
+- **Docs:** the Touch ID dialog comes to the front with focus even when the app is in the background or a full-screen app is showing (S4.1, S4.2), so `focusAssist` stays Windows only (MAC-049 closed with no change). An x86_64 Node under Rosetta loads the universal binary and prompts as native (S8).
+
+## 0.2.0-beta.0 — 2026-12-08
 
 Pre-release on `next`: macOS (beta), option layers and worker isolation. Install with `npm install native-biometrics@next`.
 
 ### Added
 
 - **macOS: Touch ID consent prompt** (beta) through Apple's LocalAuthentication: Touch ID or the Mac password by default, Touch ID only with `allowDevicePassword: false`. One universal binary for both Mac CPUs (`@native-biometrics/binding-darwin-universal`, macOS 11 or later, ad-hoc signed). Timeout and abort close the macOS dialog. `fallbackTitle` / `cancelTitle` set the button titles; `fallbackTitle: ""` hides "Use Password…". See the README's macOS notes and [docs/platforms/macos.md](docs/platforms/macos.md).
-- **macOS answers in detail:** `error.details.userFallback` (the password button of a biometrics-only prompt), `canceledBy: "system"` (screen locked), `lockedOut`, `subReason` (`no_fingerprints`, `no_password`, `keyboard_not_paired`, `keyboard_disconnected`, `no_ui`), `osCode` and `osDomain`. `why` and `fix` use macOS wording on a Mac, including the Touch ID settings link.
+- **macOS answers in detail:** `error.details.userFallback` (the password button of a biometrics-only prompt), `canceledBy: "system"` (macOS ended the prompt), `lockedOut`, `subReason` (`no_fingerprints`, `no_password`, `keyboard_not_paired`, `keyboard_disconnected`, `no_ui`), `osCode` and `osDomain`. `why` and `fix` use macOS wording on a Mac, including the Touch ID settings link.
 - **`isAvailable()` says which biometric:** `biometryType` (`"touch_id"`, `"windows_hello"`, or `"none"` when only the device password works right now) and `biometricsOnly`. The Electron bridge passes `biometryType` to the renderer for button labels.
 - **Option layers** (decision 0022): `createBiometrics({ defaults, platforms, lock, onUnsupportedOption })`, `reason` per platform (`{ default, macos?, windows? }`), `isAvailable({ allowDevicePassword })`, `client.options`, and `registerBiometricsIpc({ rendererOptions, resolveOptions })`.
 - **`isolation: "worker"`:** the native code runs in a `worker_thread`; a binary load that hangs answers `helper_failed` / `start_timeout` instead of stalling the main thread.

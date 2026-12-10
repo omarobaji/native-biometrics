@@ -12,7 +12,8 @@ function arg(name) {
   return index === -1 ? undefined : args[index + 1];
 }
 
-const reason = arg("--reason") ?? "native-biometrics demo (Electron window)";
+// macOS shows "<app> is trying to <reason>", so the default reads as an action.
+const reason = arg("--reason") ?? "run the native-biometrics demo";
 const timeout = arg("--timeout");
 
 function page(text) {

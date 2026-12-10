@@ -9,7 +9,7 @@ export const TOUCH_ID_SETTINGS_URL =
 
 export const DARWIN_MESSAGES: Partial<Record<SimpleCode, Partial<MessageEntry>>> = {
   canceled: {
-    why: 'The user clicked Cancel or pressed Esc. details.userFallback: they clicked the password button of a biometrics-only prompt. details.canceledBy "system": the screen locked or the user switched.',
+    why: 'The user clicked Cancel or pressed Esc. details.userFallback: they clicked the password button of a biometrics-only prompt. details.canceledBy "system": macOS ended the prompt, not the user (a screen lock does not; the dialog stays open).',
     fix: 'None needed. Offer the password field, at once if details.userFallback; do not prompt again automatically. After canceledBy "system", prompting again when the user is back is fine.',
   },
   retries_exhausted: {
