@@ -1,0 +1,22 @@
+{
+  "name": "example-mcp-tool-approval",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild server.ts --bundle --platform=node --format=esm --external:native-biometrics --external:@modelcontextprotocol/sdk --external:zod --outfile=dist/server.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types guard.test.ts",
+    "start": "npm run build && node dist/server.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "native-biometrics": "file:../../packages/native-biometrics",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}

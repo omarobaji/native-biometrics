@@ -5,7 +5,7 @@
 // Two kinds of example exist:
 //  - an app with its own package.json (the Electron ones): `npm ci --ignore-scripts` (Electron's
 //    binary download is a postinstall script; the types ship in the package, so it is skipped),
-//    then its `typecheck` and `build` scripts;
+//    then its `typecheck` and `build` scripts, and its `test` script when it has one;
 //  - plain Node files, listed in examples/tsconfig.plain.json and typechecked together.
 // An example folder that is neither fails the check, so a new example cannot slip past CI.
 // Each example's README must exist, and if it tells the reader to run `npm start` or
@@ -128,6 +128,8 @@ function main() {
     if (!installed) continue;
     ok = run(`${ex.name}: typecheck`, "npm", ["run", "typecheck"], cwd) && ok;
     ok = run(`${ex.name}: build`, "npm", ["run", "build"], cwd) && ok;
+    if (ex.scripts.includes("test"))
+      ok = run(`${ex.name}: test`, "npm", ["run", "test"], cwd) && ok;
   }
   if (ok) console.log(`\ncheck-examples: ${examples.length} example(s) typecheck and build.`);
   return ok ? 0 : 1;
