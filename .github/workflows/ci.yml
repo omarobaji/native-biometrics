@@ -171,6 +171,36 @@ jobs:
       - name: cargo check (i686-pc-windows-msvc, 32-bit)
         run: cargo check --workspace --target i686-pc-windows-msvc
 
+  # Native arm64 (CI1): the same steps as the x64 job, on a Windows 11 Arm
+  # runner, so the aarch64 binary is built, loaded and run with the mock
+  # authenticator instead of only compile-checked. Not a required check.
+  windows-arm:
+    name: Windows arm64 · debug build and load (native)
+    runs-on: windows-11-arm
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: npm ci
+      - name: Build (native debug + TypeScript)
+        run: npm run build:debug
+      - name: Load the binary and check the static C runtime
+        run: npm run smoke:native
+      - name: Rust core tests (incl. static CRT assertion)
+        run: npm run test:rust
+      - name: TypeScript tests (incl. real binding with mock authenticator)
+        run: npm run test:native-mock
+      - name: self-check through the package loader (real binary)
+        run: npm run self-check
+
   macos:
     name: macOS · debug build, Rust tests, availability smoke
     # Apple silicon. No Touch ID on runners: the core's device tests stay
