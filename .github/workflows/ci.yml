@@ -268,10 +268,10 @@ jobs:
     timeout-minutes: 30
     continue-on-error: true
     env:
-      # Property tests are slow under the interpreter: few cases, and no failure-persistence
-      # file (Miri isolates the file system).
-      PROPTEST_CASES: "16"
-      PROPTEST_DISABLE_FAILURE_PERSISTENCE: "true"
+      # proptest looks up the working directory for its failure-persistence file, which Miri's
+      # isolation refuses (`getcwd` unsupported). Nothing else here touches the host. The case
+      # count under Miri is capped in the test itself (`cfg!(miri)`).
+      MIRIFLAGS: "-Zmiri-disable-isolation"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install nightly Rust with Miri
