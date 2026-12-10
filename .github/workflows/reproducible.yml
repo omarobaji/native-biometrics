@@ -1,0 +1,94 @@
+# Reproducible-build check (backlog PL3). Builds the x64 release binary twice from the same
+# checkout on a clean target directory and compares SHA-256. Informational: a difference is
+# reported in the job summary and does not fail the run, because the point is to learn what
+# differs (timestamps in the PE header, paths, the version resource) before deciding whether to
+# fix it. Findings are recorded in docs/PACKAGING.md.
+name: Reproducible build
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/reproducible.yml
+      - scripts/build/**
+      - crates/**
+      - Cargo.toml
+      - Cargo.lock
+      - rust-toolchain.toml
+
+permissions: {}
+
+concurrency:
+  group: reproducible-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  twice:
+    name: Build x64 release twice and compare
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install
+      - run: npm ci
+
+      - name: Build 1
+        run: node scripts/build/build-native.mjs --release --target x86_64-pc-windows-msvc
+      - name: Keep build 1
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force repro | Out-Null
+          Copy-Item npm/win32-x64-msvc/native-biometrics.win32-x64-msvc.node repro/build1.node
+
+      - name: Clean
+        run: |
+          cargo clean
+          node -e "require('fs').rmSync('npm/win32-x64-msvc/native-biometrics.win32-x64-msvc.node',{force:true})"
+      - name: Build 2
+        run: node scripts/build/build-native.mjs --release --target x86_64-pc-windows-msvc
+      - name: Keep build 2
+        shell: pwsh
+        run: Copy-Item npm/win32-x64-msvc/native-biometrics.win32-x64-msvc.node repro/build2.node
+
+      - name: Compare
+        shell: pwsh
+        run: |
+          $h1 = (Get-FileHash repro/build1.node -Algorithm SHA256).Hash
+          $h2 = (Get-FileHash repro/build2.node -Algorithm SHA256).Hash
+          $s1 = (Get-Item repro/build1.node).Length
+          $s2 = (Get-Item repro/build2.node).Length
+          $same = $h1 -eq $h2
+          $summary = @(
+            "## Reproducible build (x64 release, same checkout, clean target dir)",
+            "",
+            "| build | bytes | sha256 |",
+            "|---|---|---|",
+            "| 1 | $s1 | $h1 |",
+            "| 2 | $s2 | $h2 |",
+            "",
+            "Result: " + $(if ($same) { "**identical**" } else { "**different**" })
+          )
+          $summary | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          $summary
+          if (-not $same) {
+            # Where do they differ? Count differing bytes and list the first offsets.
+            node -e "const a=require('fs').readFileSync('repro/build1.node'),b=require('fs').readFileSync('repro/build2.node');let n=0,o=[];for(let i=0;i<Math.min(a.length,b.length);i++)if(a[i]!==b[i]){n++;if(o.length<40)o.push(i.toString(16))}console.log('differing bytes:',n,'first offsets (hex):',o.join(' '))" | Tee-Object -Variable diff
+            "Differing bytes and first offsets: $diff" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reproducible-build-inputs
+          path: repro/*.node
+          if-no-files-found: error
