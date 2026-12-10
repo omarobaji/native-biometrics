@@ -189,8 +189,9 @@ Verified on real hardware, one row per device and authenticator. Anything not li
 ### macOS notes
 
 - **Name and icon in the dialog:** macOS shows the name and icon of the app that asks: your Electron app's bundle. A plain Node.js script shows `node` and a generic icon; the package can't change either (LocalAuthentication has no icon option).
+- **Dialog in front:** macOS centres the Touch ID dialog on screen and brings it to the front with focus, even when the user has just switched to another app or a full-screen app is showing. No workaround is needed; `focusAssist` is Windows only.
 - **Button titles:** `fallbackTitle` and `cancelTitle` (at most 64 characters). `fallbackTitle: ""` hides the password button of a biometrics-only prompt.
-- **What a cancel means:** `error.details.userFallback` is `true` when the user clicked the password button of a biometrics-only prompt (show your password field at once), and `error.details.canceledBy` is `"system"` when the screen locked or the user switched.
+- **What a cancel means:** `error.details.userFallback` is `true` when the user clicked the password button of a biometrics-only prompt (show your password field at once), and `error.details.canceledBy` is `"system"` when macOS ended the prompt rather than the user. Locking the screen does not end it: the dialog stays open and can be answered after unlocking.
 - **Not set up:** `not_configured` with `details.subReason` (`no_fingerprints`, `no_password`); link users to `x-apple.systempreferences:com.apple.Touch-ID-Settings.extension`.
 - **Signed apps:** sign and notarise as usual; your signing tool re-signs the binary with your Team ID. Packaging, universal builds and the hardened runtime: [docs/PACKAGING.md](docs/PACKAGING.md#macos).
 

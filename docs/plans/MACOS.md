@@ -167,7 +167,7 @@ No new `verify()` code is needed: every LAError lands on a code the package alre
 | success | Touch ID, password or Watch accepted | `verified` | App |
 | userCancel (−2) | Cancel or Esc | `canceled` | App |
 | userFallback (−3) | Touch ID-only policy, user clicked the fallback button | `canceled` · `userFallback: true` | App |
-| systemCancel (−4) | System ended it: screen locked, user switched, another system prompt took over | `canceled` · `canceledBy: "system"` | OS |
+| systemCancel (−4) | System ended it (another system prompt took over; sleep and user switch untested). Not a screen lock: the dialog stays open (S7.1, 2026-12-10) | `canceled` · `canceledBy: "system"` | OS |
 | appCancel (−9) | Our own `invalidate()` after timeout, abort or quit | none: TS already resolved `timeout` / `aborted`; late reply logged at debug | Package |
 | authenticationFailed (−1) | Repeated wrong fingerprint or password; the dialog gave up | `retries_exhausted` · `lockedOut: false` | OS |
 | biometryLockout (−8) | Too many failures across prompts; Touch ID locked until the password is used | `retries_exhausted` · `lockedOut: true` | OS |

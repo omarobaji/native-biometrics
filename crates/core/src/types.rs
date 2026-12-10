@@ -214,7 +214,7 @@ pub struct OutcomeDetails {
     pub sub_reason: Option<SubReason>,
     /// `canceled` because the user chose the password button in biometrics-only mode.
     pub user_fallback: bool,
-    /// `canceled` by the system (screen locked, user switched), not by the user.
+    /// `canceled` by the system, not by the user. A screen lock does not cancel (the dialog stays open).
     pub canceled_by_system: bool,
     /// For `retries_exhausted`: whether biometrics are now locked out until the
     /// password is used. `None` where the OS does not say.
