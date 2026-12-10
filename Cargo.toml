@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/core", "crates/node"]
 
 [workspace.package]
-version = "0.2.0-beta.0"
+version = "0.2.0-beta.1"
 edition = "2024"
 # Lowest Rust that napi-rs v3 supports. CI builds with the pinned toolchain in
 # rust-toolchain.toml; the `msrv` CI job checks it with `cargo +1.88 check`.
@@ -13,7 +13,7 @@ repository = "https://github.com/omarobaji/native-biometrics"
 authors = ["native-biometrics contributors"]
 
 [workspace.dependencies]
-native-biometrics-core = { path = "crates/core", version = "0.2.0-beta.0" }
+native-biometrics-core = { path = "crates/core", version = "0.2.0-beta.1" }
 napi = { version = "3.16", default-features = false, features = ["napi8"] }
 napi-derive = "3.7"
 napi-build = "2.7"
