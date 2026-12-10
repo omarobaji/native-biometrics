@@ -31,4 +31,6 @@ exclude = [
   '^https?://(www\.)?npmjs\.com/',
   '^https?://libraries\.io/',
   '^https?://core\.trac\.wordpress\.org/',
+  # Behind a Cloudflare bot check since 2026-12-10: 403 to every non-browser client.
+  '^https?://(www\.)?socket\.dev/',
 ]
