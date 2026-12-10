@@ -45,6 +45,7 @@
     "check:package": "npm run check:package --workspace native-biometrics && node --test scripts/check/check-package.test.mjs scripts/build/sync-package-docs.test.mjs && node scripts/check/check-package.mjs",
     "test:fixtures": "node --test scripts/fixtures/assert-report.test.mjs && node scripts/fixtures/run-fixtures.mjs",
     "docs:api": "npm ci --prefix tools/typedoc && npm run build --prefix tools/typedoc",
+    "bench": "node scripts/bench/bench.mjs",
     "smoke:native": "node scripts/device/smoke-native.mjs",
     "changeset": "changeset",
     "test:device": "npm run build && node packages/native-biometrics/bin/native-biometrics.cjs verify --reason \"native-biometrics device test\"",
