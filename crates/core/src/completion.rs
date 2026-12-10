@@ -120,7 +120,7 @@ mod tests {
         }
 
         proptest! {
-            #![proptest_config(ProptestConfig::with_cases(1024))]
+            #![proptest_config(ProptestConfig::with_cases(if cfg!(miri) { 16 } else { 1024 }))]
 
             /// Whatever the interleaving of complete / cancel / early-drop across
             /// handles and threads: the callback runs at most once, exactly once

@@ -257,6 +257,28 @@ jobs:
         run: cargo install cargo-machete --version 0.9.1 --locked
       - run: cargo machete
 
+  # Backlog PL1. Miri interprets the pure logic of the core (completion state, result mapping,
+  # the mock authenticator) and reports undefined behaviour. Informational: Miri needs a nightly
+  # toolchain, which is not the pinned one, so a nightly regression must never block a PR.
+  miri:
+    name: Rust · Miri (core logic, non-blocking)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    continue-on-error: true
+    env:
+      # Property tests are slow under the interpreter: few cases, and no failure-persistence
+      # file (Miri isolates the file system).
+      PROPTEST_CASES: "16"
+      PROPTEST_DISABLE_FAILURE_PERSISTENCE: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install nightly Rust with Miri
+        run: rustup toolchain install nightly --profile minimal --component miri
+      - name: Miri tests (core, mock feature)
+        run: cargo +nightly miri test --package native-biometrics-core --features mock --lib
+
   links:
     name: Docs · links and anchors (lychee)
     runs-on: ubuntu-latest
