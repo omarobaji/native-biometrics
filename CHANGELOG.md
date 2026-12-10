@@ -2,7 +2,7 @@
 
 All notable changes to `native-biometrics` and its `@native-biometrics/binding-*` packages, which always share one version. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/). Pre-releases are published on the npm dist-tag `next` only.
 
-## 0.2.0-beta.1 — unreleased
+## 0.2.0-beta.1 — 2026-12-10
 
 Results from the first run of the package on a real Mac (2026-12-10, [docs/device-testing/macos.md](docs/device-testing/macos.md#package-checks-2026-12-10)).
 

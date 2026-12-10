@@ -313,7 +313,7 @@ dependencies = [
 
 [[package]]
 name = "native-biometrics-core"
-version = "0.2.0-beta.0"
+version = "0.2.0-beta.1"
 dependencies = [
  "block2",
  "objc2",
@@ -325,7 +325,7 @@ dependencies = [
 
 [[package]]
 name = "native-biometrics-node"
-version = "0.2.0-beta.0"
+version = "0.2.0-beta.1"
 dependencies = [
  "embed-resource",
  "napi",
