@@ -270,3 +270,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: new informational workflow `reproducible.yml` builds the x64 release twice and compares hashes. Result: not identical (20 bytes differ, offsets in docs/PACKAGING.md "Reproducible builds"); cause not yet identified, so the doc says so.
 - Needs owner: no.
 - Next: a possible PL3 follow-up (map offsets, try `/Brepro`), then EX3, PL6, CI1, CI2 (PL4 once B-9 is answered).
+
+## 2026-12-10 (UTC) · run 34
+- Tasks: EX3 ✅ (00bae2e). Stopped after one task; PL6, CI1, CI2 need several CI cycles or measured numbers, left for the next run. `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #29 open; CI was green at the start.
+- CI: green on 00bae2e, all 20 checks including `check:examples`.
+- Changed: new `examples/mcp-tool-approval`: a stdio MCP server (official `@modelcontextprotocol/sdk`) whose `run_deploy` tool asks via `verify()` and returns an `isError` message on any non-verified code; `list_deploys` never prompts. The gate (`guard.ts`) has a mock-based test (verified runs; canceled and not_configured refuse). `check-examples` now also runs an example's `test` script when it has one. README states what it does and does not protect against; no Windows prompt behaviour is claimed for MCP-launched servers.
+- Needs owner: no. Glance: the example adds `@modelcontextprotocol/sdk` and `zod` as example-only dependencies.
+- Next: PL6, CI1, CI2, PL1, PL2 (PL4 once B-9 is answered).
