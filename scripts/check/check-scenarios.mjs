@@ -100,10 +100,13 @@ export function checkScenarios({ ids, plan, referenced, status }) {
 function testFiles(dir, out = []) {
   if (!existsSync(dir)) return out;
   for (const name of readdirSync(dir)) {
-    if (name === "node_modules" || name === "dist" || name === "target") continue;
+    // .native holds the locally built mock binary (gitignored); a binary can contain any byte
+    // sequence, so it would "reference" scenario IDs at random.
+    if (name === "node_modules" || name === "dist" || name === "target" || name === ".native")
+      continue;
     const p = join(dir, name);
     if (statSync(p).isDirectory()) testFiles(p, out);
-    else out.push(p);
+    else if (!name.endsWith(".node")) out.push(p);
   }
   return out;
 }
