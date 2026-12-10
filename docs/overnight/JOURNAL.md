@@ -284,3 +284,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: new non-blocking `miri` job in `ci.yml` (nightly, `cargo miri test -p native-biometrics-core --features mock --lib`); the completion property test runs 16 cases under Miri instead of 1024. Findings triaged: none, 64 tests pass.
 - Needs owner: no. Glance: the job installs an unpinned nightly (informational, `continue-on-error`), adds ~3 min to PR CI in parallel.
 - Next: PL2, PL6, CI1, CI2 (PL4 once B-9 is answered).
+
+## 2026-12-10 (UTC) · run 36
+- Tasks: CI1 ✅ (7b3ae1a). Stopped after one task; PL2 needs a new tool and TS parity design, PL6 and CI2 need measured CI numbers over several runs. `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #29 open; CI was green at the start.
+- CI: green on 7b3ae1a, all 24 checks including the new `Windows arm64 · debug build and load (native)`.
+- Changed: new `windows-arm` job in `ci.yml` on the `windows-11-arm` runner (available to this public repo): native build, load smoke, core tests, mock binding tests and self-check on arm64. The real Hello prompt on arm64 is still a device test (M-row in the checklist).
+- Needs owner: optional, add the new job to the `main-protection` required checks.
+- Next: PL2, PL6, CI2 (PL4 once B-9 is answered).

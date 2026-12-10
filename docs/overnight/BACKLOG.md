@@ -102,7 +102,7 @@ These come before P0. Each keeps its original priority tag and Check.
 - [x] DOC8 (be6d05d, PR #13) · README result-code list is incomplete (review of PR #2, 2026-12-07): `prompt_still_open` (decision 0018) is missing from "## Result codes" in README.md. Add it, and extend the TS2 drift test so every code in `codes.ts` must appear in that README list (and nothing else may). · Check: the extended test fails when a code is removed from the README list; passes with the fix.
 
 ### CI breadth
-- [ ] CI1 · arm64: add a `windows-11-arm` job if the runner is available to public repos; build, load and run mock tests natively. `ci` · Check: job green, or runner unavailable noted in BLOCKED.md with the cross-compile fallback documented.
+- [x] CI1 (7b3ae1a, CI green on 7b3ae1a, job https://github.com/omarobaji/native-biometrics/actions/runs/48478495503/job/148919870753; `windows-arm` job in ci.yml on `windows-11-arm`: build, smoke, Rust core tests, mock binding tests and self-check natively; not added to the required checks, the owner may add it to the ruleset) · arm64: add a `windows-11-arm` job if the runner is available to public repos; build, load and run mock tests natively. `ci` · Check: job green, or runner unavailable noted in BLOCKED.md with the cross-compile fallback documented.
 - [ ] CI2 · Cache and speed: nothing flaky, total PR CI under 15 minutes; failing-test artifacts uploaded. · Check: last 3 runs under budget.
 - [x] CI3 (43b378a; `.github/workflows/nightly.yml`, passes check-workflows; its first real run can only happen after merge, so watch the first scheduled run) · Nightly scheduled CI against `latest` Node and latest Electron beta (non-blocking, opens no issues automatically). · Check: workflow exists, `continue-on-error`.
 
