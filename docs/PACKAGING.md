@@ -20,7 +20,7 @@ Windows and macOS cannot load a native library from inside `app.asar`. Electron 
 }
 ```
 
-**Electron Forge**: add `@electron-forge/plugin-auto-unpack-natives` to `plugins`.
+**Electron Forge**: add `@electron-forge/plugin-auto-unpack-natives` to `plugins`. Forge 8 also unpacks `.node` files by itself when `packagerConfig.asar` is `true`, but not when you pass an options object (`asar: { … }`): that replaces the default, so keep the plugin, or add `unpack: "**/*.node"` to the object.
 
 If the binary still ends up inside the archive, the package detects it and returns `native_load_failed` with `loadReason: "binary_in_asar"` instead of failing silently.
 

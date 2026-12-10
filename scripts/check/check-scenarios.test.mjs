@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative } from "node:path";
 import { test } from "node:test";
-import { checkScenarios, planIds, referencedIds, scenarioIds } from "./check-scenarios.mjs";
+import {
+  checkScenarios,
+  collectTestFiles,
+  planIds,
+  referencedIds,
+  scenarioIds,
+} from "./check-scenarios.mjs";
 
 const scenarios =
   "| ID | Scenario | Owner |\n|---|---|---|\n| L1 | a | Package |\n| L2 | b | OS |\n| C1 | c | Package |\n| C2 | d | OS |\n| Q9 | e | App |\n";
@@ -76,4 +85,15 @@ test("a PLAN ID that SCENARIOS does not have fails", () => {
   const i = base();
   i.plan.add("L9");
   assert.match(checkScenarios(i).problems.join("\n"), /L9, which is not in design\/SCENARIOS\.md/);
+});
+
+test("skips the locally built mock binary, which would match IDs at random", () => {
+  const root = mkdtempSync(join(tmpdir(), "scenarios-"));
+  const testDir = join(root, "packages", "pkg", "test");
+  mkdirSync(join(testDir, ".native"), { recursive: true });
+  writeFileSync(join(testDir, "a.test.ts"), "// L1");
+  writeFileSync(join(testDir, ".native", "native-biometrics.node"), "binary C2 Q9");
+  writeFileSync(join(testDir, "stray.node"), "binary L2");
+  const files = collectTestFiles(root).map((f) => relative(root, f).split("\\").join("/"));
+  assert.deepEqual(files, ["packages/pkg/test/a.test.ts"]);
 });

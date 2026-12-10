@@ -5,7 +5,7 @@
 //
 //   builder          electron-builder, asarUnpack            -> binary loads from app.asar.unpacked
 //   forge            Electron Forge + auto-unpack-natives    -> binary loads from app.asar.unpacked
-//   forge-negative   Electron Forge, asar, NO unpacking      -> loader answers binary_in_asar
+//   forge-negative   Electron Forge, asar: {} (NO unpacking) -> loader answers binary_in_asar
 //
 // Usage: node scripts/fixtures/run-fixtures.mjs [builder|forge|forge-negative ...]
 // Needs: `npm run build:mock-native && npm run build:ts` at the repository root, and
@@ -20,6 +20,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkReport } from "./assert-report.mjs";
@@ -167,12 +168,20 @@ function packageWithBuilder(app) {
 }
 
 function packageWithForge(app, unpack) {
-  const plugin = join(tools, "node_modules", "@electron-forge", "plugin-auto-unpack-natives");
+  // Resolve the plugin the way Node does from the tools folder: Forge 8 packages are ESM-only
+  // with an "exports" map and no "main", so a require() of the package folder path fails.
+  const plugin = createRequire(join(tools, "package.json")).resolve(
+    "@electron-forge/plugin-auto-unpack-natives",
+  );
+  // Negative fixture: an options object, not `asar: true`. Since Forge 8 (@electron/packager 20),
+  // `asar: true` unpacks *.node files by default; an object replaces that default, which is how
+  // an app that sets its own ASAR options still ends up with the binary inside app.asar.
+  const asar = unpack ? "true" : "{}";
   writeFileSync(
     join(app, "forge.config.cjs"),
     `const { AutoUnpackNativesPlugin } = require(${JSON.stringify(plugin)});
 module.exports = {
-  packagerConfig: { asar: true, name: "NbFixture" },
+  packagerConfig: { asar: ${asar}, name: "NbFixture" },
   plugins: ${unpack ? "[new AutoUnpackNativesPlugin({})]" : "[]"},
 };
 `,
