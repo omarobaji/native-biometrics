@@ -11,3 +11,9 @@ Format is in [RUNBOOK.md](RUNBOOK.md).
 
 ### B-7 · Owner decisions waiting (not blocking runs) · 2026-12-07
 - RC10: whether to act on the orphaned-dialog finding depends on M18.
+
+### B-9 · PL4 Scorecard workflow needs a pinned `ossf/scorecard-action` SHA · 2026-12-10
+- What I tried: reading the latest release tag and its commit SHA of `ossf/scorecard-action` with `gh api`, to pin it like every other action (check-workflows requires a full 40-hex SHA).
+- What failed: this run's GitHub access covers only `omarobaji/native-biometrics`, so the read was refused (HTTP 403). I did not invent a SHA or look for another route.
+- What I need from the owner: either a run with that repository readable, or the SHA of the current `ossf/scorecard-action` release. Two design points for whoever writes it: (1) `publish_results: true` (needed for the badge) requires `id-token: write`, which `check-workflows` allows only in the `release` environment, so the badge needs an owner decision on that rule (proposal first); without it the workflow can upload SARIF with `security-events: write` only. (2) Scorecard does not run on `pull_request`, so the first real run happens after merge to main (like `nightly.yml`).
+

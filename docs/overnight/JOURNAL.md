@@ -248,3 +248,11 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: the release dry-run now also writes a Cargo CycloneDX SBOM per shipped target (5 files) next to the npm one, listed in SHA256SUMS; RELEASING.md updated.
 - Needs owner: no. Glance: `cargo install cargo-cyclonedx` adds ~1.5 min to the pack job.
 - Next: P2 items (PL1-PL4, PL6, EX1-EX3, DOC9, CI1, CI2) or owner/device items.
+
+## 2026-12-10 (UTC) · run 31
+- Tasks: EX2 ✅ (6bd8dab). PL4 ⚠ blocked (B-9). Stopped after one task; EX3 needs an MCP SDK dependency and a test hook in `check:examples`, left for the next run. `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #29 open; CI was green on 4d53d90 at the start.
+- CI: green on 6bd8dab for TypeScript 22/24/26, Rust, MSRV, deny, machete, Windows, macOS, links, Fixtures 44/45 and packaged; Fixtures 43, CodeQL · rust and cargo-audit were still running when written.
+- Changed: new `examples/electron-safe-storage-vault` (secret kept with `safeStorage`, revealed only after `verify()`); its README opens by saying it is a UI gate, not a biometric-bound key. Listed in `examples/README.md`; `check:examples` builds it.
+- Needs owner: PL4 needs the `ossf/scorecard-action` SHA and a decision about `id-token: write` for the badge (B-9).
+- Next: EX3, PL3, PL6, DOC9, CI1, CI2 (PL4 once B-9 is answered)
+
