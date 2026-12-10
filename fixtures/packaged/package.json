@@ -4,8 +4,8 @@
   "version": "0.0.0",
   "description": "Packagers used by scripts/fixtures/run-fixtures.mjs (backlog EL1). Not part of the published package.",
   "devDependencies": {
-    "@electron-forge/cli": "^7.10.2",
-    "@electron-forge/plugin-auto-unpack-natives": "^7.10.2",
+    "@electron-forge/cli": "^8.0.1",
+    "@electron-forge/plugin-auto-unpack-natives": "^8.0.1",
     "electron": "^45.6.1",
     "electron-builder": "^26.0.12"
   }
