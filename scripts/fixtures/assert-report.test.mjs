@@ -38,13 +38,6 @@ test("loads: both helpers must load the binary and answer a prompt", () => {
   }
 });
 
-test("signature_rejected: passes only for exactly that error", () => {
-  const expected = "signature_rejected";
-  assert.deepEqual(checkReport(expected, failed("native_load_failed", expected)), []);
-  assert.equal(checkReport(expected, failed("native_load_failed", "other")).length, 1);
-  assert.ok(checkReport(expected, loaded("/x.node")).length >= 1);
-});
-
 test("binary_in_asar: passes only for exactly that error", () => {
   assert.deepEqual(
     checkReport("binary_in_asar", failed("native_load_failed", "binary_in_asar")),
@@ -59,7 +52,7 @@ test("binary_in_asar: passes only for exactly that error", () => {
 });
 
 test("a missing report, a crash and a malformed report never pass", () => {
-  for (const expectation of ["loads", "binary_in_asar", "signature_rejected"]) {
+  for (const expectation of ["loads", "binary_in_asar"]) {
     assert.equal(checkReport(expectation, undefined).length, 1);
     assert.equal(checkReport(expectation, null).length, 1);
     assert.equal(checkReport(expectation, { crash: "boom" }).length, 1);

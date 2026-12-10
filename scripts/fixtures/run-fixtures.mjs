@@ -7,10 +7,10 @@
 //                    (macOS: then signed with the hardened runtime, ad-hoc)
 //   forge            Electron Forge + auto-unpack-natives    -> binary loads from app.asar.unpacked
 //   forge-negative   Electron Forge, asar: {} (NO unpacking) -> loader answers binary_in_asar
-//   hardened-negative  macOS only: a hardened Node.js that keeps library validation on, like an app
-//                    whose own signature does not cover our binary -> signature_rejected
 //
-// CI has no Developer ID, so what stays unproven here is a real Team ID and notarisation.
+// Not provable in CI: GitHub's macOS runners have System Integrity Protection off, so macOS does not
+// enforce library validation there (loadReason signature_rejected), and there is no Developer ID, so
+// a real Team ID and notarisation stay a device test.
 //
 // Usage: node scripts/fixtures/run-fixtures.mjs [builder|forge|forge-negative ...]
 // Needs: `npm run build:mock-native && npm run build:ts` at the repository root, and
@@ -38,7 +38,6 @@ const FIXTURES = {
   builder: { expectation: "loads" },
   forge: { expectation: "loads" },
   "forge-negative": { expectation: "binary_in_asar" },
-  "hardened-negative": { expectation: "signature_rejected", only: "darwin" },
 };
 const mac = process.platform === "darwin";
 const platform = mac ? "darwin" : "win32";
@@ -188,15 +187,16 @@ function packageWithBuilder(app) {
   );
   if (!mac) return join(app, "dist", "win-unpacked");
   const dir = join(app, "dist", arch === "arm64" ? "mac-arm64" : "mac");
-  signHardened(join(dir, "NbFixture.app"), [...JIT, "disable-library-validation"], ["--deep"]);
+  signHardened(join(dir, "NbFixture.app"), [
+    "allow-jit", // V8
+    "allow-unsigned-executable-memory", // V8
+    "disable-library-validation", // ad-hoc signatures share no Team ID
+  ]);
   return dir;
 }
 
-/** What V8 needs under the hardened runtime. */
-const JIT = ["allow-jit", "allow-unsigned-executable-memory"];
-
 /** macOS: ad-hoc signs `path` with the hardened runtime and the given `com.apple.security.cs.*`. */
-function signHardened(path, entitlements, extraArgs = []) {
+function signHardened(path, entitlements) {
   const plist = join(work, "entitlements.plist");
   const keys = entitlements.map((name) => `<key>com.apple.security.cs.${name}</key><true/>`);
   writeFileSync(
@@ -205,7 +205,7 @@ function signHardened(path, entitlements, extraArgs = []) {
   );
   must("codesign", [
     "--force",
-    ...extraArgs,
+    "--deep",
     "--sign",
     "-",
     "--options",
@@ -214,29 +214,7 @@ function signHardened(path, entitlements, extraArgs = []) {
     plist,
     path,
   ]);
-  must("codesign", ["--verify", "--strict", ...extraArgs, path]);
-}
-
-/**
- * A hardened process with library validation on refuses a library signed by someone else. An
- * Electron app signed that way cannot even load its own framework without a real Team ID, so this
- * uses a copy of Node.js, which is one file.
- */
-function runHardenedNode(app, name) {
-  const node = join(work, name, "node-hardened");
-  copyFileSync(process.execPath, node);
-  signHardened(node, JIT);
-  const reportFile = join(work, name, "self-check.json");
-  const script = join(app, "check.cjs");
-  writeFileSync(
-    script,
-    `require("native-biometrics").selfCheck().then((report) =>
-  require("node:fs").writeFileSync(${JSON.stringify(reportFile)}, JSON.stringify(report)));
-`,
-  );
-  const status = run(node, [script], { cwd: app, timeout: 120_000 });
-  log(`${name}: hardened Node.js exited with ${status}`);
-  return readReport(reportFile, name);
+  must("codesign", ["--verify", "--strict", "--deep", path]);
 }
 
 function packageWithForge(app, unpack) {
@@ -284,10 +262,6 @@ function runPackaged(dir, name) {
   rmSync(reportFile, { force: true });
   const status = run(exe, ["--self-check", reportFile], { timeout: 120_000, stdio: "inherit" });
   log(`${name}: packaged app exited with ${status}`);
-  return readReport(reportFile, name);
-}
-
-function readReport(reportFile, name) {
   if (!existsSync(reportFile)) return undefined;
   const report = readJson(reportFile);
   log(`${name}: self-check report\n${JSON.stringify(report, null, 2)}`);
@@ -303,23 +277,17 @@ function verifyPackageExit(dir) {
   );
 }
 
-/** Does this fixture run on this OS? */
-function available(name) {
-  const { only } = FIXTURES[name];
-  return only === undefined || only === platform;
-}
-
 function main() {
   if (!mac && (process.platform !== "win32" || process.arch !== "x64")) {
     console.error("[fixtures] These fixtures run on Windows x64 and macOS only.");
     process.exit(2);
   }
   const wanted = process.argv.slice(2);
-  const names = wanted.length > 0 ? wanted : Object.keys(FIXTURES).filter(available);
+  const names = wanted.length > 0 ? wanted : Object.keys(FIXTURES);
   for (const name of names) {
-    if (!(name in FIXTURES) || !available(name)) {
+    if (!(name in FIXTURES)) {
       console.error(
-        `[fixtures] Unknown fixture "${name}" on ${platform}. Known: ${Object.keys(FIXTURES).filter(available).join(", ")}`,
+        `[fixtures] Unknown fixture "${name}". Known: ${Object.keys(FIXTURES).join(", ")}`,
       );
       process.exit(2);
     }
@@ -332,12 +300,6 @@ function main() {
     log(`=== ${name} (expects: ${expectation}) ===`);
     try {
       const app = stageApp(name, tarballs);
-      if (expectation === "signature_rejected") {
-        const problems = checkReport(expectation, runHardenedNode(app, name));
-        if (problems.length > 0) failures.push(`${name}: ${problems.join(" ")}`);
-        else log(`${name}: OK`);
-        continue;
-      }
       const dir =
         name === "builder" ? packageWithBuilder(app) : packageWithForge(app, name === "forge");
       const report = runPackaged(dir, name);

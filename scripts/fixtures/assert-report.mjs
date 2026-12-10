@@ -1,20 +1,18 @@
 // Decides whether a packaged fixture behaved as expected (backlog EL1). Pure, so it is unit-tested
 // on every OS; scripts/fixtures/run-fixtures.mjs feeds it the real self-check report.
 //
-// Three expectations:
+// Two expectations:
 //   "loads"       the binary was unpacked: the self-check loaded it from app.asar.unpacked, in the
 //                 main process and in the helpers of isolation "process" and "worker", and a
 //                 prompt through each helper was answered
 //   "binary_in_asar"  the binary stayed inside app.asar: the loader refused it with
 //                 code native_load_failed and details.loadReason binary_in_asar (docs/ERRORS.md)
-//   "signature_rejected"  macOS library validation refused the binary: code native_load_failed and
-//                 details.loadReason signature_rejected
 //
 // A negative fixture passes ONLY when the expected error appears. A crash, a missing report or a
 // different error code is a failure, so it cannot go green for the wrong reason.
 
 /**
- * @param {"loads" | "binary_in_asar" | "signature_rejected"} expectation
+ * @param {"loads" | "binary_in_asar"} expectation
  * @param {unknown} report the parsed JSON written by the packaged app, or undefined if none
  * @returns {string[]} problems, empty when the fixture behaved as expected
  */
@@ -45,7 +43,7 @@ export function checkReport(expectation, report) {
     }
     return problems;
   }
-  if (expectation === "binary_in_asar" || expectation === "signature_rejected") {
+  if (expectation === "binary_in_asar") {
     const problems = [];
     if (binary.loaded === true) {
       problems.push(`Expected the load to fail with ${expectation}, but the binary loaded.`);

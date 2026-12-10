@@ -1,7 +1,7 @@
 # Packaged-app fixtures (backlog EL1, PLAN.md Phase 7): real packagers, real packaged apps, the
 # mock binding. Proves the unpacking advice in docs/PACKAGING.md in every isolation mode, and that a
 # binary left inside app.asar is reported as binary_in_asar. On macOS the app is also signed with the
-# hardened runtime (ad-hoc: CI has no Developer ID). The real prompts stay a device test.
+# hardened runtime (ad-hoc, and without library validation: see run-fixtures.mjs). The real prompts stay a device test.
 name: Fixtures
 
 on:
