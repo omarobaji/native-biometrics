@@ -263,3 +263,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: new `docs/NATIVE-BIOMETRICS-VS-WEBAUTHN.md`, linked from README "Why this exists". Claims are limited to what MDN, Chromium's origins page and Clerk's Electron passkeys page say, each linked. None of them mention `file://`, so the page says that and tells readers to test; it does not assert that `file://` fails.
 - Needs owner: glance. The README comparison table row "Works from `file://` / custom schemes: No, needs a secure origin" is stronger than the sources; not changed here.
 - Next: EX3, PL3, PL6, CI1, CI2 (PL4 once B-9 is answered)
+
+## 2026-12-10 (UTC) · run 33
+- Tasks: PL3 ✅ (95c699a). Stopped after one task; EX3, PL6, CI1, CI2 need new dependencies, design or several CI cycles. `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #29 open; CI was green at the start.
+- CI: green on 95c699a, all 20 checks including the new `Reproducible build` job.
+- Changed: new informational workflow `reproducible.yml` builds the x64 release twice and compares hashes. Result: not identical (20 bytes differ, offsets in docs/PACKAGING.md "Reproducible builds"); cause not yet identified, so the doc says so.
+- Needs owner: no.
+- Next: a possible PL3 follow-up (map offsets, try `/Brepro`), then EX3, PL6, CI1, CI2 (PL4 once B-9 is answered).
