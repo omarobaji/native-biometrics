@@ -111,7 +111,7 @@ These come before P0. Each keeps its original priority tag and Check.
 
 ## P2 · Polish and later
 
-- [ ] PL1 · Miri on the pure logic of `crates/core` (completion, mapping) on nightly in a non-blocking job. · Check: job runs; findings triaged in JOURNAL.
+- [x] PL1 (23130a7, CI green on 23130a7, https://github.com/omarobaji/native-biometrics/actions/runs/48471909552/job/148897963210: 64 tests pass under Miri, no findings, ~3 min) · Miri on the pure logic of `crates/core` (completion, mapping) on nightly in a non-blocking job. · Check: job runs; findings triaged in JOURNAL.
 - [ ] PL2 · `cargo-fuzz` target for the HRESULT mapper and TS validator parity. · Check: 60-second fuzz run in CI, non-blocking.
 - [x] PL3 (95c699a, CI green on 95c699a, run 48455423260: two x64 builds differ in 20 bytes; offsets not yet mapped to PE fields, follow-up: dumpbin /headers on the artifacts, then try /Brepro via RUSTFLAGS `-C link-arg=/Brepro`) · Reproducible-build check: build x64 release twice on CI and compare hashes (expect differences from timestamps; document or fix). `ci` · Check: result documented in `docs/PACKAGING.md`.
 - [ ] PL4 (`blocked` 2026-12-10, see BLOCKED.md B-9: needs the commit SHA of `ossf/scorecard-action`, which this session could not read) · OpenSSF Scorecard workflow and badge. · Check: workflow green; actions to improve the score listed.

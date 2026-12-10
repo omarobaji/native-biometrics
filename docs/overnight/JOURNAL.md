@@ -277,3 +277,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: new `examples/mcp-tool-approval`: a stdio MCP server (official `@modelcontextprotocol/sdk`) whose `run_deploy` tool asks via `verify()` and returns an `isError` message on any non-verified code; `list_deploys` never prompts. The gate (`guard.ts`) has a mock-based test (verified runs; canceled and not_configured refuse). `check-examples` now also runs an example's `test` script when it has one. README states what it does and does not protect against; no Windows prompt behaviour is claimed for MCP-launched servers.
 - Needs owner: no. Glance: the example adds `@modelcontextprotocol/sdk` and `zod` as example-only dependencies.
 - Next: PL6, CI1, CI2, PL1, PL2 (PL4 once B-9 is answered).
+
+## 2026-12-10 (UTC) · run 35
+- Tasks: PL1 ✅ (23130a7, 2 CI attempts). Stopped after one task; PL2 needs a new tool (`cargo-fuzz`) and TS parity design, PL6 needs measured CI numbers. `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #29 open; CI was green at the start.
+- CI: green on 23130a7, all 23 checks including the new `Rust · Miri (core logic, non-blocking)` job. Attempt 1 failed only because proptest's failure-persistence calls `getcwd`, which Miri's isolation refuses; fixed with `MIRIFLAGS=-Zmiri-disable-isolation` (no UB involved).
+- Changed: new non-blocking `miri` job in `ci.yml` (nightly, `cargo miri test -p native-biometrics-core --features mock --lib`); the completion property test runs 16 cases under Miri instead of 1024. Findings triaged: none, 64 tests pass.
+- Needs owner: no. Glance: the job installs an unpinned nightly (informational, `continue-on-error`), adds ~3 min to PR CI in parallel.
+- Next: PL2, PL6, CI1, CI2 (PL4 once B-9 is answered).
