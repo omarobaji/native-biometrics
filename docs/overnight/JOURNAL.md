@@ -241,3 +241,53 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - B-8 removed from BLOCKED.md (resolved 2026-12-08, recorded on DOC3).
 - TS5 runtime fixes reviewed by the owner (eb41c3f): accepted as they are.
 - PK1 follow-up: the README copied into the package kept repo-root relative links, which npm resolves under `repository.directory` (packages/native-biometrics) and so break on the npm page. `sync-package-docs.mjs` now rewrites them to `https://github.com/omarobaji/native-biometrics/blob/main/...`, with tests. B-7 now holds only RC10.
+
+## 2026-12-10 (UTC) · run 30
+- Tasks: RE5 ✅ (1c8929f). Stopped after one task; everything else left is partial, owner, device or P2 needing new dependencies/design. `add_repo` not available; the existing clone pushed fine. The branch did not exist on origin, so the sync push created it from main. Draft PR #29 opened.
+- CI: green on 1c8929f (all checks; macOS smoke still queued when written). Release dry-run (workflow_dispatch, dry_run=true) green: publish and sign skipped.
+- Changed: the release dry-run now also writes a Cargo CycloneDX SBOM per shipped target (5 files) next to the npm one, listed in SHA256SUMS; RELEASING.md updated.
+- Needs owner: no. Glance: `cargo install cargo-cyclonedx` adds ~1.5 min to the pack job.
+- Next: P2 items (PL1-PL4, PL6, EX1-EX3, DOC9, CI1, CI2) or owner/device items.
+
+## 2026-12-10 (UTC) · run 31
+- Tasks: EX2 ✅ (6bd8dab). PL4 ⚠ blocked (B-9). Stopped after one task; EX3 needs an MCP SDK dependency and a test hook in `check:examples`, left for the next run. `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #29 open; CI was green on 4d53d90 at the start.
+- CI: green on 6bd8dab for TypeScript 22/24/26, Rust, MSRV, deny, machete, Windows, macOS, links, Fixtures 44/45 and packaged; Fixtures 43, CodeQL · rust and cargo-audit were still running when written.
+- Changed: new `examples/electron-safe-storage-vault` (secret kept with `safeStorage`, revealed only after `verify()`); its README opens by saying it is a UI gate, not a biometric-bound key. Listed in `examples/README.md`; `check:examples` builds it.
+- Needs owner: PL4 needs the `ossf/scorecard-action` SHA and a decision about `id-token: write` for the badge (B-9).
+- Next: EX3, PL3, PL6, DOC9, CI1, CI2 (PL4 once B-9 is answered)
+
+
+## 2026-12-10 (UTC) · run 32
+- Tasks: DOC9 ✅ (b388662). Stopped after one task; the rest need new dependencies, design or owner input. `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #29 open; CI was green on a322ea6 at the start.
+- CI: green on b388662, all 19 checks including links.
+- Changed: new `docs/NATIVE-BIOMETRICS-VS-WEBAUTHN.md`, linked from README "Why this exists". Claims are limited to what MDN, Chromium's origins page and Clerk's Electron passkeys page say, each linked. None of them mention `file://`, so the page says that and tells readers to test; it does not assert that `file://` fails.
+- Needs owner: glance. The README comparison table row "Works from `file://` / custom schemes: No, needs a secure origin" is stronger than the sources; not changed here.
+- Next: EX3, PL3, PL6, CI1, CI2 (PL4 once B-9 is answered)
+
+## 2026-12-10 (UTC) · run 33
+- Tasks: PL3 ✅ (95c699a). Stopped after one task; EX3, PL6, CI1, CI2 need new dependencies, design or several CI cycles. `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #29 open; CI was green at the start.
+- CI: green on 95c699a, all 20 checks including the new `Reproducible build` job.
+- Changed: new informational workflow `reproducible.yml` builds the x64 release twice and compares hashes. Result: not identical (20 bytes differ, offsets in docs/PACKAGING.md "Reproducible builds"); cause not yet identified, so the doc says so.
+- Needs owner: no.
+- Next: a possible PL3 follow-up (map offsets, try `/Brepro`), then EX3, PL6, CI1, CI2 (PL4 once B-9 is answered).
+
+## 2026-12-10 (UTC) · run 34
+- Tasks: EX3 ✅ (00bae2e). Stopped after one task; PL6, CI1, CI2 need several CI cycles or measured numbers, left for the next run. `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #29 open; CI was green at the start.
+- CI: green on 00bae2e, all 20 checks including `check:examples`.
+- Changed: new `examples/mcp-tool-approval`: a stdio MCP server (official `@modelcontextprotocol/sdk`) whose `run_deploy` tool asks via `verify()` and returns an `isError` message on any non-verified code; `list_deploys` never prompts. The gate (`guard.ts`) has a mock-based test (verified runs; canceled and not_configured refuse). `check-examples` now also runs an example's `test` script when it has one. README states what it does and does not protect against; no Windows prompt behaviour is claimed for MCP-launched servers.
+- Needs owner: no. Glance: the example adds `@modelcontextprotocol/sdk` and `zod` as example-only dependencies.
+- Next: PL6, CI1, CI2, PL1, PL2 (PL4 once B-9 is answered).
+
+## 2026-12-10 (UTC) · run 35
+- Tasks: PL1 ✅ (23130a7, 2 CI attempts). Stopped after one task; PL2 needs a new tool (`cargo-fuzz`) and TS parity design, PL6 needs measured CI numbers. `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #29 open; CI was green at the start.
+- CI: green on 23130a7, all 23 checks including the new `Rust · Miri (core logic, non-blocking)` job. Attempt 1 failed only because proptest's failure-persistence calls `getcwd`, which Miri's isolation refuses; fixed with `MIRIFLAGS=-Zmiri-disable-isolation` (no UB involved).
+- Changed: new non-blocking `miri` job in `ci.yml` (nightly, `cargo miri test -p native-biometrics-core --features mock --lib`); the completion property test runs 16 cases under Miri instead of 1024. Findings triaged: none, 64 tests pass.
+- Needs owner: no. Glance: the job installs an unpinned nightly (informational, `continue-on-error`), adds ~3 min to PR CI in parallel.
+- Next: PL2, PL6, CI1, CI2 (PL4 once B-9 is answered).
+
+## 2026-12-10 (UTC) · run 36
+- Tasks: CI1 ✅ (7b3ae1a). Stopped after one task; PL2 needs a new tool and TS parity design, PL6 and CI2 need measured CI numbers over several runs. `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #29 open; CI was green at the start.
+- CI: green on 7b3ae1a, all 24 checks including the new `Windows arm64 · debug build and load (native)`.
+- Changed: new `windows-arm` job in `ci.yml` on the `windows-11-arm` runner (available to this public repo): native build, load smoke, core tests, mock binding tests and self-check on arm64. The real Hello prompt on arm64 is still a device test (M-row in the checklist).
+- Needs owner: optional, add the new job to the `main-protection` required checks.
+- Next: PL2, PL6, CI2 (PL4 once B-9 is answered).

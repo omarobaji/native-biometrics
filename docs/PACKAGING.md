@@ -105,6 +105,14 @@ The published Windows `.node` files are **not code-signed yet** (see the README'
 - Each GitHub release lists the SHA-256 of every binary in `SHA256SUMS`.
 - If you sign your app, check whether your packager also signs `.node` files in `app.asar.unpacked`; a step-by-step guide for electron-builder and Electron Forge is planned.
 
+## Reproducible builds
+
+The `Reproducible build` workflow (`.github/workflows/reproducible.yml`, informational, runs on `windows-latest`) builds the x64 release `.node` twice from the same checkout with a clean `target` directory in between, and prints both SHA-256 values in the job summary.
+
+Result of the first run (2026-12-10, [run 48455423260](https://github.com/omarobaji/native-biometrics/actions/runs/48455423260)): **not bit-for-bit identical**. Both files are 561,664 bytes; 20 bytes differ, at file offsets `0x118`, `0x6ab94`, `0x6abb0`, `0x6abcc` and a run starting at `0x6af30`. We have not mapped these offsets to PE fields yet, so we do not claim what they are; the usual candidates for MSVC links are the header timestamp and debug-directory entries, which is a hypothesis to check with `dumpbin /headers` on the two uploaded artifacts (`reproducible-build-inputs`). Same-path, same-runner builds are the easy case; a different checkout path was not tested.
+
+What this means for users: compare the published `SHA256SUMS` and the npm provenance attestation, not a local rebuild's hash.
+
 ## Auto-updates
 
 Windows locks a loaded `.node` file. Before an update replaces files, quit all app processes. With `isolation: "process"`, call `await biometrics.shutdown()` first so the helper process exits and releases the file.

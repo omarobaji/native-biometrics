@@ -8,6 +8,8 @@
 | [`electron-isolation/`](electron-isolation/) | Production app that must never freeze or crash because of native code | `isolation: "process"`, logging into your log file, shutting the helper down before auto-update |
 | [`handling-every-result/`](handling-every-result/) | Support team needs a precise message for every outcome | Exhaustive `switch` over result codes, type-checked |
 | [`node-cli-deploy-guard/`](node-cli-deploy-guard/) | Internal CLI that must confirm the operator before deploying to production | Plain Node, no window, timeout, clear exit codes |
+| [`electron-safe-storage-vault/`](electron-safe-storage-vault/) | Small secret store (API token) that an app shows only after the user is verified | `safeStorage` + `verify()`; plainly a UI gate, not a biometric-bound key |
+| [`mcp-tool-approval/`](mcp-tool-approval/) | MCP server whose sensitive tool (a deploy) must be approved by the person at the keyboard | `verify()` before a tool runs, refusal messages for the agent, a test with the mock |
 
 ## Running an example against your local build
 

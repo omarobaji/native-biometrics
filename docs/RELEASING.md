@@ -22,7 +22,7 @@ All five always carry the same version. So do the Rust crates, and the Windows v
    **build-macos:** calls [`binaries-macos.yml`](../.github/workflows/binaries-macos.yml): both Apple slices merged with `lipo` and ad-hoc signed on a `macos-26` runner, then the Mach-O gate (slices, linked libraries, minimum macOS 11.0), the size budget per slice, and a load test on Apple silicon and on Intel.
 4. **collect:** puts the three Windows binaries into one artifact, so signing is one request and one approval per release, and checks that the macOS binary is there. The macOS binary is never sent to SignPath (Authenticode is Windows-only; it is ad-hoc signed, 0022 D-M4), so the README never calls it "signed".
 5. **sign:** only when the repository variable `SIGNPATH_ENABLED` is `true` (after SignPath Foundation accepts the project). Submits the artifact to SignPath and waits up to 110 minutes for the approver to approve it.
-6. **pack:** copies each binary into its binding package, removes `"private": true` from the main package, injects the `optionalDependencies`, packs the five tarballs, checks the main tarball's exact file list, writes a CycloneDX SBOM and `SHA256SUMS`. Everything is uploaded as the `release-packages` artifact. The job summary says whether the binaries are signed.
+6. **pack:** copies each binary into its binding package, removes `"private": true` from the main package, injects the `optionalDependencies`, packs the five tarballs, checks the main tarball's exact file list, writes CycloneDX SBOMs (`sbom.cdx.json` for the npm package, `sbom-cargo-<target>.cdx.json` for the crates compiled into each binary, from a pinned `cargo-cyclonedx`) and `SHA256SUMS`. Everything is uploaded as the `release-packages` artifact. The job summary says whether the binaries are signed.
 7. **publish:** real runs only. Runs in the protected `release` environment, so it waits for an owner's approval. Checks the guard again and the checksums, then publishes the bindings first and the main package last, with npm trusted publishing and provenance. No npm token exists anywhere. A version that is already on npm is skipped, so a run that failed half-way can be re-run.
 
 A **dry run** (the default) does steps 1–6 from any branch and publishes nothing. Download `release-packages` from the run to inspect exactly what would be published.
@@ -61,7 +61,7 @@ Done once, before the first real release:
    npx native-biometrics self-check
    ```
    npmjs.com shows a provenance badge linking the version to the workflow run.
-6. **GitHub release:** `gh release create v0.1.0-beta.0 --prerelease --notes-file <changelog excerpt>`, attaching `SHA256SUMS` and `sbom.cdx.json` from the run's artifact.
+6. **GitHub release:** `gh release create v0.1.0-beta.0 --prerelease --notes-file <changelog excerpt>`, attaching `SHA256SUMS` and the `sbom*.cdx.json` files from the run's artifact.
 
 ## Pre-releases and `latest`
 
