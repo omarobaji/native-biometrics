@@ -117,7 +117,7 @@ These come before P0. Each keeps its original priority tag and Check.
 - [x] PL3 (95c699a, CI green on 95c699a, run 48455423260: two x64 builds differ in 20 bytes; offsets not yet mapped to PE fields, follow-up: dumpbin /headers on the artifacts, then try /Brepro via RUSTFLAGS `-C link-arg=/Brepro`) · Reproducible-build check: build x64 release twice on CI and compare hashes (expect differences from timestamps; document or fix). `ci` · Check: result documented in `docs/PACKAGING.md`.
 - [ ] PL4 (`blocked` 2026-12-10, see BLOCKED.md B-9: needs the commit SHA of `ossf/scorecard-action`, which this session could not read) · OpenSSF Scorecard workflow and badge. · Check: workflow green; actions to improve the score listed.
 - [x] PL5 (802ba56, CI green on 802ba56; bug form already required self-check, its stale "before v0.1" note fixed; an existing PR template was kept (my duplicate collided by case on Windows/macOS and was removed); test extended) · Issue/PR templates audited against CONTRIBUTING; `self-check` output required in bug reports. · Check: templates updated.
-- [ ] PL6 · Benchmarks (call overhead, cold-load time) with a recorded baseline in `docs/PERFORMANCE.md`, measured on CI runner and labelled as such. · Check: script exists; numbers labelled with environment.
+- [x] PL6 (done 2026-12-10 run 37: script + informational `bench` job in ci.yml + `docs/PERFORMANCE.md` baseline from CI run 48671635227; x64 only, TS-layer import cost, arm64 and helper-process mode not measured yet) · Benchmarks (call overhead, cold-load time) with a recorded baseline in `docs/PERFORMANCE.md`, measured on CI runner and labelled as such. · Check: script exists; numbers labelled with environment.
 
 ### Adoption (owner-added 2026-12-07, after the beta.1 review)
 

@@ -291,3 +291,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: new `windows-arm` job in `ci.yml` on the `windows-11-arm` runner (available to this public repo): native build, load smoke, core tests, mock binding tests and self-check on arm64. The real Hello prompt on arm64 is still a device test (M-row in the checklist).
 - Needs owner: optional, add the new job to the `main-protection` required checks.
 - Next: PL2, PL6, CI2 (PL4 once B-9 is answered).
+
+## 2026-12-10 (UTC) · run 37
+- Tasks: PL6 ✅ (864e4f0 + docs commit below). Stopped after one task; PL2 needs a new tool (`cargo-fuzz`) and TS parity design, CI2 needs measured numbers over several runs. `add_repo` not available; the existing clone pushed fine. The branch did not exist on origin, so the sync push created it from main; no PR was open, so I opened draft PR #34.
+- CI: green on 864e4f0, all 22 checks including the new `Benchmarks · Windows release binary (informational)` job.
+- Changed: new `scripts/bench/bench.mjs` (`npm run bench`) with unit tests and an informational Windows release-binary CI job; `docs/PERFORMANCE.md` holds a labelled baseline (cold load 3.19 ms, `nativeInfo()` 0.58 µs, `availability()` 180 µs median). Found: the nightly Electron-beta job fails on main because Electron 46 beta typings drop the sync `safeStorage` methods; added as CI4, not fixed.
+- Needs owner: no. Glance: CI4 decision (async safeStorage vs pinned Electron range).
+- Next: CI4, PL2, CI2 (PL4 once B-9 is answered).
