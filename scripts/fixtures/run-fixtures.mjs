@@ -1,11 +1,16 @@
 #!/usr/bin/env node
-// Packaged-app fixtures (backlog EL1). Windows x64 only: it builds three tiny Electron apps that
-// use native-biometrics with the MOCK binding, packages them, runs the packaged .exe with
-// `--self-check <file>` and checks what the loader reported.
+// Packaged-app fixtures (backlog EL1). Windows x64 and macOS: it builds tiny Electron apps that use
+// native-biometrics with the MOCK binding, packages them, runs the packaged app with
+// `--self-check <file>` and checks what the loader reported, in every isolation mode.
 //
 //   builder          electron-builder, asarUnpack            -> binary loads from app.asar.unpacked
+//                    (macOS: then signed with the hardened runtime, ad-hoc)
 //   forge            Electron Forge + auto-unpack-natives    -> binary loads from app.asar.unpacked
 //   forge-negative   Electron Forge, asar: {} (NO unpacking) -> loader answers binary_in_asar
+//   hardened-negative  macOS only: a hardened Node.js that keeps library validation on, like an app
+//                    whose own signature does not cover our binary -> signature_rejected
+//
+// CI has no Developer ID, so what stays unproven here is a real Team ID and notarisation.
 //
 // Usage: node scripts/fixtures/run-fixtures.mjs [builder|forge|forge-negative ...]
 // Needs: `npm run build:mock-native && npm run build:ts` at the repository root, and
@@ -33,7 +38,12 @@ const FIXTURES = {
   builder: { expectation: "loads" },
   forge: { expectation: "loads" },
   "forge-negative": { expectation: "binary_in_asar" },
+  "hardened-negative": { expectation: "signature_rejected", only: "darwin" },
 };
+const mac = process.platform === "darwin";
+const platform = mac ? "darwin" : "win32";
+const arch = process.arch;
+const bindingFolder = mac ? "darwin-universal" : "win32-x64-msvc";
 
 const log = (msg) => console.log(`[fixtures] ${msg}`);
 
@@ -73,7 +83,7 @@ function buildTarballs() {
   if (!existsSync(mock)) {
     throw new Error("The mock binary is missing. Run `npm run build:mock-native` first.");
   }
-  const file = "native-biometrics.win32-x64-msvc.node";
+  const file = `native-biometrics.${bindingFolder}.node`;
   const bindingDir = join(work, "binding");
   rmSync(bindingDir, { recursive: true, force: true });
   mkdirSync(bindingDir, { recursive: true });
@@ -82,11 +92,11 @@ function buildTarballs() {
     join(bindingDir, "package.json"),
     JSON.stringify(
       {
-        name: "@native-biometrics/binding-win32-x64-msvc",
+        name: `@native-biometrics/binding-${bindingFolder}`,
         version,
         main: file,
-        os: ["win32"],
-        cpu: ["x64"],
+        os: [platform],
+        ...(mac ? {} : { cpu: ["x64"] }),
         files: [file],
       },
       null,
@@ -97,7 +107,7 @@ function buildTarballs() {
 
   const tgz = readdirSync(dest);
   const main = tgz.find((f) => /^native-biometrics-\d/.test(f));
-  const binding = tgz.find((f) => f.startsWith("native-biometrics-binding-win32-x64-msvc-"));
+  const binding = tgz.find((f) => f.startsWith(`native-biometrics-binding-${bindingFolder}-`));
   if (!main || !binding) throw new Error(`Tarballs not found in ${dest}: ${tgz.join(", ")}`);
   return { main: join(dest, main), binding: join(dest, binding) };
 }
@@ -126,7 +136,7 @@ function stageApp(name, tarballs) {
         main: "main.cjs",
         dependencies: {
           "native-biometrics": `file:${tarballs.main}`,
-          "@native-biometrics/binding-win32-x64-msvc": `file:${tarballs.binding}`,
+          [`@native-biometrics/binding-${bindingFolder}`]: `file:${tarballs.binding}`,
         },
         devDependencies: { electron },
         config: { forge: "./forge.config.cjs" },
@@ -150,8 +160,11 @@ function packageWithBuilder(app) {
         directories: { output: "dist" },
         files: ["main.cjs", "package.json", "node_modules/**/*"],
         asar: true,
-        asarUnpack: ["**/*.node"],
+        // Exactly what docs/PACKAGING.md tells apps to use.
+        asarUnpack: ["**/node_modules/@native-biometrics/**/*.node"],
         npmRebuild: false,
+        // Signed below with the hardened runtime: CI has no certificate for electron-builder to use.
+        mac: { target: "dir", identity: null },
         win: { target: "dir", signAndEditExecutable: false },
       },
       null,
@@ -161,10 +174,69 @@ function packageWithBuilder(app) {
   const cli = join(tools, "node_modules", "electron-builder", "cli.js");
   must(
     process.execPath,
-    [cli, "--dir", "--win", "--x64", "--config", "electron-builder.json", "--publish", "never"],
+    [
+      cli,
+      "--dir",
+      mac ? "--mac" : "--win",
+      `--${arch}`,
+      "--config",
+      "electron-builder.json",
+      "--publish",
+      "never",
+    ],
     { cwd: app, env: { ...process.env, CSC_IDENTITY_AUTO_DISCOVERY: "false" } },
   );
-  return join(app, "dist", "win-unpacked");
+  if (!mac) return join(app, "dist", "win-unpacked");
+  const dir = join(app, "dist", arch === "arm64" ? "mac-arm64" : "mac");
+  signHardened(join(dir, "NbFixture.app"), [...JIT, "disable-library-validation"], ["--deep"]);
+  return dir;
+}
+
+/** What V8 needs under the hardened runtime. */
+const JIT = ["allow-jit", "allow-unsigned-executable-memory"];
+
+/** macOS: ad-hoc signs `path` with the hardened runtime and the given `com.apple.security.cs.*`. */
+function signHardened(path, entitlements, extraArgs = []) {
+  const plist = join(work, "entitlements.plist");
+  const keys = entitlements.map((name) => `<key>com.apple.security.cs.${name}</key><true/>`);
+  writeFileSync(
+    plist,
+    `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>${keys.join("")}</dict></plist>\n`,
+  );
+  must("codesign", [
+    "--force",
+    ...extraArgs,
+    "--sign",
+    "-",
+    "--options",
+    "runtime",
+    "--entitlements",
+    plist,
+    path,
+  ]);
+  must("codesign", ["--verify", "--strict", ...extraArgs, path]);
+}
+
+/**
+ * A hardened process with library validation on refuses a library signed by someone else. An
+ * Electron app signed that way cannot even load its own framework without a real Team ID, so this
+ * uses a copy of Node.js, which is one file.
+ */
+function runHardenedNode(app, name) {
+  const node = join(work, name, "node-hardened");
+  copyFileSync(process.execPath, node);
+  signHardened(node, JIT);
+  const reportFile = join(work, name, "self-check.json");
+  const script = join(app, "check.cjs");
+  writeFileSync(
+    script,
+    `require("native-biometrics").selfCheck().then((report) =>
+  require("node:fs").writeFileSync(${JSON.stringify(reportFile)}, JSON.stringify(report)));
+`,
+  );
+  const status = run(node, [script], { cwd: app, timeout: 120_000 });
+  log(`${name}: hardened Node.js exited with ${status}`);
+  return readReport(reportFile, name);
 }
 
 function packageWithForge(app, unpack) {
@@ -187,8 +259,8 @@ module.exports = {
 `,
   );
   const cli = join(tools, "node_modules", "@electron-forge", "cli", "dist", "electron-forge.js");
-  must(process.execPath, [cli, "package", "--platform", "win32", "--arch", "x64"], { cwd: app });
-  return join(app, "out", "NbFixture-win32-x64");
+  must(process.execPath, [cli, "package", "--platform", platform, "--arch", arch], { cwd: app });
+  return join(app, "out", `NbFixture-${platform}-${arch}`);
 }
 
 function listTree(dir, depth) {
@@ -200,7 +272,9 @@ function listTree(dir, depth) {
 }
 
 function runPackaged(dir, name) {
-  const exe = join(dir, "NbFixture.exe");
+  const exe = mac
+    ? join(dir, "NbFixture.app", "Contents", "MacOS", "NbFixture")
+    : join(dir, "NbFixture.exe");
   if (!existsSync(exe)) {
     log(`Missing ${exe}. Contents of ${join(dir, "..")}:`);
     for (const entry of listTree(join(dir, ".."), 3)) log(`  ${entry}`);
@@ -210,6 +284,10 @@ function runPackaged(dir, name) {
   rmSync(reportFile, { force: true });
   const status = run(exe, ["--self-check", reportFile], { timeout: 120_000, stdio: "inherit" });
   log(`${name}: packaged app exited with ${status}`);
+  return readReport(reportFile, name);
+}
+
+function readReport(reportFile, name) {
   if (!existsSync(reportFile)) return undefined;
   const report = readJson(reportFile);
   log(`${name}: self-check report\n${JSON.stringify(report, null, 2)}`);
@@ -220,22 +298,28 @@ function verifyPackageExit(dir) {
   const bin = join(root, "packages", "native-biometrics", "bin", "native-biometrics.cjs");
   return run(
     process.execPath,
-    [bin, "verify-package", "--platform", "win32", "--arch", "x64", dir],
+    [bin, "verify-package", "--platform", platform, "--arch", arch, dir],
     { stdio: "inherit" },
   );
 }
 
+/** Does this fixture run on this OS? */
+function available(name) {
+  const { only } = FIXTURES[name];
+  return only === undefined || only === platform;
+}
+
 function main() {
-  if (process.platform !== "win32" || process.arch !== "x64") {
-    console.error("[fixtures] These fixtures run on Windows x64 only (CI: windows-latest).");
+  if (!mac && (process.platform !== "win32" || process.arch !== "x64")) {
+    console.error("[fixtures] These fixtures run on Windows x64 and macOS only.");
     process.exit(2);
   }
   const wanted = process.argv.slice(2);
-  const names = wanted.length > 0 ? wanted : Object.keys(FIXTURES);
+  const names = wanted.length > 0 ? wanted : Object.keys(FIXTURES).filter(available);
   for (const name of names) {
-    if (!(name in FIXTURES)) {
+    if (!(name in FIXTURES) || !available(name)) {
       console.error(
-        `[fixtures] Unknown fixture "${name}". Known: ${Object.keys(FIXTURES).join(", ")}`,
+        `[fixtures] Unknown fixture "${name}" on ${platform}. Known: ${Object.keys(FIXTURES).filter(available).join(", ")}`,
       );
       process.exit(2);
     }
@@ -248,6 +332,12 @@ function main() {
     log(`=== ${name} (expects: ${expectation}) ===`);
     try {
       const app = stageApp(name, tarballs);
+      if (expectation === "signature_rejected") {
+        const problems = checkReport(expectation, runHardenedNode(app, name));
+        if (problems.length > 0) failures.push(`${name}: ${problems.join(" ")}`);
+        else log(`${name}: OK`);
+        continue;
+      }
       const dir =
         name === "builder" ? packageWithBuilder(app) : packageWithForge(app, name === "forge");
       const report = runPackaged(dir, name);

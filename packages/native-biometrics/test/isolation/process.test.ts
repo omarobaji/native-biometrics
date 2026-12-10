@@ -290,6 +290,81 @@ describe("ProcessDriver robustness (TS5)", () => {
     await expect(pending).resolves.toMatchObject({ ok: false });
   });
 
+  it("abort or timeout while the helper is still starting: no prompt is ever sent to it", async () => {
+    const { spawner, helpers } = fakeHelper({ ready: false, onMessage: verified });
+    const client = clientWith(spawner);
+    const result = await client.verify({ reason: "x", timeoutMs: 20 });
+    expect(result).toMatchObject({ ok: false, code: "timeout" });
+    helpers[0]?.emit({ v: 1, type: "ready", payload: { pid: 1 } });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(helpers[0]?.sent).toEqual([]);
+    // The started helper is used for the next prompt.
+    await expect(client.verify({ reason: "x" })).resolves.toEqual({ ok: true });
+    expect(helpers).toHaveLength(1);
+    await client.shutdown();
+  });
+
+  it("shutdown while the helper is starting ends that start and cannot disturb the next helper", async () => {
+    const helpers: FakeHelper[] = [];
+    const client = clientWith(() => {
+      const helper = new FakeHelper({ ready: helpers.length > 0, onMessage: verified });
+      helpers.push(helper);
+      return helper;
+    });
+    const started = Date.now();
+    const pending = client.isAvailable();
+    await new Promise((r) => setTimeout(r, 20));
+    await client.shutdown();
+    await expect(pending).resolves.toMatchObject({ available: false, reason: "helper_failed" });
+    // Not left waiting for the 200 ms start-up watchdog.
+    expect(Date.now() - started).toBeLessThan(150);
+    await expect(client.verify({ reason: "x" })).resolves.toEqual({ ok: true });
+    await new Promise((r) => setTimeout(r, 250)); // past the first helper's watchdog
+    await expect(client.verify({ reason: "x" })).resolves.toEqual({ ok: true });
+    expect(helpers.map((h) => h.killed)).toEqual([true, false]);
+    await client.shutdown();
+  });
+
+  it("the late exit of a timed-out helper does not fail the next helper's requests", async () => {
+    const helpers: FakeHelper[] = [];
+    const client = clientWith(() => {
+      const helper = new FakeHelper({ ready: helpers.length > 0, onMessage: () => {} });
+      if (helpers.length === 0) {
+        helper.kill = () => {
+          helper.killed = true; // dies later
+        };
+      }
+      helpers.push(helper);
+      return helper;
+    });
+    await expect(client.verify({ reason: "x" })).resolves.toMatchObject({ code: "helper_failed" });
+    const second = client.verify({ reason: "x", timeoutMs: 100 });
+    await new Promise((r) => setTimeout(r, 30));
+    helpers[0]?.exit(null);
+    await expect(second).resolves.toMatchObject({ ok: false, code: "timeout" });
+    await client.shutdown();
+  });
+
+  it("shutting down after every prompt never uses up the restart limit", async () => {
+    const { spawner, helpers } = fakeHelper({ onMessage: verified });
+    const client = clientWith(spawner);
+    for (let i = 0; i < MAX_RESTARTS * 3; i++) {
+      await expect(client.verify({ reason: "x" })).resolves.toEqual({ ok: true });
+      await client.shutdown();
+    }
+    expect(helpers).toHaveLength(MAX_RESTARTS * 3);
+  });
+
+  it("a call during shutdown starts no helper", async () => {
+    const { spawner, helpers } = fakeHelper({ onMessage: verified });
+    const client = clientWith(spawner);
+    await client.verify({ reason: "x" });
+    const stopping = client.shutdown();
+    await expect(client.verify({ reason: "x" })).resolves.toMatchObject({ code: "helper_failed" });
+    await stopping;
+    expect(helpers).toHaveLength(1);
+  });
+
   it("double cancel sends two cancel messages and the verify still resolves exactly once", async () => {
     const { spawner, helpers } = fakeHelper({ onMessage: () => {} });
     const driver = new ProcessDriver(config, new SafeLogger(undefined), spawner, "/fake");

@@ -37,7 +37,6 @@ describe("resolution order (O1–O3)", () => {
       reason: "Unlock",
       allowDevicePassword: true,
       ifWindowHidden: "restore",
-      focusAssist: false,
       timeoutMs: undefined,
       fallbackTitle: undefined,
       cancelTitle: undefined,
@@ -54,16 +53,16 @@ describe("resolution order (O1–O3)", () => {
 
   it("the platform layer overrides defaults on that platform only", () => {
     const c = config({
-      defaults: { ifWindowHidden: "fail", focusAssist: false },
-      platforms: { win32: { focusAssist: true }, darwin: { ifWindowHidden: "unowned" } },
+      defaults: { ifWindowHidden: "fail", timeoutMs: 10_000 },
+      platforms: { win32: { timeoutMs: 20_000 }, darwin: { ifWindowHidden: "unowned" } },
     });
     expect(resolveVerifyOptions(c, "win32", { reason: "x" })).toMatchObject({
       ifWindowHidden: "fail",
-      focusAssist: true,
+      timeoutMs: 20_000,
     });
     expect(resolveVerifyOptions(c, "darwin", { reason: "x" })).toMatchObject({
       ifWindowHidden: "unowned",
-      focusAssist: false,
+      timeoutMs: 10_000,
     });
     expect(resolveVerifyOptions(c, "linux", { reason: "x" })).toMatchObject({
       ifWindowHidden: "fail",
@@ -296,7 +295,6 @@ describe("client.options (MAC-033)", () => {
       allowDevicePassword: false,
       timeoutMs: undefined,
       ifWindowHidden: "restore",
-      focusAssist: false,
       fallbackTitle: undefined,
       cancelTitle: undefined,
       lock: ["allowDevicePassword"],

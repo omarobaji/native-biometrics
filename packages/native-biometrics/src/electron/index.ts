@@ -161,6 +161,24 @@ export function registerBiometricsIpc(options: RegisterBiometricsIpcOptions): ()
     for (const controller of controllers.values()) controller.abort();
   };
 
+  // The end of a window or its page aborts the prompt it opened. Watched once per
+  // webContents, not once per prompt, so listeners do not pile up on a window
+  // that prompts many times.
+  const watched = new WeakMap<WebContentsLike, WeakSet<BrowserWindowLike>>();
+  const abortWhenGone = (sender: WebContentsLike, window: BrowserWindowLike | null) => {
+    const abort = () => controllers.get(sender.id)?.abort();
+    let windows = watched.get(sender);
+    if (windows === undefined) {
+      windows = new WeakSet();
+      watched.set(sender, windows);
+      sender.once("destroyed", abort);
+    }
+    if (window !== null && !windows.has(window)) {
+      windows.add(window);
+      window.once("closed", abort);
+    }
+  };
+
   ipcMain.handle(`${prefix}:is-available`, async (event): Promise<RendererAvailability> => {
     if (!trusted(event))
       return { available: false, reason: "unknown", message: "Request refused." };
@@ -247,8 +265,7 @@ export function registerBiometricsIpc(options: RegisterBiometricsIpcOptions): ()
 
     const controller = new AbortController();
     controllers.set(sender.id, controller);
-    window?.once("closed", () => controller.abort());
-    sender.once("destroyed", () => controller.abort());
+    abortWhenGone(sender, window);
 
     let result: VerifyResult;
     try {

@@ -44,7 +44,6 @@ describe("normalizeVerifyOptions: rejected inputs", () => {
 
   it.each([
     ["ifWindowHidden", { reason: "x", ifWindowHidden: "sometimes" }, /ifWindowHidden/],
-    ["focusAssist", { reason: "x", focusAssist: "yes" }, /focusAssist/],
     ["signal", { reason: "x", signal: {} }, /signal/],
     ["window", { reason: "x", window: 12 }, /window/],
     ["empty reason", { reason: "   " }, /reason/],

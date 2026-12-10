@@ -109,7 +109,6 @@ CLI: `npx native-biometrics self-check` prints the diagnostic report; `npx nativ
 | `timeoutMs` | none | Stop waiting after this many ms and resolve `timeout`. Windows keeps its dialog open until the user closes it (that answer is ignored), so prefer no timeout. See [docs/ERRORS.md](docs/ERRORS.md#windows-keeps-the-dialog-open). macOS closes its dialog. |
 | `signal` | none | `AbortSignal`; aborting resolves `aborted` at once. Same caveat: the Windows dialog may stay until the user closes it; macOS closes it. |
 | `ifWindowHidden` | `"restore"` | `"restore"`, `"fail"` (`window_unavailable`) or `"unowned"`. |
-| `focusAssist` | `false` | Windows only. Opt-in workaround for the dialog opening behind other windows (v0.2; accepted and logged as unavailable until then). |
 | `allowDevicePassword` | `true` | `false` asks for biometrics only. Windows Hello always offers the PIN, so there the client's `onUnsupportedOption` decides: `"fail"` (default) answers `unsupported_platform` without prompting. |
 | `fallbackTitle`, `cancelTitle` | system titles | macOS button titles (`fallbackTitle: ""` hides "Use Password…"). Ignored on other platforms (logged at debug). |
 
@@ -122,7 +121,7 @@ Client config (`createBiometrics`):
 | `helperStartupTimeoutMs` | `5000` | Isolation `"process"` and `"worker"`: how long the helper may take to start (including loading the binary). |
 | `defaults` | none | Any `verify` option except `window` and `signal`, applied to every call of this client. |
 | `platforms` | none | `{ win32?, darwin?, linux? }`: the same options for one platform, applied after `defaults`. |
-| `lock` | `[]` | Options a call may not change (`reason`, `allowDevicePassword`, `timeoutMs`, `ifWindowHidden`, `focusAssist`): a different value throws `invalid_argument`. |
+| `lock` | `[]` | Options a call may not change (`reason`, `allowDevicePassword`, `timeoutMs`, `ifWindowHidden`): a different value throws `invalid_argument`. |
 | `onUnsupportedOption` | `"fail"` | What happens when the resolved options ask for something this OS cannot do (today `allowDevicePassword: false` on Windows): `"fail"` answers `unsupported_platform`, `"warn"` prompts anyway and logs `option.unsupported`. |
 
 ### Configuration: one policy per app
@@ -158,7 +157,7 @@ There is no `package.json` field or environment variable for these options: bund
 
 ### Logging
 
-The `logger` receives structured events (`{ event: "prompt.end", code, durationMs, ... }`). By default it never receives the `reason` text, user names or file paths; a test (`test/unit/logging.test.ts`) fails if one of the events it exercises gains a field that is not on its list of documented fields. Events: `availability`, `prompt.start`, `prompt.end`, `prompt.unowned`, `prompt.long_reason` (length only), `prompt.late_reply`, `prompt.behind`, `prompt.owner_ignored`, `prompt.system_placed` (macOS, debug: a window was passed and the system placed the dialog), `focus_assist.unavailable`, `option.unsupported` (an option this OS cannot honour, `onUnsupportedOption: "warn"`), `option.ignored` (a macOS-only option on another OS, debug), `helper.ready`, `helper.exit`, `helper.start_timeout`, `helper.spawn_failed`, `helper.bad_message`, `helper.error` (error text from inside the helper), `shutdown`, `reload`. Operating-system error text (`helper.spawn_failed.message`, `error.details.osMessage`) is passed through as the OS gave it.
+The `logger` receives structured events (`{ event: "prompt.end", code, durationMs, ... }`). By default it never receives the `reason` text, user names or file paths; a test (`test/unit/logging.test.ts`) fails if one of the events it exercises gains a field that is not on its list of documented fields. Events: `availability`, `prompt.start`, `prompt.end`, `prompt.unowned`, `prompt.long_reason` (length only), `prompt.late_reply`, `prompt.behind`, `prompt.owner_ignored`, `prompt.system_placed` (macOS, debug: a window was passed and the system placed the dialog), `option.unsupported` (an option this OS cannot honour, `onUnsupportedOption: "warn"`), `option.ignored` (a macOS-only option on another OS, debug), `helper.ready`, `helper.exit`, `helper.start_timeout`, `helper.spawn_failed`, `helper.bad_message`, `helper.error` (error text from inside the helper), `shutdown`, `reload`. Operating-system error text (`helper.spawn_failed.message`, `error.details.osMessage`) is passed through as the OS gave it.
 
 Without a `logger`, nothing is written. To see the events on stderr while debugging, start the app with `NATIVE_BIOMETRICS_DEBUG=1` (exactly `1`); a `logger` you pass replaces that output.
 
@@ -189,7 +188,7 @@ Verified on real hardware, one row per device and authenticator. Anything not li
 ### macOS notes
 
 - **Name and icon in the dialog:** macOS shows the name and icon of the app that asks: your Electron app's bundle. A plain Node.js script shows `node` and a generic icon; the package can't change either (LocalAuthentication has no icon option).
-- **Dialog in front:** macOS centres the Touch ID dialog on screen and brings it to the front with focus, even when the user has just switched to another app or a full-screen app is showing. No workaround is needed; `focusAssist` is Windows only.
+- **Dialog in front:** macOS centres the Touch ID dialog on screen and brings it to the front with focus, even when the user has just switched to another app or a full-screen app is showing. No workaround is needed.
 - **Button titles:** `fallbackTitle` and `cancelTitle` (at most 64 characters). `fallbackTitle: ""` hides the password button of a biometrics-only prompt.
 - **What a cancel means:** `error.details.userFallback` is `true` when the user clicked the password button of a biometrics-only prompt (show your password field at once), and `error.details.canceledBy` is `"system"` when macOS ended the prompt rather than the user. Locking the screen does not end it: the dialog stays open and can be answered after unlocking.
 - **Not set up:** `not_configured` with `details.subReason` (`no_fingerprints`, `no_password`); link users to `x-apple.systempreferences:com.apple.Touch-ID-Settings.extension`.

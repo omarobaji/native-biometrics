@@ -23,7 +23,6 @@ const BUILT_IN = {
   allowDevicePassword: true,
   timeoutMs: undefined,
   ifWindowHidden: "restore",
-  focusAssist: false,
 } as const;
 
 /**
@@ -119,7 +118,6 @@ export function resolveVerifyOptions(
     timeoutMs: call.timeoutMs ?? app.timeoutMs,
     signal: call.signal,
     ifWindowHidden: call.ifWindowHidden ?? app.ifWindowHidden ?? BUILT_IN.ifWindowHidden,
-    focusAssist: call.focusAssist ?? app.focusAssist ?? BUILT_IN.focusAssist,
     allowDevicePassword:
       call.allowDevicePassword ?? app.allowDevicePassword ?? BUILT_IN.allowDevicePassword,
     fallbackTitle: call.fallbackTitle ?? app.fallbackTitle,
@@ -199,7 +197,6 @@ export function clientOptionsView(
     allowDevicePassword,
     timeoutMs: app.timeoutMs,
     ifWindowHidden: app.ifWindowHidden ?? BUILT_IN.ifWindowHidden,
-    focusAssist: app.focusAssist ?? BUILT_IN.focusAssist,
     fallbackTitle: app.fallbackTitle === undefined ? undefined : "<set>",
     cancelTitle: app.cancelTitle === undefined ? undefined : "<set>",
     lock: Object.freeze([...(config.lock ?? [])]),

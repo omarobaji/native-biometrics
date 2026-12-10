@@ -12,8 +12,13 @@
 //!   dialog stays until the user closes it. A new prompt in that time resolves
 //!   `PromptStillOpen` instead of stacking a second dialog (decision 0018).
 //!
+//! - No panic unwinds into Windows or ends the WinRT thread: each job and each
+//!   completion handler runs inside `catch_unwind`, and a caught panic answers
+//!   with an internal error instead.
+//!
 //! Written from Microsoft's documentation and the `windows` crate API only (decision 0009).
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -64,20 +69,24 @@ impl Authenticator for WindowsAuthenticator {
         let completion = Completion::new(done);
         let job_completion = completion.clone();
         let job: Job = Box::new(move || {
-            let started = UserConsentVerifier::CheckAvailabilityAsync().and_then(|op| {
-                let on_done = job_completion.clone();
-                op.when(move |result| {
-                    on_done.complete(
-                        result
-                            .map_err(os_error)
-                            .and_then(map_availability)
-                            .map(windows_report),
-                    );
-                })
+            or_job_failed(&job_completion, || {
+                let started = UserConsentVerifier::CheckAvailabilityAsync().and_then(|op| {
+                    let on_done = job_completion.clone();
+                    op.when(move |result| {
+                        or_job_failed(&on_done, || {
+                            on_done.complete(
+                                result
+                                    .map_err(os_error)
+                                    .and_then(map_availability)
+                                    .map(windows_report),
+                            );
+                        });
+                    })
+                });
+                if let Err(e) = started {
+                    job_completion.complete(Err(os_error(e)));
+                }
             });
-            if let Err(e) = started {
-                job_completion.complete(Err(os_error(e)));
-            }
         });
         if let Err(e) = run_on_winrt_thread(job) {
             completion.complete(Err(e));
@@ -109,7 +118,11 @@ impl Authenticator for WindowsAuthenticator {
             owner: owner_window.map(WindowHandle::raw),
             window_restored,
         };
-        if let Err(e) = run_on_winrt_thread(Box::new(move || run_verify_job(job))) {
+        let on_panic = completion.clone();
+        let started = run_on_winrt_thread(Box::new(move || {
+            or_job_failed(&on_panic, || run_verify_job(job));
+        }));
+        if let Err(e) = started {
             completion.complete(Err(e));
             return PendingVerification::finished();
         }
@@ -136,6 +149,16 @@ impl Authenticator for WindowsAuthenticator {
             }));
             delivered
         })
+    }
+}
+
+/// Runs `work`; if it panics, answers the caller with an internal error instead
+/// of leaving it without an answer (or unwinding into Windows).
+fn or_job_failed<T: 'static>(completion: &Completion<Result<T, CoreError>>, work: impl FnOnce()) {
+    if catch_unwind(AssertUnwindSafe(work)).is_err() {
+        completion.complete(Err(CoreError::Internal(
+            "the Windows Hello worker failed".to_owned(),
+        )));
     }
 }
 
@@ -207,16 +230,18 @@ fn run_verify_job(job: VerifyJob) {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .take();
-        // After our own cancel the caller already has `Canceled` (delivered once).
-        let delivered = if canceled.load(Ordering::SeqCst) {
-            Err(CoreError::Canceled)
-        } else {
-            result
-                .map_err(os_error)
-                .and_then(map_outcome)
-                .map(|outcome| answer(outcome, owned))
-        };
-        on_done.complete(delivered);
+        or_job_failed(&on_done, || {
+            // After our own cancel the caller already has `Canceled` (delivered once).
+            let delivered = if canceled.load(Ordering::SeqCst) {
+                Err(CoreError::Canceled)
+            } else {
+                result
+                    .map_err(os_error)
+                    .and_then(map_outcome)
+                    .map(|outcome| answer(outcome, owned))
+            };
+            on_done.complete(delivered);
+        });
     });
     if let Err(e) = registered {
         // The handler will never run, so it cannot count this one as closed.
@@ -378,6 +403,16 @@ mod tests {
             Ok(Availability::NotConfigured)
         );
         assert!(map_availability(UserConsentVerifierAvailability(7)).is_err());
+    }
+
+    #[test]
+    fn a_panic_answers_the_caller_with_an_internal_error() {
+        let (tx, rx) = mpsc::channel();
+        let completion = Completion::new(move |result: Result<(), CoreError>| {
+            tx.send(result).unwrap();
+        });
+        or_job_failed(&completion, || panic!("a bug in one prompt"));
+        assert!(matches!(rx.try_recv(), Ok(Err(CoreError::Internal(_)))));
     }
 
     #[test]

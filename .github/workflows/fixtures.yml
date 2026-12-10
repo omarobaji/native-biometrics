@@ -1,6 +1,7 @@
-# Packaged-app fixtures (backlog EL1, PLAN.md Phase 7): real packagers, real packaged .exe, the
-# mock binding. Proves the unpacking advice in docs/PACKAGING.md and that a binary left inside
-# app.asar is reported as binary_in_asar. The Windows Hello prompt itself stays a device test.
+# Packaged-app fixtures (backlog EL1, PLAN.md Phase 7): real packagers, real packaged apps, the
+# mock binding. Proves the unpacking advice in docs/PACKAGING.md in every isolation mode, and that a
+# binary left inside app.asar is reported as binary_in_asar. On macOS the app is also signed with the
+# hardened runtime (ad-hoc: CI has no Developer ID). The real prompts stay a device test.
 name: Fixtures
 
 on:
@@ -54,6 +55,41 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fixture-reports
+          path: fixtures/.work/**/self-check.json
+          if-no-files-found: ignore
+
+  packaged-macos:
+    name: Fixtures · packaged Electron apps (macOS)
+    runs-on: macos-26
+    permissions:
+      contents: read
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install npm 11 (the root lockfile needs it)
+        run: npm install --global npm@11
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: npm ci
+      - name: Install the packagers (electron-builder, Electron Forge)
+        run: npm ci --ignore-scripts --no-audit --no-fund --prefix fixtures/packaged
+      - name: Build the mock binding and the package
+        run: npm run build:mock-native && npm run build:ts
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Package, sign and run the fixtures
+        run: npm run test:fixtures
+      - name: Upload fixture reports on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fixture-reports-macos
           path: fixtures/.work/**/self-check.json
           if-no-files-found: ignore
 

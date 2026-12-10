@@ -296,7 +296,6 @@ describe("nativePolicy", () => {
     timeoutMs: undefined,
     signal: undefined,
     ifWindowHidden: "restore" as const,
-    focusAssist: false,
     allowDevicePassword: false,
     fallbackTitle: "",
     cancelTitle: "Not now",

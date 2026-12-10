@@ -3,6 +3,7 @@
 //! never touched (Electron's main thread is a single-threaded apartment owned by
 //! Chromium).
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{OnceLock, mpsc};
 
 use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize};
@@ -37,10 +38,7 @@ fn start_winrt_thread() -> Result<mpsc::Sender<Job>, CoreError> {
             if !ok {
                 return;
             }
-            // Runs until every Sender is dropped (process exit).
-            for job in inbox {
-                job();
-            }
+            run_jobs(inbox);
         })
         .map_err(|e| {
             CoreError::Internal(format!(
@@ -51,4 +49,31 @@ fn start_winrt_thread() -> Result<mpsc::Sender<Job>, CoreError> {
         CoreError::Internal("the Windows Hello worker thread exited during start-up".to_owned())
     })??;
     Ok(jobs)
+}
+
+/// Runs jobs in the order sent, until every Sender is dropped (process exit).
+fn run_jobs(inbox: mpsc::Receiver<Job>) {
+    for job in inbox {
+        // A panic in one job must not end the thread and break every later
+        // prompt. The job itself answers its caller (hello.rs).
+        let _ = catch_unwind(AssertUnwindSafe(job));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_panicking_job_does_not_stop_later_jobs() {
+        let (jobs, inbox) = mpsc::channel::<Job>();
+        let (tx, rx) = mpsc::channel();
+        jobs.send(Box::new(|| panic!("a bug inside one job")))
+            .unwrap();
+        jobs.send(Box::new(move || tx.send("after").unwrap()))
+            .unwrap();
+        drop(jobs);
+        run_jobs(inbox);
+        assert_eq!(rx.try_recv(), Ok("after"));
+    }
 }
