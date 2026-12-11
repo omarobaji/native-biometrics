@@ -59,6 +59,14 @@ pub const fn build_info() -> BuildInfo {
     }
 }
 
+/// Package identity of this process, for `self-check`: `unpackaged`,
+/// `packaged (<family name>)`, `unknown (error <code>)`, or `not applicable`
+/// where the OS has no such concept. Never fails and never prompts.
+#[must_use]
+pub fn package_identity() -> String {
+    platform::package_identity()
+}
+
 /// The authenticator for this OS.
 #[must_use]
 pub fn system_authenticator() -> Arc<dyn Authenticator> {

@@ -36,3 +36,16 @@ pub(crate) fn system_authenticator() -> Arc<dyn Authenticator> {
         Arc::new(UnsupportedAuthenticator)
     }
 }
+
+/// Package identity of this process for `self-check`; `not applicable` off Windows.
+#[must_use]
+pub(crate) fn package_identity() -> String {
+    #[cfg(windows)]
+    {
+        windows::package_identity()
+    }
+    #[cfg(not(windows))]
+    {
+        "not applicable".to_owned()
+    }
+}

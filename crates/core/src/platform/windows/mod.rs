@@ -7,6 +7,9 @@
 #[cfg(windows)]
 mod hello;
 mod hresult;
+mod identity;
+#[cfg(windows)]
+mod package;
 #[cfg(windows)]
 mod window;
 #[cfg(windows)]
@@ -14,3 +17,10 @@ mod winrt_thread;
 
 #[cfg(windows)]
 pub use hello::WindowsAuthenticator;
+
+/// How the process is packaged: `unpackaged`, `packaged (<family name>)` or
+/// `unknown (error <code>)`. Never fails.
+#[cfg(windows)]
+pub(crate) fn package_identity() -> String {
+    package::current()
+}

@@ -68,6 +68,17 @@ if (process.platform === "win32" && info.crtStatic !== true) {
   process.exit(2);
 }
 
+// Plain Node has no package identity (backlog ID1). A packaged host would say
+// `packaged (<family name>)`, which this script does not run in.
+if (process.platform === "win32" && info.packageIdentity !== "unpackaged") {
+  console.error(
+    `[smoke-native] packageIdentity is ${JSON.stringify(info.packageIdentity)}, expected "unpackaged" under plain Node.\n` +
+      "  Why: the package-identity probe (GetCurrentPackageFamilyName) answered something else.\n" +
+      "  Fix: see crates/core/src/platform/windows/package.rs; record the value in the journal if this host really is packaged.",
+  );
+  process.exit(3);
+}
+
 if (process.argv.includes("--availability")) {
   const AVAILABILITY_TIMEOUT_MS = 10_000;
   let timer;

@@ -64,6 +64,12 @@ export interface NativeInfo {
   crtStatic: boolean
   /** `true` for the test build that answers from a script instead of the OS. */
   mock: boolean
+  /**
+   * Windows package identity of the process: `unpackaged`,
+   * `packaged (<family name>)`, `unknown (error <code>)`; `not applicable`
+   * off Windows. Informational: no API is gated on it.
+   */
+  packageIdentity: string
 }
 
 /**

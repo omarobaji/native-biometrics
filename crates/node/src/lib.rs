@@ -37,6 +37,10 @@ pub struct NativeInfo {
     pub crt_static: bool,
     /// `true` for the test build that answers from a script instead of the OS.
     pub mock: bool,
+    /// Windows package identity of the process: `unpackaged`,
+    /// `packaged (<family name>)`, `unknown (error <code>)`; `not applicable`
+    /// off Windows. Informational: no API is gated on it.
+    pub package_identity: String,
 }
 
 /// How the OS may confirm the user. Resolved by the TypeScript layer from
@@ -136,6 +140,7 @@ pub fn native_info() -> NativeInfo {
         target_arch: info.target_arch.to_owned(),
         crt_static: info.crt_static,
         mock: cfg!(feature = "mock"),
+        package_identity: native_biometrics_core::package_identity(),
     }
 }
 
