@@ -319,3 +319,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: `self-check` (`binary.native.packageIdentity`) reports `unpackaged`, `packaged (<family name>)`, `unknown (error <code>)` or `not applicable`; Windows CI prints `unpackaged`. README line added; no behaviour is gated on it.
 - Needs owner: yes, B-10 (SHA for PV1). Also: someone else pushed to the branch during this run.
 - Next: PL2, PV2 (PL4 and PV1 once their SHAs are answered).
+
+## 2026-12-11 (UTC) · run 41
+- Tasks: none. `add_repo` not available; the existing clone has push access (verified via the REST API) and the branch already contained main; draft PR #34 open; CI was green on 529f52a (all 25 checks) at the start.
+- CI: green on 529f52a; this run only adds journal/backlog notes.
+- Why nothing was done: PL2 needs nightly Rust and `cargo-fuzz` (the sandbox has only stable and cannot download toolchains), a `#[doc(hidden)]` export so a separate fuzz crate can reach the private `platform::windows::hresult` module (a public-surface decision), and a cross-language design for "TS validator parity" that the backlog does not define. The Rust half would be fuzzing one `matches!` over three constants. PV2 is Windows-only `unsafe` code that this sandbox cannot compile, so it would be written blind. PL4 and PV1 stay blocked on B-9 and B-10.
+- Needs owner: yes. (1) The SHAs for B-9 and B-10 (or a run that can read those repos). (2) Decide whether PL2 is still wanted as written; if so, say whether exporting the HRESULT mapper under `#[doc(hidden)]` is acceptable and what "TS validator parity" should compare.
+- Next: PV2 (needs a careful CI-only cycle), PL2 once decided.
