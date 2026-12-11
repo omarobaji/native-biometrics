@@ -298,3 +298,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: new `scripts/bench/bench.mjs` (`npm run bench`) with unit tests and an informational Windows release-binary CI job; `docs/PERFORMANCE.md` holds a labelled baseline (cold load 3.19 ms, `nativeInfo()` 0.58 µs, `availability()` 180 µs median). Found: the nightly Electron-beta job fails on main because Electron 46 beta typings drop the sync `safeStorage` methods; added as CI4, not fixed.
 - Needs owner: no. Glance: CI4 decision (async safeStorage vs pinned Electron range).
 - Next: CI4, PL2, CI2 (PL4 once B-9 is answered).
+
+## 2026-12-11 (UTC) · run 38
+- Tasks: CI4 ✅ (9be3262). Stopped after one task; PL2 needs a new tool (`cargo-fuzz`) and TS parity design, CI2 needs measured numbers over several runs. `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #34 open; CI was green at the start.
+- CI: green on 9be3262, all checks.
+- Changed: the nightly Electron-beta job now skips examples that set `skipElectronBeta` in `package.json`; `electron-safe-storage-vault` sets it and its README states the supported range (Electron 45.x). Per Electron's breaking-changes page the sync `safeStorage` methods are deprecated in 45 and removed in 46; async replacements are `isAsyncEncryptionAvailable`, `encryptStringAsync`, `decryptStringAsync`. The example was not migrated or run on the async API (needs a device check).
+- Needs owner: optional. Decide whether to migrate the example to the async API (add a backlog item if so).
+- Next: PL2, CI2 (PL4 once B-9 is answered).
