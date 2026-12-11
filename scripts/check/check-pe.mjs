@@ -25,6 +25,11 @@ export const ALLOWED_DLLS = new Set([
   "bcryptprimitives.dll",
   "api-ms-win-core-winrt-l1-1-0.dll",
   "api-ms-win-core-synch-l1-2-0.dll",
+  // PV2: `self-check` verifies the binary's own Authenticode signature
+  // (WinVerifyTrust, WTHelper*, CertGetNameStringW). These two are in every
+  // Windows install; the CRT rules below still apply.
+  "wintrust.dll",
+  "crypt32.dll",
 ]);
 
 /** C runtime families that mean `+crt-static` is missing (decision 0004). */

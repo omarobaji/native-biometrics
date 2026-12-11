@@ -168,6 +168,8 @@ jobs:
         run: npm run build:debug
       - name: Load the binary and check the static C runtime
         run: npm run smoke:native
+      - name: Binary signature (unsigned, untrusted test certificate, trusted test certificate)
+        run: node scripts/device/smoke-signature.mjs
       - name: Rust core tests (incl. static CRT assertion)
         run: npm run test:rust
       - name: TypeScript tests (incl. real binding with mock authenticator)

@@ -49,8 +49,24 @@ export interface NativeError {
   detail?: string
 }
 
+/**
+ * Verifies the Authenticode signature of this binary (Windows; `unknown`
+ * elsewhere). Silent and offline; used by `self-check` only, never by `verify`.
+ */
+export declare function binarySignature(): NativeBinarySignature
+
 /** Returns build facts about this binary. Never fails and never prompts. */
 export declare function nativeInfo(): NativeInfo
+
+/** Authenticode signature of the loaded binary (`self-check`, backlog PV2). */
+export interface NativeBinarySignature {
+  /** `signed`, `unsigned`, `invalid` or `unknown`. */
+  status: string
+  /** Leaf certificate name; only when `signed`. */
+  signer?: string
+  /** Why the status is `invalid` or `unknown`. */
+  reason?: string
+}
 
 /** Build facts about the loaded binary, for `self-check` and support logs. */
 export interface NativeInfo {

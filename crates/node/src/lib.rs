@@ -43,6 +43,18 @@ pub struct NativeInfo {
     pub package_identity: String,
 }
 
+/// Authenticode signature of the loaded binary (`self-check`, backlog PV2).
+#[napi(object)]
+#[derive(Debug)]
+pub struct NativeBinarySignature {
+    /// `signed`, `unsigned`, `invalid` or `unknown`.
+    pub status: String,
+    /// Leaf certificate name; only when `signed`.
+    pub signer: Option<String>,
+    /// Why the status is `invalid` or `unknown`.
+    pub reason: Option<String>,
+}
+
 /// How the OS may confirm the user. Resolved by the TypeScript layer from
 /// `defaults`, `platforms` and the call (option layers, decision 0022).
 #[napi(object)]
@@ -141,6 +153,19 @@ pub fn native_info() -> NativeInfo {
         crt_static: info.crt_static,
         mock: cfg!(feature = "mock"),
         package_identity: native_biometrics_core::package_identity(),
+    }
+}
+
+/// Verifies the Authenticode signature of this binary (Windows; `unknown`
+/// elsewhere). Silent and offline; used by `self-check` only, never by `verify`.
+#[napi(catch_unwind)]
+#[must_use]
+pub fn binary_signature() -> NativeBinarySignature {
+    let found = native_biometrics_core::binary_signature();
+    NativeBinarySignature {
+        status: found.status,
+        signer: found.signer,
+        reason: found.reason,
     }
 }
 

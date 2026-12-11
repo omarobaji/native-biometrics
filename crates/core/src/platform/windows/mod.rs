@@ -5,11 +5,14 @@
 //! worker thread (`winrt_thread`) only on Windows.
 
 #[cfg(windows)]
+mod authenticode;
+#[cfg(windows)]
 mod hello;
 mod hresult;
 mod identity;
 #[cfg(windows)]
 mod package;
+mod trust;
 #[cfg(windows)]
 mod window;
 #[cfg(windows)]
@@ -23,4 +26,10 @@ pub use hello::WindowsAuthenticator;
 #[cfg(windows)]
 pub(crate) fn package_identity() -> String {
     package::current()
+}
+
+/// Authenticode signature of the loaded binary, for `self-check`. Never fails.
+#[cfg(windows)]
+pub(crate) fn binary_signature() -> crate::BinarySignature {
+    authenticode::of_loaded_module()
 }

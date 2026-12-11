@@ -203,6 +203,7 @@ These come from `isAvailable()` as `reason`, and from `verify()` as `code` if th
 
 - **Owner:** Package.
 - **UX:** treat as unavailable; fall back to password; log `error.toString()`.
+- **Diagnosing `load_blocked`:** if the same binary loads on another machine, run `npx native-biometrics self-check` there. `binary.binarySignature.status` of `unsigned` or `invalid` explains many antivirus blocks; `signed` shows the signer. Today every published Windows binary reports `unsigned`. The check is silent and offline (`WinVerifyTrust`, no revocation lookup) and runs only in `self-check`, never on `verify()`.
 
 ### `helper_failed`
 Isolation `"process"` and `"worker"` only.

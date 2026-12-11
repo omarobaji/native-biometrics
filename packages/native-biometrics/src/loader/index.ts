@@ -17,7 +17,9 @@ export { binaryFileName, platformPackageName, SUPPORTED_TARGETS } from "./target
 export type NativeBinding = Pick<
   typeof Native,
   "availability" | "startVerify" | "cancel" | "nativeInfo"
->;
+> &
+  // Optional: a binary built before PV2 does not export it; self-check then omits the field.
+  Partial<Pick<typeof Native, "binarySignature">>;
 
 /** Everything the loader touches, injectable for tests. */
 export interface LoaderEnvironment {
