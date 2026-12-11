@@ -396,7 +396,7 @@ Versioning: semver. During `0.x`, a minor version may contain breaking changes, 
 
 ## Phase 10: v0.2 hardening (focus assist, worker mode)
 
-- [ ] **Focus assist** (W4, R3): feature file first. Detect the credential dialog window owned by the system's credential UI process, bring it forward using documented Win32 calls, retry briefly, log every attempt and outcome. Opt-in `focusAssist: true`. Written from Microsoft documentation only (decision 0009).
+- [ ] **Focus assist** (W4, R3; the placeholder `focusAssist` option was removed until this is built): feature file first. Detect the credential dialog window owned by the system's credential UI process, bring it forward using documented Win32 calls, retry briefly, log every attempt and outcome. Opt-in `focusAssist: true`. Written from Microsoft documentation only (decision 0009).
 - [x] **Worker mode** (`isolation: "worker"`): load and run the binary in a `worker_thread`; confirm Node-API environment cleanup on worker exit. (2026-12-08: the process helper over a `worker_threads` spawner, same watchdog and restarts; cleanup tested with the mock binding; feature 0006.)
 - [x] `reason` length handling based on E13 results (decision 0019: capped at 250 characters; 250 also fit in full on macOS, spike S1.13).
 - [ ] Fixes and new HRESULT mappings from dogfood telemetry and public issues.

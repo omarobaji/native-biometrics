@@ -22,8 +22,6 @@ export interface VerifyDefaults {
   allowDevicePassword?: boolean | undefined;
   timeoutMs?: number | undefined;
   ifWindowHidden?: IfWindowHidden | undefined;
-  /** Windows only. */
-  focusAssist?: boolean | undefined;
   /** macOS only: title of the password button in biometrics-only mode; `""` hides it. Ignored elsewhere. */
   fallbackTitle?: string | undefined;
   /** macOS only: title of the cancel button. Ignored elsewhere. */
@@ -38,12 +36,7 @@ export interface PlatformDefaults {
 }
 
 /** Options the app can lock: a call that passes a different value throws `invalid_argument`. */
-export type LockableOption =
-  | "reason"
-  | "allowDevicePassword"
-  | "timeoutMs"
-  | "ifWindowHidden"
-  | "focusAssist";
+export type LockableOption = "reason" | "allowDevicePassword" | "timeoutMs" | "ifWindowHidden";
 
 /** What to do when the resolved options ask for something this OS cannot do. */
 export type UnsupportedOptionPolicy = "fail" | "warn";
@@ -68,7 +61,6 @@ export interface ClientOptions {
   readonly allowDevicePassword: boolean;
   readonly timeoutMs: number | undefined;
   readonly ifWindowHidden: IfWindowHidden;
-  readonly focusAssist: boolean;
   readonly fallbackTitle: "<set>" | undefined;
   readonly cancelTitle: "<set>" | undefined;
   readonly lock: readonly LockableOption[];

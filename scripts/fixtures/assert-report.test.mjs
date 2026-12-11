@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkReport } from "./assert-report.mjs";
 
-const loaded = (path) => ({ binary: { loaded: true, path } });
+const loaded = (path) => ({
+  binary: { loaded: true, path },
+  isolations: {
+    process: { binary: { loaded: true, path }, verify: "verified" },
+    worker: { binary: { loaded: true, path }, verify: "verified" },
+  },
+});
 const failed = (code, loadReason) => ({
   binary: { loaded: false, error: { code, details: { loadReason } } },
 });
@@ -12,8 +18,24 @@ test("loads: passes only for a binary loaded from app.asar.unpacked", () => {
     checkReport("loads", loaded("C:\\app\\resources\\app.asar.unpacked\\node_modules\\x.node")),
     [],
   );
-  assert.equal(checkReport("loads", loaded("C:\\app\\resources\\app.asar\\x.node")).length, 1);
+  // One problem per isolation mode: none, process, worker.
+  assert.equal(checkReport("loads", loaded("C:\\app\\resources\\app.asar\\x.node")).length, 3);
   assert.ok(checkReport("loads", failed("binary_not_found")).length >= 1);
+});
+
+test("loads: both helpers must load the binary and answer a prompt", () => {
+  const path = "/App.app/Contents/Resources/app.asar.unpacked/x.node";
+  for (const isolation of ["process", "worker"]) {
+    const missing = loaded(path);
+    delete missing.isolations[isolation];
+    assert.equal(checkReport("loads", missing).length, 1);
+    const refused = loaded(path);
+    refused.isolations[isolation].verify = "helper_failed";
+    assert.equal(checkReport("loads", refused).length, 1);
+    const unloaded = loaded(path);
+    unloaded.isolations[isolation].binary = { loaded: false };
+    assert.equal(checkReport("loads", unloaded).length, 2);
+  }
 });
 
 test("binary_in_asar: passes only for exactly that error", () => {

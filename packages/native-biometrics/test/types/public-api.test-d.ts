@@ -218,7 +218,6 @@ describe("client and options", () => {
       timeoutMs?: number | undefined;
       signal?: AbortSignal | undefined;
       ifWindowHidden?: IfWindowHidden | undefined;
-      focusAssist?: boolean | undefined;
       allowDevicePassword?: boolean | undefined;
       fallbackTitle?: string | undefined;
       cancelTitle?: string | undefined;
@@ -235,7 +234,7 @@ describe("client and options", () => {
       string | { default: string; macos?: string; windows?: string }
     >();
     expectTypeOf<LockableOption>().toEqualTypeOf<
-      "reason" | "allowDevicePassword" | "timeoutMs" | "ifWindowHidden" | "focusAssist"
+      "reason" | "allowDevicePassword" | "timeoutMs" | "ifWindowHidden"
     >();
     expectTypeOf<UnsupportedOptionPolicy>().toEqualTypeOf<"fail" | "warn">();
     expectTypeOf<UnsupportedOption>().toEqualTypeOf<"allowDevicePassword">();

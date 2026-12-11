@@ -2,6 +2,20 @@
 
 All notable changes to `native-biometrics` and its `@native-biometrics/binding-*` packages, which always share one version. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/). Pre-releases are published on the npm dist-tag `next` only.
 
+## Unreleased
+
+### Removed
+
+- **`focusAssist`** (breaking). The option never did anything: it was accepted and logged as unavailable. Remove it from `verify()` calls, `defaults`, `platforms` and `lock`; in those last three it now throws `invalid_argument`.
+
+### Fixed
+
+- **Isolation `"process"` and `"worker"`, canceled prompts:** a timeout or abort while the helper was still starting was ignored, so the dialog opened after the call had already answered. No dialog opens now.
+- **Isolation, `shutdown()`:** shutting down while the helper was starting left that start's timer running, and it could leave a second helper process behind. Calls waiting for the helper are now answered at once.
+- **Isolation, restart limit:** helpers stopped by `shutdown()` no longer count towards the crash limit, so an app that shuts down after each unlock no longer gets `helper_failed`.
+- **Electron bridge:** each prompt added listeners to its window and `webContents` that were never removed. They are now added once.
+- **Windows:** a panic in the native worker thread answers with an error instead of stopping later prompts.
+
 ## 0.2.0-beta.1 — 2026-12-10
 
 Results from the first run of the package on a real Mac (2026-12-10, [docs/device-testing/macos.md](docs/device-testing/macos.md#package-checks-2026-12-10)).
@@ -9,11 +23,13 @@ Results from the first run of the package on a real Mac (2026-12-10, [docs/devic
 ### Fixed
 
 - **macOS, screen lock:** `canceledBy: "system"` was documented as "the screen locked". A screen lock does not end the prompt: the Touch ID dialog stays open and is answered after unlocking (S7.1). `why`, ERRORS.md, TROUBLESHOOTING.md, the README and the type docs are corrected. The Electron bridge still aborts prompts on `lock-screen`, by design.
+- **Packaged Electron apps:** a binary correctly unpacked to `app.asar.unpacked` could still fail with `native_load_failed` / `binary_in_asar`, because Electron reports its path inside `app.asar`. The loader now finds it.
+- **README on npm:** its relative links pointed at files that do not exist there. They now link to GitHub.
 - **CLI default reason:** `npx native-biometrics verify` showed "Node is trying to native-biometrics device test." Its default reason is now "run a native-biometrics device test" (and "run the native-biometrics demo" for `verify --electron`).
 
 ### Changed
 
-- **Docs:** the Touch ID dialog comes to the front with focus even when the app is in the background or a full-screen app is showing (S4.1, S4.2), so `focusAssist` stays Windows only (MAC-049 closed with no change). An x86_64 Node under Rosetta loads the universal binary and prompts as native (S8).
+- **Docs:** the Touch ID dialog comes to the front with focus even when the app is in the background or a full-screen app is showing (S4.1, S4.2), so macOS needs no `focusAssist` (MAC-049 closed with no change). An x86_64 Node under Rosetta loads the universal binary and prompts as native (S8).
 
 ## 0.2.0-beta.0 — 2026-12-08
 

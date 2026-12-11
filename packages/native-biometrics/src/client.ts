@@ -274,12 +274,6 @@ export class Client implements BiometricsClient {
     if (reasonChars > LONG_REASON_WARNING) {
       this.#logger.warn({ event: "prompt.long_reason", length: reasonChars });
     }
-    if (options.focusAssist) {
-      this.#logger.warn({
-        event: "focus_assist.unavailable",
-        message: "focusAssist arrives in v0.2; ignored.",
-      });
-    }
 
     const started = Date.now();
     const driver = this.driver();

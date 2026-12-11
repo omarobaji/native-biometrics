@@ -57,7 +57,7 @@ Add a packaging check so this can never ship silently:
 npx native-biometrics verify-package --platform win32 --arch arm64 ./dist/win-arm64-unpacked
 ```
 
-(planned) It fails the build if the matching binary is not in the packaged app.
+It exits with an error if the matching binary is not in the packaged app.
 
 ## macOS
 

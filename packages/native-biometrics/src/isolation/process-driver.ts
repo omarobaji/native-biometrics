@@ -129,19 +129,34 @@ export const workerSpawner: HelperSpawner = (helperPath) => {
   };
 };
 
-type Pending = { resolve: (value: DriverAvailability | DriverVerify | DriverInfo) => void };
+/** One helper, from spawn to exit. */
+interface RunningHelper {
+  channel: HelperChannel;
+  /** `shutdown()` is ending it: its exit is expected, not a crash. */
+  stopping: boolean;
+  /** Ends a start that is still waiting for "ready". Does nothing once started. */
+  abandonStart: (failure: DriverFailure) => void;
+}
+
+interface Pending {
+  /** The helper the request was sent to: another helper's exit must not fail it. */
+  helper: RunningHelper;
+  resolve: (value: DriverAvailability | DriverVerify | DriverInfo) => void;
+}
 
 export class ProcessDriver implements Driver {
   readonly #config: NormalizedConfig;
   readonly #logger: SafeLogger;
   readonly #spawner: HelperSpawner;
   readonly #helperPath: string;
-  #channel: HelperChannel | undefined;
+  #helper: RunningHelper | undefined;
   #ready: Promise<DriverFailure | undefined> | undefined;
   #pending = new Map<number, Pending>();
+  /** Verifies waiting for the helper to start, not sent yet. */
+  #waiting = new Map<number, { canceled: boolean }>();
   #nextId = 1;
   #restarts: number[] = [];
-  #stopping = false;
+  #shutdown: Promise<void> | undefined;
 
   constructor(
     config: NormalizedConfig,
@@ -182,9 +197,14 @@ export class ProcessDriver implements Driver {
     policy: NativePolicy,
   ): { id: number; result: Promise<DriverVerify> } {
     const id = this.#id();
+    const waiting = { canceled: false };
+    this.#waiting.set(id, waiting);
     const result = (async (): Promise<DriverVerify> => {
       const failure = await this.#ensureHelper();
+      this.#waiting.delete(id);
       if (failure) return failure;
+      // Timed out or aborted while the helper was starting: never show the dialog.
+      if (waiting.canceled) return { ok: false, error: { kind: "canceled" } };
       return (await this.#request({
         v: PROTOCOL_VERSION,
         id,
@@ -196,7 +216,14 @@ export class ProcessDriver implements Driver {
   }
 
   cancel(id: number): void {
-    this.#channel?.send({
+    const waiting = this.#waiting.get(id);
+    if (waiting !== undefined) {
+      // Not sent yet. A cancel sent now would reach the helper before the verify
+      // it is for, be ignored, and the dialog would open after all.
+      waiting.canceled = true;
+      return;
+    }
+    this.#helper?.channel.send({
       v: PROTOCOL_VERSION,
       id: this.#id(),
       type: "cancel",
@@ -214,20 +241,32 @@ export class ProcessDriver implements Driver {
     })) as DriverInfo;
   }
 
-  async shutdown(): Promise<void> {
-    const channel = this.#channel;
-    if (channel === undefined) return;
-    this.#stopping = true;
-    const exited = new Promise<void>((resolve) => {
-      channel.onExit(() => resolve());
-      setTimeout(resolve, 2_000); // never hang shutdown (auto-update path, D14)
+  shutdown(): Promise<void> {
+    this.#shutdown ??= this.#stopHelper().finally(() => {
+      this.#shutdown = undefined;
     });
-    channel.kill();
+    return this.#shutdown;
+  }
+
+  async #stopHelper(): Promise<void> {
+    const helper = this.#helper;
+    if (helper === undefined) return;
+    helper.stopping = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const exited = new Promise<void>((resolve) => {
+      helper.channel.onExit(() => resolve());
+      timer = setTimeout(resolve, 2_000); // never hang shutdown (auto-update path, D14)
+    });
+    helper.channel.kill();
     await exited;
-    this.#failAll(this.#helperError("crashed").toJSON());
-    this.#channel = undefined;
-    this.#ready = undefined;
-    this.#stopping = false;
+    clearTimeout(timer);
+    const failure = this.#helperError("crashed").toJSON();
+    helper.abandonStart({ ok: false, failure });
+    this.#failAll(helper, failure);
+    this.#forget(helper);
+    // A start the app ended itself says nothing about stability: it must not
+    // use up the restart limit.
+    this.#restarts.pop();
   }
 
   // -------------------------------------------------------------------------
@@ -239,10 +278,15 @@ export class ProcessDriver implements Driver {
   }
 
   #request(message: ParentMessage): Promise<DriverAvailability | DriverVerify | DriverInfo> {
+    const helper = this.#helper;
+    if (helper === undefined) {
+      // The helper ended between becoming ready and this request.
+      return Promise.resolve({ ok: false, failure: this.#helperError("crashed").toJSON() });
+    }
     return new Promise((resolve) => {
-      this.#pending.set(message.id, { resolve });
+      this.#pending.set(message.id, { helper, resolve });
       try {
-        this.#channel?.send(message);
+        helper.channel.send(message);
       } catch {
         this.#pending.delete(message.id);
         resolve({ ok: false, failure: this.#helperError("crashed").toJSON() });
@@ -252,11 +296,16 @@ export class ProcessDriver implements Driver {
 
   /** Starts the helper if needed. Resolves a failure if it cannot run. */
   #ensureHelper(): Promise<DriverFailure | undefined> {
+    if (this.#shutdown !== undefined) {
+      // No new helper while one is being stopped: it would hold the binary open
+      // just when the app wants to replace it (auto-update, D14).
+      return Promise.resolve({ ok: false, failure: this.#helperError("crashed").toJSON() });
+    }
     if (this.#ready !== undefined) return this.#ready;
     const ready = this.#start();
     this.#ready = ready;
-    // A failed start must not be cached: a spawner that throws synchronously fails
-    // before `#ready` is assigned above, so clear it here as well as in `#start`.
+    // A failed start must not be cached: the next call may try again (rate-limited).
+    // Only this start's own promise is cleared, never a newer helper's.
     void ready.then((failure) => {
       if (failure !== undefined && this.#ready === ready) this.#ready = undefined;
     });
@@ -287,9 +336,6 @@ export class ProcessDriver implements Driver {
         if (started) return;
         started = true;
         clearTimeout(watchdog);
-        if (failure !== undefined) {
-          this.#ready = undefined; // next call may try again (rate-limited)
-        }
         resolve(failure);
       };
 
@@ -306,7 +352,8 @@ export class ProcessDriver implements Driver {
         });
         return;
       }
-      this.#channel = channel;
+      const helper: RunningHelper = { channel, stopping: false, abandonStart: finishStart };
+      this.#helper = helper;
       const startedAt = Date.now();
 
       watchdog = setTimeout(() => {
@@ -331,7 +378,7 @@ export class ProcessDriver implements Driver {
           details: { osMessage: error.message },
         }).toJSON();
         finishStart({ ok: false, failure });
-        this.#failAll(failure);
+        this.#failAll(helper, failure);
       });
 
       channel.onMessage((raw) => {
@@ -347,11 +394,8 @@ export class ProcessDriver implements Driver {
       });
 
       channel.onExit((code) => {
-        if (this.#channel === channel) {
-          this.#channel = undefined;
-          this.#ready = undefined;
-        }
-        if (this.#stopping) return;
+        if (helper.stopping) return; // shutdown() cleans up
+        this.#forget(helper);
         // Exit code 0 is a clean exit we did not ask for (typically the app is
         // quitting); open calls still fail below, but it is not a crash.
         if (code === 0) this.#logger.warn({ event: "helper.exit", code });
@@ -362,9 +406,16 @@ export class ProcessDriver implements Driver {
           },
         }).toJSON();
         finishStart({ ok: false, failure });
-        this.#failAll(failure);
+        this.#failAll(helper, failure);
       });
     });
+  }
+
+  /** Forgets `helper` unless a newer one has taken its place. */
+  #forget(helper: RunningHelper): void {
+    if (this.#helper !== helper) return;
+    this.#helper = undefined;
+    this.#ready = undefined;
   }
 
   #onMessage(message: HelperMessage, onReady: () => void): void {
@@ -373,7 +424,7 @@ export class ProcessDriver implements Driver {
         onReady();
         return;
       case "log":
-        this.#logger.debug({ ...message.payload, isolation: "process" });
+        this.#logger.debug({ ...message.payload, isolation: this.#config.isolation });
         return;
       case "result": {
         const pending = this.#pending.get(message.id);
@@ -385,9 +436,12 @@ export class ProcessDriver implements Driver {
     }
   }
 
-  #failAll(failure: DriverFailure["failure"]): void {
-    const pending = [...this.#pending.values()];
-    this.#pending.clear();
-    for (const p of pending) p.resolve({ ok: false, failure });
+  /** Answers every request sent to `helper` with `failure`. */
+  #failAll(helper: RunningHelper, failure: DriverFailure["failure"]): void {
+    for (const [id, pending] of this.#pending) {
+      if (pending.helper !== helper) continue;
+      this.#pending.delete(id);
+      pending.resolve({ ok: false, failure });
+    }
   }
 }

@@ -9,8 +9,8 @@ The support matrix is decision 0014 (summarised in [ARCHITECTURE.md](ARCHITECTUR
 | What | Supported | Tested in CI |
 |---|---|---|
 | Node.js | 22, 24, 26 | 22, 24, 26 (mock driver on Linux, load check on Windows and macOS) |
-| Electron | the majors Electron itself supports plus one older (42 to 45 at the time of writing) | the packaged-app fixtures use one current Electron; CI also packages and runs the electron-builder fixture on the current major and the two before it (backlog EL2) |
-| Windows | 11, and 10 22H2 / LTSC while Microsoft ships security updates; x64 and arm64 | Windows x64 builds, load and smoke test; arm64 is cross-checked, not run |
+| Electron | the majors Electron itself supports plus one older (42 to 45 at the time of writing) | the packaged-app fixtures use one current Electron; CI also packages and runs the electron-builder fixture (Windows) on the current major and the two before it (backlog EL2) |
+| Windows | 11, and 10 22H2 / LTSC while Microsoft ships security updates; x64 and arm64 | x64 and arm64 builds, load and smoke tests, each run natively |
 | macOS (beta) | 11 or later, Apple silicon and Intel (one universal binary) | build, Rust tests and an availability smoke test on a macOS runner |
 | Linux | not supported yet (polkit / fprintd is planned); the mock driver in `native-biometrics/testing` works everywhere | TypeScript tests and mock core tests |
 

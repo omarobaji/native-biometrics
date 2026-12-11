@@ -102,6 +102,21 @@ describe("Electron lifecycle (mock driven)", () => {
     await expect(second).resolves.toMatchObject({ code: "aborted" });
   });
 
+  it("W8: many prompts from one window add no listeners, and closing it still aborts", async () => {
+    const f = setup();
+    const client = createMockBiometrics();
+    registerBiometricsIpc({ client, isTrustedSender: () => true, electron: f.electron as never });
+    const w = f.attach(7);
+    for (let i = 0; i < 20; i++) await expect(w.verify()).resolves.toEqual({ ok: true });
+    expect(w.window?.listenerCount("closed")).toBe(1);
+    expect(w.sender.listenerCount("destroyed")).toBe(1);
+    client.setDelay(5_000);
+    const pending = w.verify();
+    await tick();
+    w.window?.emit("closed");
+    await expect(pending).resolves.toMatchObject({ ok: false, code: "aborted" });
+  });
+
   it("W8: will-quit during a prompt aborts it and shuts the client down", async () => {
     const f = setup();
     const client = createMockBiometrics({ delayMs: 5_000 });

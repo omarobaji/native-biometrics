@@ -57,7 +57,6 @@ const DOCUMENTED_FIELDS: Record<string, readonly string[]> = {
   "prompt.late_reply": ["code"],
   "prompt.behind": ["message"],
   "prompt.owner_ignored": ["message"],
-  "focus_assist.unavailable": ["message"],
   "helper.ready": ["durationMs", "isolation"],
   "helper.exit": ["code"],
   "helper.start_timeout": ["timeoutMs"],
@@ -106,7 +105,7 @@ describe("default logging never carries personal data (X12)", () => {
     expectDocumentedFields(events);
   });
 
-  it("timeout, abort, long reason, ignored focusAssist and unowned prompts", async () => {
+  it("timeout, abort, long reason and unowned prompts", async () => {
     const { events, logger } = capture();
     const client = createMockBiometrics({ delayMs: 5_000, logger });
     await client.verify({ reason: REASON, timeoutMs: 30 });
@@ -115,7 +114,7 @@ describe("default logging never carries personal data (X12)", () => {
     setTimeout(() => controller.abort(), 20);
     await pending;
     client.setDelay(0);
-    await client.verify({ reason: REASON + "x".repeat(180), focusAssist: true });
+    await client.verify({ reason: REASON + "x".repeat(180) });
     await client.shutdown();
     const names = events.map((e) => e.event.event);
     expect(names).toEqual(
@@ -124,7 +123,6 @@ describe("default logging never carries personal data (X12)", () => {
         "prompt.end",
         "prompt.unowned",
         "prompt.long_reason",
-        "focus_assist.unavailable",
         "shutdown",
       ]),
     );

@@ -78,7 +78,6 @@ const verifyOptions = fc.oneof(
       timeoutMs: fc.oneof(oddNumber, odd),
       signal: signalLike,
       ifWindowHidden: fc.oneof(fc.constantFrom("restore", "fail", "unowned"), odd),
-      focusAssist: fc.oneof(fc.boolean(), odd),
       allowDevicePassword: fc.oneof(fc.boolean(), odd),
       fallbackTitle: fc.oneof(fc.string({ maxLength: 80 }), odd),
       cancelTitle: fc.oneof(fc.string({ maxLength: 80 }), odd),
@@ -116,7 +115,6 @@ describe("argument validation fuzz (TS7)", () => {
           expect(normalized.timeoutMs).toBeLessThanOrEqual(MAX_TIMER_MS);
         }
         expect(["restore", "fail", "unowned"]).toContain(normalized.ifWindowHidden);
-        expect(typeof normalized.focusAssist).toBe("boolean");
         expect(typeof normalized.allowDevicePassword).toBe("boolean");
         for (const title of [normalized.fallbackTitle, normalized.cancelTitle]) {
           if (title === undefined) continue;

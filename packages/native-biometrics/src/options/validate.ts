@@ -34,8 +34,6 @@ export interface VerifyOptions {
   signal?: AbortSignal | undefined;
   /** What to do when the window is minimized or hidden. Default `"restore"`. */
   ifWindowHidden?: IfWindowHidden | undefined;
-  /** Windows only, opt-in workaround for a dialog opening behind other windows (v0.2). */
-  focusAssist?: boolean | undefined;
   /**
    * `true` (default): the device password or PIN is accepted. `false`: biometrics only,
    * where the OS can enforce it; Windows Hello always offers the PIN, so there
@@ -55,7 +53,6 @@ export interface NormalizedVerifyOptions {
   timeoutMs: number | undefined;
   signal: AbortSignal | undefined;
   ifWindowHidden: IfWindowHidden;
-  focusAssist: boolean;
   allowDevicePassword: boolean;
   fallbackTitle: string | undefined;
   cancelTitle: string | undefined;
@@ -119,14 +116,12 @@ export const LOCKABLE_OPTIONS: readonly LockableOption[] = [
   "allowDevicePassword",
   "timeoutMs",
   "ifWindowHidden",
-  "focusAssist",
 ];
 const LAYER_KEYS: readonly (keyof VerifyDefaults)[] = [
   "reason",
   "allowDevicePassword",
   "timeoutMs",
   "ifWindowHidden",
-  "focusAssist",
   "fallbackTitle",
   "cancelTitle",
 ];
@@ -195,7 +190,6 @@ export interface ValidatedCall {
   timeoutMs: number | undefined;
   signal: AbortSignal | undefined;
   ifWindowHidden: IfWindowHidden | undefined;
-  focusAssist: boolean | undefined;
   allowDevicePassword: boolean | undefined;
   fallbackTitle: string | undefined;
   cancelTitle: string | undefined;
@@ -231,7 +225,6 @@ export function validateCallOptions(options: unknown): ValidatedCall {
     timeoutMs: layer.timeoutMs,
     signal: signal as AbortSignal | undefined,
     ifWindowHidden: layer.ifWindowHidden,
-    focusAssist: layer.focusAssist,
     allowDevicePassword: layer.allowDevicePassword,
     fallbackTitle: layer.fallbackTitle,
     cancelTitle: layer.cancelTitle,
@@ -302,7 +295,7 @@ export function validateLayer(
       }
     }
   }
-  const { reason, allowDevicePassword, timeoutMs, ifWindowHidden, focusAssist } = value;
+  const { reason, allowDevicePassword, timeoutMs, ifWindowHidden } = value;
   const { fallbackTitle, cancelTitle } = value;
   const layer: VerifyLayer = {};
   if (reason !== undefined) layer.reason = checkReason(reason);
@@ -322,12 +315,6 @@ export function validateLayer(
       );
     }
     layer.ifWindowHidden = ifWindowHidden as IfWindowHidden;
-  }
-  if (focusAssist !== undefined) {
-    if (typeof focusAssist !== "boolean") {
-      throw invalidArgument(`"focusAssist" must be a boolean, got ${describe(focusAssist)}.`);
-    }
-    layer.focusAssist = focusAssist;
   }
   if (fallbackTitle !== undefined)
     layer.fallbackTitle = checkTitle("fallbackTitle", fallbackTitle, true);
