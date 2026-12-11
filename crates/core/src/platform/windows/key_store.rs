@@ -29,6 +29,7 @@ use zeroize::Zeroize;
 
 use super::hello::{PromptOpen, earlier_dialog_open, os_error};
 use super::window::prepare_owner_window;
+use super::winrt_thread::run_on_winrt_thread;
 use super::{key_derivation, key_status};
 use crate::authenticator::PendingVerification;
 use crate::completion::Completion;
@@ -148,6 +149,11 @@ impl Drop for Apartment {
 }
 
 fn run_in_apartment(request: &KeyRequest, control: &Control) -> Result<KeyAnswer, CoreError> {
+    // Start the shared WinRT thread, which never ends and so keeps the process's
+    // multithreaded apartment alive. If this worker's apartment were the only
+    // one, leaving it would unload WinRT's DLLs while the `windows` crate still
+    // caches pointers into them, and the next operation would crash the process.
+    run_on_winrt_thread(Box::new(|| {}))?;
     // SAFETY: called once on this new thread before any WinRT use.
     unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.map_err(os_error)?;
     let _apartment = Apartment;
@@ -322,6 +328,15 @@ mod tests {
             before_prompt(&request(KeyOperation::Check), &control),
             Err(CoreError::Canceled)
         );
+    }
+
+    /// The second operation in a process used to crash it. No prompt; runs in CI,
+    /// where Windows Hello is not set up, so any answer will do.
+    #[test]
+    fn repeated_operations_do_not_crash() {
+        for _ in 0..3 {
+            println!("check: {:?}", run(KeyOperation::Check));
+        }
     }
 
     /// Real Windows, no prompt. Run by hand: `cargo test -p native-biometrics-core -- --ignored`.

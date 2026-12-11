@@ -40,7 +40,7 @@ So never encrypt data with it directly. Use **envelope encryption**: a random da
 
 ## How it works on Windows
 
-1. `create`: [`KeyCredentialManager.RequestCreateAsync`](https://learn.microsoft.com/uwp/api/windows.security.credentials.keycredentialmanager.requestcreateasync) makes a key pair named `native-biometrics/v1/<namespace>/<id>`, with `FailIfExists`.
+1. `create`: [`KeyCredentialManager.RequestCreateAsync`](https://learn.microsoft.com/uwp/api/windows.security.credentials.keycredentialmanager.requestcreateasync) makes a key pair named `native-biometrics:v1:<namespace>:<id>` (Windows refuses a name with `/`), with `FailIfExists`.
 2. `unlock`: [`RequestSignAsync`](https://learn.microsoft.com/uwp/api/windows.security.credentials.keycredential.requestsignasync) signs a fixed message derived from that name. Windows prompts.
 3. The signature is checked against the public key as RSASSA-PKCS1-v1_5 with SHA-256. That scheme is deterministic ([RFC 8017 §8.2](https://www.rfc-editor.org/rfc/rfc8017#section-8.2)); a signature of any other kind is refused, because a key made from it could never be made again.
 4. The key is HKDF-SHA256 ([RFC 5869](https://www.rfc-editor.org/rfc/rfc5869)) of the signature, bound to the name. The signature is wiped and never leaves the native code.

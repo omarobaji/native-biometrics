@@ -13,8 +13,9 @@ pub const MAX_KEY_NAME_PART: usize = 64;
 
 /// The name of one protected key: the app's namespace plus the app's own id.
 ///
-/// Both parts allow only `A-Z a-z 0-9 . _ -`, so the `/` between them cannot
+/// Both parts allow only `A-Z a-z 0-9 . _ -`, so the `:` between them cannot
 /// appear inside one, and two different pairs never give the same full name.
+/// Not `/`: Windows refuses a key name that contains one (`NTE_INVALID_PARAMETER`).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct KeyName(String);
 
@@ -30,7 +31,7 @@ impl KeyName {
                     .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
         };
         (valid(namespace) && valid(id))
-            .then(|| Self(format!("native-biometrics/v1/{namespace}/{id}")))
+            .then(|| Self(format!("native-biometrics:v1:{namespace}:{id}")))
     }
 
     /// The full name, as stored by the OS. Changing this format loses every existing key.
@@ -164,7 +165,7 @@ mod tests {
         // The stored format is a promise: changing it loses users' keys.
         assert_eq!(
             name.as_str(),
-            "native-biometrics/v1/com.example.vault/main_key-1"
+            "native-biometrics:v1:com.example.vault:main_key-1"
         );
         assert_ne!(KeyName::new("a", "b.c"), KeyName::new("a.b", "c"));
     }
