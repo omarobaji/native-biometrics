@@ -334,3 +334,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Needs owner: yes, glance. `check-pe.mjs` allow-list gained `wintrust.dll` and `crypt32.dll` (the new imports; required by WinVerifyTrust and CertGetNameStringW). The 1.5 MB size gate and DLL gate run in binaries.yml, which did not run on this PR; check them on the next release build. The mock build does not return a fixed value (the real probe runs, which the CI check needs).
 - Next: PL2 (decision), PL4 and PV1 (SHAs); otherwise only owner/device items remain.
 
+
+## 2026-12-11 (UTC) · run 43
+- Tasks: none. `add_repo` not available; the existing clone has push access, the branch already contained main, draft PR #34 open, CI green on 21afa52 (all 25 checks).
+- Why nothing was done: PL2 still needs the owner decision from run 41; PL4 and PV1 still need the SHAs (B-9, B-10). The only other unchecked agent-doable item is GR3 (`createUnlockSession`). I did not start it: it adds a public export (so the `check:package` file list, typedoc and README snippet gates all change), needs new scenario IDs kept in sync across `design/SCENARIOS.md`, PLAN.md §21, the canvas and snapshots, and its API (event source for lock/suspend/idle in the Electron entry point vs plain Node) is a design choice the backlog only sketches. Doing that unattended and untestable on Windows seemed worse than waiting.
+- CI: green on 21afa52; this run only adds this note.
+- Needs owner: yes. (1) SHAs for B-9 and B-10. (2) PL2: decide as in run 41. (3) GR3: say go, or answer whether `relockOnLock/Suspend/Idle` should take an injectable event source (works for Electron `powerMonitor` and plain Node) so I can build it in one run.
+- Next: GR3 once confirmed; PL2, PL4, PV1 as above.
