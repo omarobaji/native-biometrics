@@ -60,6 +60,13 @@ jobs:
           set -euo pipefail
           for dir in examples/*/; do
             [ -f "$dir/package.json" ] || continue
+            # An example may opt out with a `skipElectronBeta` reason in its package.json (it
+            # documents the Electron range it supports instead).
+            skip=$(node -p "require('./$dir/package.json').skipElectronBeta || ''")
+            if [ -n "$skip" ]; then
+              echo "::notice::skipping $dir against electron@beta: $skip"
+              continue
+            fi
             echo "::group::$dir"
             (
               cd "$dir"
