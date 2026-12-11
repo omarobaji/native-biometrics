@@ -42,8 +42,12 @@ const trust = process.env["CI"] === "true" || process.argv.includes("--trust-tes
 let failed = false;
 
 function powershell(script) {
+  // Windows PowerShell 5.1 fails to autoload its modules when it inherits the
+  // PSModulePath of PowerShell 7 (the runner's default shell), so drop it.
+  const { PSModulePath: _inherited, ...env } = process.env;
   return execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
     encoding: "utf8",
+    env,
   });
 }
 
