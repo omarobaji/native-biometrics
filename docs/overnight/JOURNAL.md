@@ -341,3 +341,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - CI: green on 21afa52; this run only adds this note.
 - Needs owner: yes. (1) SHAs for B-9 and B-10. (2) PL2: decide as in run 41. (3) GR3: say go, or answer whether `relockOnLock/Suspend/Idle` should take an injectable event source (works for Electron `powerMonitor` and plain Node) so I can build it in one run.
 - Next: GR3 once confirmed; PL2, PL4, PV1 as above.
+
+## 2026-12-12 (UTC) · run 44
+- Tasks: none. `add_repo` not available; the existing clone pushed fine. The branch did not exist on origin (main had absorbed #34), so the sync push created it from main; no draft PR was open, so this run opens one.
+- CI: nothing to verify; this run only adds this note.
+- Why nothing was done: same blockers as runs 41 and 43. PL2 needs the owner decision (HRESULT mapper export under `#[doc(hidden)]`, what "TS validator parity" compares); PL4 and PV1 need the action SHAs (B-9, B-10); GR3 needs a go or the answer on an injectable event source; RC2 stays partial by owner decision. Remaining items are owner/device only.
+- Needs owner: yes. SHAs for B-9/B-10, the PL2 decision, a go for GR3.
+- Next: GR3 once confirmed; PL2, PL4, PV1 as above.
