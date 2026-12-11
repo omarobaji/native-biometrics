@@ -12,7 +12,7 @@
 **Non-goals**
 - Passkeys / WebAuthn ceremonies with a server (use WebAuthn or a passkey library).
 - C#, C++ or Python apps: they can call these OS APIs directly with Microsoft's and Apple's own tooling.
-- Storing secrets for you in v1. The key-bound mode (section 9) is v1.x.
+- Storing secrets for you. Key-bound mode (section 9, experimental) releases a key; storing what it encrypts is the app's job.
 
 ## 2. Layers
 
@@ -148,7 +148,7 @@ Set per client: `createBiometrics({ isolation })`.
 The full threat model is in [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md).
 
 - **Consent mode (v1)** answers "did the device owner just confirm?". It is a UI gate. Code that can already modify your app (patched JS, malware in the user session) can skip it. Fine for "confirm before showing the password" or "unlock the screen of an already-decrypted app".
-- **Key-bound mode (v1.x)** ties a secret to the biometric: on Windows a TPM-backed key from `KeyCredentialManager` signs a challenge; on macOS a Keychain item with an access control that requires biometrics. The secret cannot be released without the OS prompt succeeding.
+- **Key-bound mode (experimental, Windows)** ties a key to the prompt: a Windows Hello private key (`KeyCredentialManager`) signs a fixed message, and the app's 32-byte key is derived from that signature. No prompt, no key. Each call waits on a thread of its own and always runs in the app's process. Design: [docs/rfcs/key-bound-mode.md](docs/rfcs/key-bound-mode.md). macOS (a Keychain item) is planned.
 - The `reason` text is shown to the user and is never logged by default.
 - The Electron IPC helper only accepts calls from `webContents` the app registers as trusted.
 
@@ -200,3 +200,4 @@ Full reasoning lives in the private log (`local/decisions/`). Public one-liners:
 | 0021 | Manual release workflow: reuses `binaries.yml`, one signing request per release (off until SignPath accepts), packs four packages with injected `optionalDependencies`, publishes from the `v<version>` tag through the protected `release` environment with npm trusted publishing | One-time owner setup per npm package; `id-token: write` allowed only in the `release` environment |
 | 0022 | macOS: `allowDevicePassword` default `true`, set and lockable by the app in code only (`createBiometrics({ defaults, platforms, lock, onUnsupportedOption })`, default `"fail"`); per-platform `reason`; one universal ad-hoc-signed package, macOS 11.0+; key-bound on macOS only with a provisioning profile; option layers ship in 0.2.0 with Phase 10, macOS in 0.3.0-beta then 1.0 | Universal package about twice one slice; Mac users stay on `next` until 1.0; ad-hoc signing relies on apps re-signing nested code |
 | 0023 | Repository layout v2: OS code under `platform/<os>/` (Rust) or OS-named files (`messages/darwin.ts`, `test/platform/darwin/`), tests and scripts grouped by purpose; moved in one moves-only PR before macOS code | One large rename PR; `git blame` across it needs `--follow` |
+| 0024 | Key-bound mode ships as `native-biometrics/experimental`, Windows first: the key is HKDF-SHA256 of a Windows Hello PKCS#1 v1.5 signature over a fixed message; nothing is stored, the app provides recovery | The key is lost with a Hello reset; key names and the derivation are frozen once released; `bcrypt.dll` import and the `zeroize` crate added |

@@ -73,6 +73,8 @@ describe("result codes", () => {
       | "already_in_progress"
       | "prompt_still_open"
       | "window_unavailable"
+      | "key_not_found"
+      | "key_already_exists"
       | "native_load_failed"
       | "helper_failed"
       | "unknown"
@@ -87,7 +89,7 @@ describe("result codes", () => {
 
   it("FailureCode drops `verified` and the thrown `invalid_argument`", () => {
     expectTypeOf<FailureCode>().toEqualTypeOf<
-      Exclude<ResultCode, "verified" | "invalid_argument">
+      Exclude<ResultCode, "verified" | "invalid_argument" | "key_not_found" | "key_already_exists">
     >();
     expectTypeOf<"verified">().not.toExtend<FailureCode>();
     expectTypeOf<"invalid_argument">().not.toExtend<FailureCode>();

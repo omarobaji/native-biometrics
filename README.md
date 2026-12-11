@@ -43,7 +43,7 @@ WebAuthn in the renderer can reach Windows Hello too, but only as a passkey cere
 
 ### What it protects, and what it doesn't
 
-Today `verify()` is a **consent check**: the OS confirms the person at the machine is its owner, and your app gets a typed yes or no. That is the right tool for "unlock the app", "confirm this action" or "show the saved password", but it is a UI gate: code that can already modify your app (a patched JavaScript bundle, malware running as the user) can skip it. Releasing a secret only after a successful prompt (a TPM-backed key on Windows, the Keychain on macOS) is the planned **key-bound mode** (v1.x). Details: [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md) and [SECURITY.md](SECURITY.md).
+Today `verify()` is a **consent check**: the OS confirms the person at the machine is its owner, and your app gets a typed yes or no. That is the right tool for "unlock the app", "confirm this action" or "show the saved password", but it is a UI gate: code that can already modify your app (a patched JavaScript bundle, malware running as the user) can skip it. To protect the data itself, [**key-bound mode**](docs/rfcs/key-bound-mode.md) (`native-biometrics/experimental`, Windows only, not yet reviewed) releases an encryption key only after a successful prompt. Details: [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md) and [SECURITY.md](SECURITY.md).
 
 ## Quick start
 
@@ -163,7 +163,7 @@ Without a `logger`, nothing is written. To see the events on stderr while debugg
 
 ## Result codes
 
-`verified` (as `ok: true`) · `canceled` · `retries_exhausted` · `device_busy` · `not_configured` · `disabled_by_policy` · `device_not_present` · `unsupported_platform` · `timeout` · `aborted` · `already_in_progress` · `prompt_still_open` · `window_unavailable` · `native_load_failed` · `helper_failed` · `unknown` · `invalid_argument` (thrown).
+`verified` (as `ok: true`) · `canceled` · `retries_exhausted` · `device_busy` · `not_configured` · `disabled_by_policy` · `device_not_present` · `unsupported_platform` · `timeout` · `aborted` · `already_in_progress` · `prompt_still_open` · `window_unavailable` · `key_not_found` · `key_already_exists` · `native_load_failed` · `helper_failed` · `unknown` · `invalid_argument` (thrown).
 
 Each one, with cause, owner and recommended UX: [`docs/ERRORS.md`](docs/ERRORS.md). When one shows up in practice: [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md).
 
@@ -174,7 +174,7 @@ Each one, with cause, owner and recommended UX: [`docs/ERRORS.md`](docs/ERRORS.m
 | Consent prompt | v1, Windows Hello | **beta**, Touch ID or the Mac password (`allowDevicePassword: false`: Touch ID only); macOS 11 or later | later (polkit / fprintd) |
 | Dialog owned by your window | v1, Windows 11 (build 22000+); Windows 10 shows it unowned and logs `prompt.owner_ignored`. The owned dialog is modal, and if your app is in the background Windows opens it behind the active window (logs `prompt.behind`) | system places it, centred on screen; it shows your app's name and icon | — |
 | Timeout / abort closes the dialog | no (the answer is ignored; `prompt_still_open` guards against a second dialog) | yes | — |
-| Secret tied to the biometric | v1.x, TPM-backed key | v1.x, Keychain | later |
+| [Secret tied to the prompt](docs/rfcs/key-bound-mode.md) | experimental (`native-biometrics/experimental`) | later, Keychain | later |
 | CPU | x64, arm64, ia32 (32-bit) | one universal binary: x64 and arm64 | x64 (later) |
 
 ### Tested on

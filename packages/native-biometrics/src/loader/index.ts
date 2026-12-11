@@ -18,8 +18,9 @@ export type NativeBinding = Pick<
   typeof Native,
   "availability" | "startVerify" | "cancel" | "nativeInfo"
 > &
-  // Optional: a binary built before PV2 does not export it; self-check then omits the field.
-  Partial<Pick<typeof Native, "binarySignature">>;
+  // Optional: older binaries do not export them. self-check then omits the signature, and
+  // native-biometrics/experimental answers native_load_failed.
+  Partial<Pick<typeof Native, "binarySignature" | "startKeyOperation">>;
 
 /** Everything the loader touches, injectable for tests. */
 export interface LoaderEnvironment {

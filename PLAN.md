@@ -433,14 +433,14 @@ The macOS work has its own plan and runbook; they replace the task list that was
 
 **Goal:** a secret that can only be released after the OS prompt succeeds (ARCHITECTURE §9), for apps that need more than a UI gate.
 
-- [ ] **Threat model first** (`docs/SECURITY-MODEL.md`; consent-mode part written, key-bound part waits for Phase 12): what consent mode protects, what key-bound mode adds, what neither protects against (malware running as the user while the app is unlocked).
-- [ ] API proposal (feature file, public RFC issue for feedback):
+- [x] **Threat model first** (`docs/SECURITY-MODEL.md`): what consent mode protects, what key-bound mode adds, what neither protects against (malware running as the user while the app is unlocked).
+- [x] API, as built: [docs/rfcs/key-bound-mode.md](docs/rfcs/key-bound-mode.md). First proposal:
   - `createProtectedKey(id, { reason, window })`
   - `unlockProtectedKey(id, { reason, window }) → { ok: true, key: Uint8Array(32) } | { ok: false, code, error }`
   - `deleteProtectedKey(id)`
-- [ ] Windows research: `KeyCredentialManager` create/open, sign a stored challenge, derive a key from the signature with HKDF-SHA256. **Check whether the signing prompt can be owned by a window** (Bitwarden's focus problems came from this API); if not, focus assist becomes essential here.
+- [ ] (built, device test pending) Windows: `KeyCredentialManager` create/open, sign a stored challenge, derive a key from the signature with HKDF-SHA256. **Check whether the signing prompt can be owned by a window** (Bitwarden's focus problems came from this API); if not, focus assist becomes essential here.
 - [ ] macOS: Keychain item protected by an access control requiring current biometrics (`biometryCurrentSet`), so enrolling a new finger invalidates it (document this behaviour).
-- [ ] Ship as experimental (`native-biometrics/experimental`) first; independent security review before marking stable.
+- [ ] (entry point built, not released) Ship as experimental (`native-biometrics/experimental`) first; independent security review before marking stable.
 
 **Exit gate:** reviewed, documented, tested on both platforms; dogfooded in the reference app.
 
@@ -578,7 +578,7 @@ Back up `local/` (private repo or synced folder) since git ignores it.
 | Q6 | What exactly freezes an Electron main process when a native module fails (loader dialog vs blocking wait)? | Reproduce with NodeRT on a clean VM during Phase 1; note in journal |
 | Q7 | Which code-signing route | Phase 7, code-signing decision record |
 | Q8 | Public or private repo until v0.1 | Phase 0 |
-| Q9 | Can the KeyCredentialManager signing prompt be owned by a window? | Phase 12 research |
+| Q9 | Can the KeyCredentialManager signing prompt be owned by a window? | Answered 2026-12-11: no, `KeyCredentialManager` takes no window; the app's window is brought forward first (docs/rfcs/key-bound-mode.md) |
 | Q10 | `allowDevicePassword` default on macOS | Answered 2026-12-08: `true`, set and lockable by the app (decision 0022, D-M1) |
 | Q11 | Does the dialog show, and with which name and icon, from a plain Node CLI? | macOS spike S2 (MAC-008) |
 | Q12 | Does a `utilityProcess` prompt show the app's or the Electron Helper's name? | macOS spike S3 (MAC-008); decides D-M7 |
