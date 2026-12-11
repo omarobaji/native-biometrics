@@ -36,3 +36,4 @@ packages/native-biometrics/test/.native/
 # Packaged-app fixture work files (scripts/fixtures/run-fixtures.mjs)
 fixtures/.work/
 docs/api/
+test-results/

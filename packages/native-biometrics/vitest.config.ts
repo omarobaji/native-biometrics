@@ -7,6 +7,9 @@ const config: ViteUserConfig = defineConfig({
     // Tests never touch the real OS prompt; they run on any OS (PLAN.md §19).
     environment: "node",
     passWithNoTests: false,
+    // On CI also write a JUnit report; the workflow uploads it when a test fails (CI2).
+    reporters: process.env["CI"] === undefined ? ["default"] : ["default", "junit"],
+    outputFile: { junit: "test-results/junit.xml" },
     // Type-level tests (*.test-d.ts) lock the public TypeScript surface (TS4).
     typecheck: { enabled: true, include: ["test/**/*.test-d.ts"] },
     coverage: {

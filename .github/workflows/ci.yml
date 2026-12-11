@@ -51,6 +51,14 @@ jobs:
         run: npm run build:debug
       - name: Tests (mock driver, built package)
         run: npm run test:ts
+      - name: Upload test report (only when a test failed)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-report-node-${{ matrix.node }}
+          path: packages/native-biometrics/test-results
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Coverage (thresholds live in vitest.config.ts)
         if: matrix.node == 26
         run: npm run test:coverage
