@@ -305,3 +305,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: the nightly Electron-beta job now skips examples that set `skipElectronBeta` in `package.json`; `electron-safe-storage-vault` sets it and its README states the supported range (Electron 45.x). Per Electron's breaking-changes page the sync `safeStorage` methods are deprecated in 45 and removed in 46; async replacements are `isAsyncEncryptionAvailable`, `encryptStringAsync`, `decryptStringAsync`. The example was not migrated or run on the async API (needs a device check).
 - Needs owner: optional. Decide whether to migrate the example to the async API (add a backlog item if so).
 - Next: PL2, CI2 (PL4 once B-9 is answered).
+
+## 2026-12-11 (UTC) · run 39
+- Tasks: CI2 ✅ (026113c). Stopped after one task; PL2 needs a new tool (`cargo-fuzz`) and TS parity design, PL4 blocked (B-9). `add_repo` not available; the existing clone pushed fine. Branch already contained main (4 commits ahead); draft PR #34 open; CI was green at the start.
+- CI: green on 026113c, all 22 checks. PR CI wall clock for the last 3 commits: 232 s, 203 s, 205 s (budget 15 min).
+- Changed: CI now keeps a JUnit report of the TypeScript tests as an artifact when a test fails (`test-report-node-22/24/26`). The failure path was not exercised (no red test on purpose).
+- Needs owner: no.
+- Next: PL2, ID1, PV2 (PL4 once B-9 is answered).
