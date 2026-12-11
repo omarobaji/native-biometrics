@@ -49,3 +49,15 @@ Not covered: Windows 10 and builds below 22000 (the README's unowned-dialog /
 Node and Electron versions. M4 and M11 showed the dialog staying open but did
 not call `verify()` again while it was open (M17 covers that).
 
+
+## KB · Key-bound mode (experimental)
+
+Needs Windows Hello and a full build. `scripts/device/key-bound.mjs` never prints
+the key, only a fingerprint of it.
+
+- [x] **KB1** `node scripts/device/key-bound.mjs`: every line says `ok`, and Windows asked **three** times. If prompt 3 did not appear, Windows reuses a recent prompt: record it, the docs must say so. *2026-12-11, device A: all `ok`, three prompts, same fingerprint twice. Also passed in an Electron 45 window (create, unlock ×3, 5 s timeout, minimized window, exists, delete).*
+- [x] **KB2** While a prompt is up: did it open in front, and did it take the keyboard focus? Cancel one: `canceled`. *2026-12-11, device A: in front with focus, also from a minimized Electron window; Cancel → `canceled`.*
+- [ ] **KB3** `--keep`, note the fingerprint, reboot, `--unlock`: same fingerprint. Repeat after the next Windows update, then `--delete`. *2026-12-11, device A: reboot ✓, same fingerprint. Windows update: pending.*
+- [ ] **KB4** `--keep`, then remove and set up the Hello PIN again (**this destroys other Hello credentials too, such as passkeys; use a test account**), `--unlock`: expect `key_not_found`.
+- [ ] **KB5** Over Remote Desktop, and on a PC without a TPM: note each answer.
+- [ ] **KB6** An unpackaged and an MSIX build of one app: can one unlock a key made by the other?

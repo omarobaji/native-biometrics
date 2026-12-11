@@ -10,7 +10,7 @@
 export declare function availability(policy: NativePolicy): Promise<NativeAvailabilityResult>
 
 /**
- * Cancels a pending verification. Returns `true` if it was still pending (its
+ * Cancels a pending verification or key operation. Returns `true` if it was still pending (its
  * promise then resolves with `{ ok: false, error: { kind: "canceled" } }`).
  */
 export declare function cancel(id: number): boolean
@@ -88,6 +88,19 @@ export interface NativeInfo {
   packageIdentity: string
 }
 
+/** Result of a protected-key operation (experimental). Exactly one of `outcome` / `error` is set. */
+export interface NativeKeyResult {
+  ok: boolean
+  /**
+   * `done` | `exists` | `missing` | `unlocked` | `key_not_found` | `key_already_exists` | `canceled` |
+   * `user_prefers_password` | `locked` | `not_configured` | `prompt_still_open`.
+   */
+  outcome?: string
+  /** `unlocked`: the 32 secret bytes. Wipe them after use; never log them. */
+  key?: Buffer
+  error?: NativeError
+}
+
 /**
  * How the OS may confirm the user. Resolved by the TypeScript layer from
  * `defaults`, `platforms` and the call (option layers, decision 0022).
@@ -125,6 +138,19 @@ export interface NativeVerifyResult {
   lockedOut?: boolean
   error?: NativeError
 }
+
+/**
+ * Starts a protected-key operation (experimental) and returns `{ id, result }`
+ * like `startVerify()`.
+ *
+ * `operation` is `check` | `exists` | `create` | `unlock` | `delete`; only
+ * `create` and `unlock` prompt. `owner` and `ifHidden` as for `startVerify()`.
+ * Invalid arguments throw: the TS layer validates first, so reaching that is a bug.
+ *
+ * # Errors
+ * Invalid arguments, or a Node-API failure creating the result.
+ */
+export declare function startKeyOperation(operation: string, namespace: string, id: string, owner: string | undefined | null, ifHidden: string): { id: number; result: Promise<NativeKeyResult> }
 
 /**
  * Starts a verification and returns `{ id, result }`: `id` for `cancel(id)`,

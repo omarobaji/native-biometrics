@@ -13,6 +13,8 @@ export const RESULT_CODES = [
   "already_in_progress",
   "prompt_still_open",
   "window_unavailable",
+  "key_not_found",
+  "key_already_exists",
   "native_load_failed",
   "helper_failed",
   "unknown",
@@ -22,8 +24,14 @@ export const RESULT_CODES = [
 /** A named outcome. See docs/ERRORS.md for when each happens and what to do. */
 export type ResultCode = (typeof RESULT_CODES)[number];
 
-/** Codes a failed `verify()` can resolve with (everything except `verified` and the thrown `invalid_argument`). */
-export type FailureCode = Exclude<ResultCode, "verified" | "invalid_argument">;
+/** Codes a failed `verify()` can resolve with (not `verified`, the thrown `invalid_argument` or the protected-key codes). */
+export type FailureCode = Exclude<
+  ResultCode,
+  "verified" | "invalid_argument" | "key_not_found" | "key_already_exists"
+>;
+
+/** Codes a protected-key call can fail with (`native-biometrics/experimental`). */
+export type KeyFailureCode = Exclude<ResultCode, "verified" | "invalid_argument" | "helper_failed">;
 
 /** Reasons `isAvailable()` can report when no prompt can be shown. */
 export type UnavailableReason = Extract<

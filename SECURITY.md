@@ -24,7 +24,7 @@ In scope, for example:
 - A published binary or npm package that does not match the tagged source (supply chain).
 
 Known limits, **not** vulnerabilities (see [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md) and [ARCHITECTURE.md §9](ARCHITECTURE.md#9-security-model)):
-- **Consent mode is a UI gate.** Code that can already modify your app (patched JavaScript, malware running as the user) can skip the prompt. Tying a secret to the biometric is the planned key-bound mode (v1.x).
+- **Consent mode is a UI gate.** Code that can already modify your app (patched JavaScript, malware running as the user) can skip the prompt. Key-bound mode (`native-biometrics/experimental`, Windows) ties a key to the prompt; its own limits are in the security model.
 - Windows Hello or Touch ID behaviour that comes from the OS itself (for example the PIN fallback offered by Windows Hello).
 
 ## How releases are protected

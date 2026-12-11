@@ -6,7 +6,8 @@ committed (`docs/api/` is git-ignored); CI builds it on every pull request and
 uploads it as the `api-reference` artifact of the `TypeScript · Node 26` job.
 
 Entry points covered: `native-biometrics`, `native-biometrics/electron`,
-`native-biometrics/electron/preload` and `native-biometrics/testing`.
+`native-biometrics/electron/preload`, `native-biometrics/testing` and
+`native-biometrics/experimental`.
 
 ## Build it locally
 

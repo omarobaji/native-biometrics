@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { Client } from "../../src/client.js";
 import { InProcessDriver } from "../../src/driver.js";
 import type { LoaderEnvironment } from "../../src/loader/index.js";
+import { createProtectedKeysWith } from "../../src/protected-keys.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const bindingPath = join(here, "..", ".native", "native-biometrics.node");
@@ -34,9 +35,8 @@ type MockBinding = {
   ): { id: number; result: Promise<Record<string, unknown>> };
 };
 
-function clientWithMockBinding(): { client: Client; binding: MockBinding } {
-  const binding = require(bindingPath) as MockBinding;
-  const env: LoaderEnvironment = {
+function mockEnvironment(): LoaderEnvironment {
+  return {
     platform: "win32",
     arch: "x64",
     resolve: () => bindingPath,
@@ -45,9 +45,13 @@ function clientWithMockBinding(): { client: Client; binding: MockBinding } {
     exists: existsSync,
     packageDir: join(here, "..", ".."),
   };
+}
+
+function clientWithMockBinding(): { client: Client; binding: MockBinding } {
+  const binding = require(bindingPath) as MockBinding;
   const client = new Client(
     { isolation: "none", logger: undefined, helperStartupTimeoutMs: 5000 },
-    () => new InProcessDriver(env),
+    () => new InProcessDriver(mockEnvironment()),
   );
   return { client, binding };
 }
@@ -57,6 +61,29 @@ const window = () => {
   b.writeBigUInt64LE(0x2a0c4n);
   return b;
 };
+
+describe.skipIf(!built)("real binding, mock key store", () => {
+  it("creates, unlocks and deletes a protected key", async () => {
+    const driver = new InProcessDriver(mockEnvironment());
+    const keys = createProtectedKeysWith({ namespace: "native-mock" }, driver);
+    const prompt = { reason: "Unlock" };
+    expect(await keys.isAvailable()).toEqual({ available: true });
+    expect(await keys.unlock("a", prompt)).toMatchObject({ code: "key_not_found" });
+    expect(await keys.create("a", prompt)).toEqual({ ok: true });
+    expect(await keys.create("a", prompt)).toMatchObject({ code: "key_already_exists" });
+    expect(await keys.exists("a")).toEqual({ ok: true, exists: true });
+    expect(await keys.unlock("a", prompt)).toEqual({ ok: true, key: new Uint8Array(32).fill(7) });
+    expect(await keys.delete("a")).toEqual({ ok: true });
+    expect(await keys.exists("a")).toEqual({ ok: true, exists: false });
+  });
+
+  it("refuses what the TypeScript layer would never send", () => {
+    const load = new InProcessDriver(mockEnvironment()).load();
+    const start = load.ok ? load.binding.startKeyOperation : undefined;
+    expect(() => start?.("steal", "ns", "a", null, "restore")).toThrow(/unknown protected-key/);
+    expect(() => start?.("unlock", "ns", "a/b", null, "restore")).toThrow(/namespace or id/);
+  });
+});
 
 describe.skipIf(!built)("real binding, mock authenticator", () => {
   it("is the mock build", () => {

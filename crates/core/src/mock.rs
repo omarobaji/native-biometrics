@@ -1,5 +1,6 @@
 //! A scriptable authenticator for tests on any OS (feature `mock`).
 
+use std::collections::HashSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::Duration;
@@ -8,6 +9,9 @@ use crate::authenticator::{
     Authenticator, AvailabilityCallback, PendingVerification, VerifyCallback,
 };
 use crate::completion::Completion;
+use crate::protected_key::{
+    KeyAnswer, KeyCallback, KeyName, KeyOperation, KeyRefusal, KeyRequest, KeySecret, KeyStore,
+};
 use crate::types::{
     Availability, AvailabilityReport, CoreError, Outcome, OutcomeDetails, Policy, Verification,
     VerifyRequest,
@@ -133,6 +137,42 @@ impl Authenticator for MockAuthenticator {
             }
             canceled
         })
+    }
+}
+
+/// Protected keys in memory, for tests: never prompts, and every key is the same
+/// fixed bytes, so it protects nothing.
+#[derive(Debug, Default, Clone)]
+pub struct MockKeyStore {
+    names: Arc<Mutex<HashSet<KeyName>>>,
+}
+
+impl MockKeyStore {
+    /// The bytes every mock key unlocks to.
+    pub const KEY: [u8; 32] = [7; 32];
+}
+
+impl KeyStore for MockKeyStore {
+    fn run(&self, request: KeyRequest, done: KeyCallback) -> PendingVerification {
+        let answer = {
+            let mut names = self.names.lock().unwrap_or_else(PoisonError::into_inner);
+            match request.operation {
+                KeyOperation::Check => KeyAnswer::Done,
+                KeyOperation::Exists(name) => KeyAnswer::Exists(names.contains(&name)),
+                KeyOperation::Create(name) if names.insert(name.clone()) => KeyAnswer::Done,
+                KeyOperation::Create(_) => KeyAnswer::Refused(KeyRefusal::AlreadyExists),
+                KeyOperation::Unlock(name) if names.contains(&name) => {
+                    KeyAnswer::Unlocked(KeySecret::new(Self::KEY))
+                }
+                KeyOperation::Unlock(_) => KeyAnswer::Refused(KeyRefusal::NotFound),
+                KeyOperation::Delete(name) => {
+                    names.remove(&name);
+                    KeyAnswer::Done
+                }
+            }
+        };
+        done(Ok(answer));
+        PendingVerification::finished()
     }
 }
 

@@ -285,10 +285,27 @@ fn start_verification(
     UserConsentVerifier::RequestVerificationAsync(&message).map(|op| (op, false))
 }
 
-/// A Windows Hello dialog from an earlier verification is still on screen
-/// (decision 0018). Must run on the WinRT thread, before starting a prompt.
-fn earlier_dialog_open(owner: Option<isize>) -> bool {
+/// A Windows Hello dialog from an earlier prompt is still on screen
+/// (decision 0018). Call it before starting a prompt, on the thread that starts it.
+pub(super) fn earlier_dialog_open(owner: Option<isize>) -> bool {
     OS_PROMPTS_OPEN.load(Ordering::SeqCst) > 0 || owner.is_some_and(owner_has_hello_dialog)
+}
+
+/// Counts a protected-key prompt as open until dropped, so `verify()` does not
+/// open a second dialog over it.
+pub(super) struct PromptOpen(());
+
+impl PromptOpen {
+    pub(super) fn new() -> Self {
+        OS_PROMPTS_OPEN.fetch_add(1, Ordering::SeqCst);
+        Self(())
+    }
+}
+
+impl Drop for PromptOpen {
+    fn drop(&mut self) {
+        os_prompt_closed();
+    }
 }
 
 /// Windows completed (or will never complete) one verification.

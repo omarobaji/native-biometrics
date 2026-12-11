@@ -16,11 +16,12 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
-use napi::bindgen_prelude::{Env, JsObjectValue, Object, Result};
+use napi::bindgen_prelude::{Buffer, Env, JsObjectValue, Object, Result};
 use napi_derive::napi;
 use native_biometrics_core::{
-    Authenticator, AvailabilityReport, CoreError, HiddenWindowPolicy, PendingVerification, Policy,
-    Verification, VerifyRequest, WindowHandle,
+    Authenticator, AvailabilityReport, CoreError, HiddenWindowPolicy, KeyAnswer, KeyName,
+    KeyOperation, KeyRequest, KeyStore, PendingVerification, Policy, Verification, VerifyRequest,
+    WindowHandle,
 };
 
 /// Build facts about the loaded binary, for `self-check` and support logs.
@@ -139,6 +140,29 @@ pub struct NativeVerifyResult {
     /// macOS, `retries_exhausted`: whether Touch ID is now locked until the password is used.
     pub locked_out: Option<bool>,
     pub error: Option<NativeError>,
+}
+
+/// Result of a protected-key operation (experimental). Exactly one of `outcome` / `error` is set.
+#[napi(object)]
+pub struct NativeKeyResult {
+    pub ok: bool,
+    /// `done` | `exists` | `missing` | `unlocked` | `key_not_found` | `key_already_exists` | `canceled` |
+    /// `user_prefers_password` | `locked` | `not_configured` | `prompt_still_open`.
+    pub outcome: Option<String>,
+    /// `unlocked`: the 32 secret bytes. Wipe them after use; never log them.
+    pub key: Option<Buffer>,
+    pub error: Option<NativeError>,
+}
+
+impl std::fmt::Debug for NativeKeyResult {
+    // Never prints the key.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("NativeKeyResult")
+            .field("ok", &self.ok)
+            .field("outcome", &self.outcome)
+            .field("error", &self.error)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Returns build facts about this binary. Never fails and never prompts.
@@ -260,7 +284,65 @@ pub fn start_verify(
     Ok(handle)
 }
 
-/// Cancels a pending verification. Returns `true` if it was still pending (its
+/// Starts a protected-key operation (experimental) and returns `{ id, result }`
+/// like `startVerify()`.
+///
+/// `operation` is `check` | `exists` | `create` | `unlock` | `delete`; only
+/// `create` and `unlock` prompt. `owner` and `ifHidden` as for `startVerify()`.
+/// Invalid arguments throw: the TS layer validates first, so reaching that is a bug.
+///
+/// # Errors
+/// Invalid arguments, or a Node-API failure creating the result.
+#[napi(
+    catch_unwind,
+    ts_return_type = "{ id: number; result: Promise<NativeKeyResult> }"
+)]
+pub fn start_key_operation(
+    env: &Env,
+    operation: String,
+    namespace: String,
+    id: String,
+    owner: Option<String>,
+    if_hidden: String,
+) -> Result<Object<'_>> {
+    let request = KeyRequest {
+        operation: parse_key_operation(&operation, &namespace, &id)?,
+        owner: match owner {
+            None => None,
+            Some(text) => Some(parse_window_handle(&text)?),
+        },
+        if_hidden: parse_hidden_policy(&if_hidden)?,
+    };
+
+    let operation_id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+    let env_key = env.raw().addr();
+    ensure_cleanup_hook(*env, env_key)?;
+
+    let (deferred, promise) = env.create_deferred()?;
+    let pending = key_store().run(
+        request,
+        Box::new(move |result| {
+            PENDING
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .remove(&operation_id);
+            // Converted on the JavaScript thread; until then the key stays in
+            // a type that wipes itself when dropped.
+            deferred.resolve(move |_| Ok(key_result(result)));
+        }),
+    );
+    PENDING
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(operation_id, (env_key, pending));
+
+    let mut handle = Object::new(env)?;
+    handle.set_named_property("id", operation_id)?;
+    handle.set_named_property("result", promise)?;
+    Ok(handle)
+}
+
+/// Cancels a pending verification or key operation. Returns `true` if it was still pending (its
 /// promise then resolves with `{ ok: false, error: { kind: "canceled" } }`).
 #[napi(catch_unwind)]
 #[must_use]
@@ -320,6 +402,16 @@ fn authenticator() -> Arc<dyn Authenticator> {
     mock::authenticator()
 }
 
+#[cfg(not(feature = "mock"))]
+fn key_store() -> Arc<dyn KeyStore> {
+    native_biometrics_core::system_key_store()
+}
+
+#[cfg(feature = "mock")]
+fn key_store() -> Arc<dyn KeyStore> {
+    mock::key_store()
+}
+
 /// Cancels this environment's pending verifications when it shuts down, so no
 /// result is ever delivered into a destroyed environment.
 fn ensure_cleanup_hook(env: Env, env_key: usize) -> Result<()> {
@@ -374,6 +466,48 @@ fn parse_hidden_policy(text: &str) -> Result<HiddenWindowPolicy> {
             napi::Status::InvalidArg,
             format!("ifHidden must be \"restore\", \"fail\" or \"unowned\", got {other:?}"),
         )),
+    }
+}
+
+fn parse_key_operation(operation: &str, namespace: &str, id: &str) -> Result<KeyOperation> {
+    if operation == "check" {
+        return Ok(KeyOperation::Check);
+    }
+    let invalid = |message: String| napi::Error::new(napi::Status::InvalidArg, message);
+    let name = KeyName::new(namespace, id)
+        .ok_or_else(|| invalid("invalid protected-key namespace or id".to_owned()))?;
+    match operation {
+        "exists" => Ok(KeyOperation::Exists(name)),
+        "create" => Ok(KeyOperation::Create(name)),
+        "unlock" => Ok(KeyOperation::Unlock(name)),
+        "delete" => Ok(KeyOperation::Delete(name)),
+        other => Err(invalid(format!(
+            "unknown protected-key operation {other:?}"
+        ))),
+    }
+}
+
+fn key_result(result: std::result::Result<KeyAnswer, CoreError>) -> NativeKeyResult {
+    let answered = |outcome: &str, key| NativeKeyResult {
+        ok: true,
+        outcome: Some(outcome.to_owned()),
+        key,
+        error: None,
+    };
+    match result {
+        Ok(KeyAnswer::Done) => answered("done", None),
+        Ok(KeyAnswer::Exists(true)) => answered("exists", None),
+        Ok(KeyAnswer::Exists(false)) => answered("missing", None),
+        Ok(KeyAnswer::Unlocked(secret)) => {
+            answered("unlocked", Some(Buffer::from(secret.bytes().to_vec())))
+        }
+        Ok(KeyAnswer::Refused(refusal)) => answered(refusal.as_str(), None),
+        Err(e) => NativeKeyResult {
+            ok: false,
+            outcome: None,
+            key: None,
+            error: Some(to_native_error(&e)),
+        },
     }
 }
 
@@ -460,11 +594,18 @@ mod mock {
     use std::time::Duration;
 
     use native_biometrics_core::{
-        Authenticator, Availability, AvailabilityReport, BiometryKind, CoreError,
-        MockAuthenticator, MockScript, OsError, Outcome, OutcomeDetails, SubReason, WindowProblem,
+        Authenticator, Availability, AvailabilityReport, BiometryKind, CoreError, KeyStore,
+        MockAuthenticator, MockKeyStore, MockScript, OsError, Outcome, OutcomeDetails, SubReason,
+        WindowProblem,
     };
 
     static MOCK: LazyLock<MockAuthenticator> = LazyLock::new(MockAuthenticator::new);
+
+    static KEYS: LazyLock<MockKeyStore> = LazyLock::new(MockKeyStore::default);
+
+    pub(crate) fn key_store() -> Arc<dyn KeyStore> {
+        Arc::new(KEYS.clone())
+    }
 
     /// Set by `configure("panic", ...)`; consumed by the next `authenticator()` call.
     static PANIC_NEXT: AtomicBool = AtomicBool::new(false);

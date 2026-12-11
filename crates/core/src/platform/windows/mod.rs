@@ -1,4 +1,5 @@
-//! Windows backend: Windows Hello through WinRT `UserConsentVerifier`.
+//! Windows backend: Windows Hello through WinRT `UserConsentVerifier`, and
+//! protected keys through `KeyCredentialManager` (`key_store`).
 //!
 //! `hresult` is a pure mapping and compiles on every OS in tests; the
 //! authenticator (`hello`), its owner-window checks (`window`) and the WinRT
@@ -11,6 +12,11 @@ mod hello;
 mod hresult;
 mod identity;
 #[cfg(windows)]
+mod key_derivation;
+mod key_status;
+#[cfg(windows)]
+mod key_store;
+#[cfg(windows)]
 mod package;
 mod trust;
 #[cfg(windows)]
@@ -20,6 +26,8 @@ mod winrt_thread;
 
 #[cfg(windows)]
 pub use hello::WindowsAuthenticator;
+#[cfg(windows)]
+pub(crate) use key_store::WindowsKeyStore;
 
 /// How the process is packaged: `unpackaged`, `packaged (<family name>)` or
 /// `unknown (error <code>)`. Never fails.

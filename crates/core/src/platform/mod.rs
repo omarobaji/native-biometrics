@@ -8,6 +8,7 @@
 use std::sync::Arc;
 
 use crate::authenticator::Authenticator;
+use crate::protected_key::KeyStore;
 
 #[cfg(any(target_os = "macos", test))]
 mod macos;
@@ -32,6 +33,18 @@ pub(crate) fn system_authenticator() -> Arc<dyn Authenticator> {
         Arc::new(MacAuthenticator::new())
     }
     #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        Arc::new(UnsupportedAuthenticator)
+    }
+}
+
+/// The protected-key store for the OS this crate was compiled for.
+pub(crate) fn system_key_store() -> Arc<dyn KeyStore> {
+    #[cfg(windows)]
+    {
+        Arc::new(windows::WindowsKeyStore)
+    }
+    #[cfg(not(windows))]
     {
         Arc::new(UnsupportedAuthenticator)
     }
