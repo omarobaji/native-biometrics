@@ -36,8 +36,6 @@ pub fn classify_length_query(status: u32, length: u32) -> LengthQuery {
 
 /// The text `self-check` shows when the process is unpackaged.
 pub const UNPACKAGED: &str = "unpackaged";
-/// The text `self-check` shows on an OS without package identity.
-pub const NOT_APPLICABLE: &str = "not applicable";
 
 /// `packaged (<family name>)`.
 #[must_use]
@@ -90,7 +88,6 @@ mod tests {
     #[test]
     fn labels_have_the_documented_shape() {
         assert_eq!(UNPACKAGED, "unpackaged");
-        assert_eq!(NOT_APPLICABLE, "not applicable");
         assert_eq!(
             packaged_label("Contoso.App_8wekyb3d8bbwe"),
             "packaged (Contoso.App_8wekyb3d8bbwe)"
