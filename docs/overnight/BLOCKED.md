@@ -17,3 +17,8 @@ Format is in [RUNBOOK.md](RUNBOOK.md).
 - What failed: this run's GitHub access covers only `omarobaji/native-biometrics`, so the read was refused (HTTP 403). I did not invent a SHA or look for another route.
 - What I need from the owner: either a run with that repository readable, or the SHA of the current `ossf/scorecard-action` release. Two design points for whoever writes it: (1) `publish_results: true` (needed for the badge) requires `id-token: write`, which `check-workflows` allows only in the `release` environment, so the badge needs an owner decision on that rule (proposal first); without it the workflow can upload SARIF with `security-events: write` only. (2) Scorecard does not run on `pull_request`, so the first real run happens after merge to main (like `nightly.yml`).
 
+
+### B-10 · PV1 attestations need a pinned `actions/attest-build-provenance` SHA · 2026-12-11
+- What I tried: reading the latest release tag and commit SHA of `actions/attest-build-provenance` with `gh api` to pin it (check-workflows requires a full 40-hex SHA).
+- What failed: the run's GitHub access covers only `omarobaji/native-biometrics`; the read was refused (HTTP 403). I did not invent a SHA or look for another route.
+- What I need from the owner: the SHA of the current `actions/attest-build-provenance` release (or a run with that repo readable). Design note: attest job after `pack`, real runs only (`!inputs.dry_run`), permissions `contents: read`, `id-token: write`, `attestations: write`; `check-workflows` allows `id-token: write` only in the `release` environment, so either the job uses that environment or the rule needs an owner decision (proposal first).

@@ -312,3 +312,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: CI now keeps a JUnit report of the TypeScript tests as an artifact when a test fails (`test-report-node-22/24/26`). The failure path was not exercised (no red test on purpose).
 - Needs owner: no.
 - Next: PL2, ID1, PV2 (PL4 once B-9 is answered).
+
+## 2026-12-11 (UTC) · run 40
+- Tasks: ID1 ✅ (22c8dbb, fix 65c62f8); PV1 ⚠ blocked (B-10, SHA unreadable). `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #34 open; CI was green at the start.
+- CI: first push red on `Rust · fmt, clippy, core tests, Windows compile check` (unused constant, Windows-only lint); fixed by 65c62f8, pushed concurrently by another session with identical content, so I dropped my duplicate commit and did not force. Green on 65c62f8, all 25 checks.
+- Changed: `self-check` (`binary.native.packageIdentity`) reports `unpackaged`, `packaged (<family name>)`, `unknown (error <code>)` or `not applicable`; Windows CI prints `unpackaged`. README line added; no behaviour is gated on it.
+- Needs owner: yes, B-10 (SHA for PV1). Also: someone else pushed to the branch during this run.
+- Next: PL2, PV2 (PL4 and PV1 once their SHAs are answered).
