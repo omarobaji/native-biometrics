@@ -91,9 +91,10 @@ What this does **not** change: code that can already modify your app (patched Ja
 
 `native-biometrics/experimental` (Windows only) ties a **key** to the prompt: the
 app gets 32 secret bytes only after Windows Hello succeeds, and decrypts its data
-with them. Design: [rfcs/key-bound-mode.md](rfcs/key-bound-mode.md). It has **not
-been run on a real device or independently reviewed yet**; everything below is the
-design's intent, not a tested claim.
+with them. Guide: [KEY-BOUND-MODE.md](KEY-BOUND-MODE.md); design:
+[rfcs/key-bound-mode.md](rfcs/key-bound-mode.md). It has been tested on one real
+device (Windows 11 x64, PIN: the key is stable and every unlock prompts) but **not
+independently reviewed**; the table below is the design's intent, not a tested claim.
 
 | Threat | `verify()` | Key-bound mode |
 |---|---|---|

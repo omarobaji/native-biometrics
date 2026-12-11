@@ -1,6 +1,7 @@
 # RFC: key-bound mode
 
-- **Status:** Experimental on Windows (`native-biometrics/experimental`). Not yet run on a real device, not independently reviewed. Do not use it for data you cannot lose.
+- **Status:** Experimental on Windows (`native-biometrics/experimental`). Tested on a real device (Windows 11 x64, PIN, 2026-12-11), not independently reviewed. Keep a second way to the data (below).
+- **User guide:** [KEY-BOUND-MODE.md](../KEY-BOUND-MODE.md)
 - **Threat model:** [SECURITY-MODEL.md](../SECURITY-MODEL.md#key-bound-mode-experimental)
 - **Example:** [examples/key-bound-vault](../../examples/key-bound-vault/)
 
@@ -58,18 +59,27 @@ Nothing is stored by the package. The message and the HKDF salt are public; the 
 | Can the prompt be owned by a window? (PLAN Q9) | No, not through this API | It takes no window. The app's window is brought forward first instead. |
 | Our own crypto? | No | Windows CNG does the hashing and checking. One new dependency, `zeroize`, wipes memory. |
 
-## Open questions (need a real device)
+## Device questions
 
-Steps in [MANUAL-WINDOWS-CHECKLIST.md](../overnight/MANUAL-WINDOWS-CHECKLIST.md):
+Steps in [MANUAL-WINDOWS-CHECKLIST.md](../overnight/MANUAL-WINDOWS-CHECKLIST.md).
 
-- Is the key the same after a reboot and after a Windows update?
-- Does every unlock really prompt, or can Windows reuse a recent one?
-- Does the prompt open in front of the app?
+Answered on Windows 11 x64 with a PIN, 2026-12-11 (KB1 to KB3):
+
+- **Every unlock prompts.** Three prompts in a row, none reused.
+- **The key is stable:** the same on every unlock and after a reboot.
+- **The prompt opens in front** and takes the keyboard focus, also from a minimized Electron window.
+
+That first run also found two bugs, fixed before release: Windows refuses key names containing `/`, and a process crashed on its second key operation.
+
+Still open:
+
+- The same key after a Windows update?
 - What happens without a TPM, over Remote Desktop, and after a PIN reset?
 - Packaged (MSIX) and unpackaged: are their keys separate? An app that moves from one to the other may lose its key.
+- Fingerprint and face, Windows 10, arm64 hardware.
 
 ## Before it is stable
 
-1. The device questions are answered.
+1. The open device questions are answered.
 2. An independent security review.
 3. macOS: a Keychain item with `biometryCurrentSet`, for signed apps with a provisioning profile (decision D-M8).

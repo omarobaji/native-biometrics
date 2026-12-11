@@ -41,7 +41,7 @@ WebAuthn in the renderer can reach Windows Hello too, but only as a passkey cere
 
 ### What it protects, and what it doesn't
 
-Today `verify()` is a **consent check**: the OS confirms the person at the machine is its owner, and your app gets a typed yes or no. That is the right tool for "unlock the app", "confirm this action" or "show the saved password", but it is a UI gate: code that can already modify your app (a patched JavaScript bundle, malware running as the user) can skip it. To protect the data itself, [**key-bound mode**](docs/rfcs/key-bound-mode.md) (`native-biometrics/experimental`, Windows only, not yet reviewed) releases an encryption key only after a successful prompt. Details: [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md) and [SECURITY.md](SECURITY.md).
+Today `verify()` is a **consent check**: the OS confirms the person at the machine is its owner, and your app gets a typed yes or no. That is the right tool for "unlock the app", "confirm this action" or "show the saved password", but it is a UI gate: code that can already modify your app (a patched JavaScript bundle, malware running as the user) can skip it. To protect the data itself, [**key-bound mode**](docs/KEY-BOUND-MODE.md) (`native-biometrics/experimental`, Windows only, not yet reviewed) releases an encryption key only after a successful prompt. Details: [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md) and [SECURITY.md](SECURITY.md).
 
 ## Quick start
 
@@ -89,6 +89,7 @@ More in [`examples/`](examples/).
 | `native-biometrics/testing` | `createMockBiometrics({ availability, next, delayMs, defaults, platforms, lock, onUnsupportedOption, platform })`: same client logic over a scripted driver, for your app's tests on any OS; `platform` lets a Linux CI check your Windows or macOS policy and wording. Touch ID answers have their own names (`user_fallback`, `system_cancel`, `lockout`, `no_fingerprints`, …); `client.calls` records each prompt's `allowDevicePassword` | Only for invalid arguments |
 | `native-biometrics/electron` | `registerBiometricsIpc({ client, isTrustedSender, onVerified?, onFailed?, rendererOptions?, resolveOptions? })`, a safe main-process IPC handler. The renderer may pass only `rendererOptions` (default `reason`, `timeoutMs`); `resolveOptions(webContents, frame)` sets options per window. Aborts prompts when their window closes, the system suspends or the screen locks, and shuts the client down when the app quits (also ending prompts the main process started itself). `isWindowReadyForPrompt(win)` tells you whether an automatic prompt will be in front | Only for invalid config |
 | `native-biometrics/electron/preload` | `exposeBiometrics({ key })` → `window[key]` with `isAvailable()`, `verify({ reason?, timeoutMs? })`, `cancel()` | — |
+| `native-biometrics/experimental` | `createProtectedKeys({ namespace })` → `isAvailable()`, `create(id, options)`, `unlock(id, options)` (`{ ok: true, key }`: 32 bytes, released only after Windows Hello), `exists(id)`, `delete(id)`. Windows only, experimental: [docs/KEY-BOUND-MODE.md](docs/KEY-BOUND-MODE.md) | Only for invalid arguments |
 
 `biometrics` is a default client created with `createBiometrics()`. Types exported: `VerifyResult`, `Availability`, `BiometryType`, `SubReason`, `ResultCode`, `BiometricError`, `BiometricsBridge`, and for configuration `Reason`, `VerifyDefaults`, `PlatformDefaults`, `LockableOption`, `ClientOptions`.
 
@@ -172,7 +173,7 @@ Each one, with cause, owner and recommended UX: [`docs/ERRORS.md`](docs/ERRORS.m
 | Consent prompt | v1, Windows Hello | **beta**, Touch ID or the Mac password (`allowDevicePassword: false`: Touch ID only); macOS 11 or later | later (polkit / fprintd) |
 | Dialog owned by your window | v1, Windows 11 (build 22000+); Windows 10 shows it unowned and logs `prompt.owner_ignored`. The owned dialog is modal, and if your app is in the background Windows opens it behind the active window (logs `prompt.behind`) | system places it, centred on screen; it shows your app's name and icon | — |
 | Timeout / abort closes the dialog | no (the answer is ignored; `prompt_still_open` guards against a second dialog) | yes | — |
-| [Secret tied to the prompt](docs/rfcs/key-bound-mode.md) | experimental (`native-biometrics/experimental`) | later, Keychain | later |
+| [Secret tied to the prompt](docs/KEY-BOUND-MODE.md) | experimental (`native-biometrics/experimental`) | later, Keychain | later |
 | CPU | x64, arm64, ia32 (32-bit) | one universal binary: x64 and arm64 | x64 (later) |
 
 ### Tested on
@@ -181,7 +182,7 @@ Verified on real hardware, one row per device and authenticator. Anything not li
 
 | Device | Windows | CPU | Authenticator | Node / Electron | Report |
 |---|---|---|---|---|---|
-| Lenovo 83JC laptop (owner) | Windows 11, 10.0.26300 | x64 | PIN | Node 26.14.0 / Electron 45.6.1 | [run log, device A, 2026-12-07](docs/overnight/MANUAL-WINDOWS-CHECKLIST.md#run-log) |
+| Lenovo 83JC laptop (owner) | Windows 11, 10.0.26300 | x64 | PIN | Node 26.14.0 / Electron 45.6.1 | [run log, device A, 2026-12-07](docs/overnight/MANUAL-WINDOWS-CHECKLIST.md#run-log); key-bound mode KB1–KB3, 2026-12-11 |
 
 ### macOS notes
 
@@ -212,6 +213,7 @@ const result = await biometrics.verify({ reason: "unlock your vault", allowDevic
 - [docs/ERRORS.md](docs/ERRORS.md): the error contract
 - [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md): what each result code usually means in practice
 - [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md): what `verify()` protects and what it does not, threat model
+- [docs/KEY-BOUND-MODE.md](docs/KEY-BOUND-MODE.md): key-bound mode (experimental): the flow, the API, when the key is lost and how to keep a second way in
 - [docs/PACKAGING.md](docs/PACKAGING.md): Electron packaging, ASAR, bundlers, cross-CPU builds
 - [docs/RELEASING.md](docs/RELEASING.md): how a version is built, (signed,) published to npm, and rolled back
 - [docs/MIGRATING-FROM-NODERT.md](docs/MIGRATING-FROM-NODERT.md)
