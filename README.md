@@ -21,7 +21,7 @@ See a real Windows Hello prompt on your machine before writing any code:
 | `npx native-biometrics verify` | Any terminal (Node 22+) | A Windows Hello prompt that belongs to no window, because a terminal has none, so Windows may open it behind other windows. Shows that the binary loads on your machine and Windows Hello answers. |
 | `npx native-biometrics verify --electron` | Your Electron project's folder | A small window started with **your project's own Electron** (nothing extra is downloaded), with the prompt attached to it, exactly as your app gets it with `verify({ window })`. Attached prompts need Windows 11; on Windows 10 it falls back to the terminal behaviour. |
 
-Both print `verified` or the result code with its message, cause and fix, and exit with `0` (verified), `1` (not verified: canceled, timed out, failed) or `2` (not available on this machine). `npx native-biometrics self-check` prints a diagnostic report without showing a prompt.
+Both print `verified` or the result code with its message, cause and fix, and exit with `0` (verified), `1` (not verified: canceled, timed out, failed) or `2` (not available on this machine). `npx native-biometrics self-check` prints a diagnostic report without showing a prompt; `binary.native.packageIdentity` says whether the process has Windows package identity (`unpackaged`, `packaged (<family name>)`, or `not applicable` off Windows); `binary.binarySignature` says whether Windows verifies the binary's Authenticode signature (`status`: `signed`, `unsigned`, `invalid`, `unknown`; `signer` when signed; `reason` otherwise; today every published binary is `unsigned`). Both are informational: nothing in the library depends on them.
 
 ---
 

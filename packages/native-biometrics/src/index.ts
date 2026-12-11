@@ -25,7 +25,7 @@ export type {
   SubReason,
 } from "./errors.js";
 export { BiometricError } from "./errors.js";
-export type { NativeInfo } from "./native.js";
+export type { NativeBinarySignature, NativeInfo } from "./native.js";
 export type {
   AvailabilityOptions,
   ClientOptions,

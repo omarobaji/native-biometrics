@@ -2,7 +2,7 @@ import { release } from "node:os";
 import { type BiometricsClient, Client, createBiometrics } from "./client.js";
 import type { Isolation } from "./codes.js";
 import type { BiometricErrorJSON } from "./errors.js";
-import type { NativeInfo } from "./native.js";
+import type { NativeBinarySignature, NativeInfo } from "./native.js";
 import type { ClientOptions } from "./options/types.js";
 
 declare const __PACKAGE_VERSION__: string;
@@ -22,7 +22,18 @@ export interface SelfCheckReport {
   isolation: Isolation;
   /** The client's resolved policy (`client.options`); user-visible text shows only as `"<set>"`. */
   options: ClientOptions;
-  binary: { loaded: boolean; path?: string; native?: NativeInfo; error?: BiometricErrorJSON };
+  binary: {
+    loaded: boolean;
+    path?: string;
+    native?: NativeInfo;
+    /**
+     * Authenticode signature of the loaded `.node` file (Windows). `signed` only when Windows
+     * verifies the signature and chain offline; `unsigned` and `invalid` often explain antivirus
+     * blocks. Today every published binary reports `unsigned`.
+     */
+    binarySignature?: NativeBinarySignature;
+    error?: BiometricErrorJSON;
+  };
   availability: {
     available: boolean;
     /** When available: the biometric method the OS would offer (`"none"`: only the device password right now). */
@@ -55,6 +66,7 @@ export async function selfCheck(
       binary = { loaded: info.loaded };
       if (info.binaryPath !== undefined) binary.path = info.binaryPath;
       if (info.native !== undefined) binary.native = info.native;
+      if (info.binarySignature !== undefined) binary.binarySignature = info.binarySignature;
       if (info.failure !== undefined) binary.error = info.failure;
     } catch (error) {
       binary = {

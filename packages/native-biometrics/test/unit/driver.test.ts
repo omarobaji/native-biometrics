@@ -17,6 +17,7 @@ type Binding = {
   ) => unknown;
   cancel: (id: number) => void;
   nativeInfo: () => unknown;
+  binarySignature: () => unknown;
 };
 
 function env(binding: Partial<Binding> | Error, loads?: { count: number }): LoaderEnvironment {
@@ -64,6 +65,27 @@ describe("InProcessDriver with a working binding", () => {
       native: { version: "1.2.3" },
     });
     await expect(driver.shutdown()).resolves.toBeUndefined();
+  });
+
+  it("info carries the binary signature when the binary reports one", async () => {
+    const signature = { status: "signed", signer: "Example Ltd" };
+    const driver = new InProcessDriver(env({ binarySignature: () => signature }));
+    await expect(driver.info()).resolves.toMatchObject({ binarySignature: signature });
+  });
+
+  it("info omits the signature for a binary without the call, or when it throws", async () => {
+    const old = await new InProcessDriver(env({})).info();
+    expect(old.loaded).toBe(true);
+    expect(old).not.toHaveProperty("binarySignature");
+    const throwing = await new InProcessDriver(
+      env({
+        binarySignature: () => {
+          throw new Error("boom");
+        },
+      }),
+    ).info();
+    expect(throwing).toMatchObject({ loaded: true, native: { version: "1.2.3" } });
+    expect(throwing).not.toHaveProperty("binarySignature");
   });
 
   it("passes the policy to the binding (macOS biometrics-only, button titles)", async () => {

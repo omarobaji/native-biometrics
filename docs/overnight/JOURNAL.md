@@ -291,3 +291,53 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Changed: new `windows-arm` job in `ci.yml` on the `windows-11-arm` runner (available to this public repo): native build, load smoke, core tests, mock binding tests and self-check on arm64. The real Hello prompt on arm64 is still a device test (M-row in the checklist).
 - Needs owner: optional, add the new job to the `main-protection` required checks.
 - Next: PL2, PL6, CI2 (PL4 once B-9 is answered).
+
+## 2026-12-10 (UTC) · run 37
+- Tasks: PL6 ✅ (864e4f0 + docs commit below). Stopped after one task; PL2 needs a new tool (`cargo-fuzz`) and TS parity design, CI2 needs measured numbers over several runs. `add_repo` not available; the existing clone pushed fine. The branch did not exist on origin, so the sync push created it from main; no PR was open, so I opened draft PR #34.
+- CI: green on 864e4f0, all 22 checks including the new `Benchmarks · Windows release binary (informational)` job.
+- Changed: new `scripts/bench/bench.mjs` (`npm run bench`) with unit tests and an informational Windows release-binary CI job; `docs/PERFORMANCE.md` holds a labelled baseline (cold load 3.19 ms, `nativeInfo()` 0.58 µs, `availability()` 180 µs median). Found: the nightly Electron-beta job fails on main because Electron 46 beta typings drop the sync `safeStorage` methods; added as CI4, not fixed.
+- Needs owner: no. Glance: CI4 decision (async safeStorage vs pinned Electron range).
+- Next: CI4, PL2, CI2 (PL4 once B-9 is answered).
+
+## 2026-12-11 (UTC) · run 38
+- Tasks: CI4 ✅ (9be3262). Stopped after one task; PL2 needs a new tool (`cargo-fuzz`) and TS parity design, CI2 needs measured numbers over several runs. `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #34 open; CI was green at the start.
+- CI: green on 9be3262, all checks.
+- Changed: the nightly Electron-beta job now skips examples that set `skipElectronBeta` in `package.json`; `electron-safe-storage-vault` sets it and its README states the supported range (Electron 45.x). Per Electron's breaking-changes page the sync `safeStorage` methods are deprecated in 45 and removed in 46; async replacements are `isAsyncEncryptionAvailable`, `encryptStringAsync`, `decryptStringAsync`. The example was not migrated or run on the async API (needs a device check).
+- Needs owner: optional. Decide whether to migrate the example to the async API (add a backlog item if so).
+- Next: PL2, CI2 (PL4 once B-9 is answered).
+
+## 2026-12-11 (UTC) · run 39
+- Tasks: CI2 ✅ (026113c). Stopped after one task; PL2 needs a new tool (`cargo-fuzz`) and TS parity design, PL4 blocked (B-9). `add_repo` not available; the existing clone pushed fine. Branch already contained main (4 commits ahead); draft PR #34 open; CI was green at the start.
+- CI: green on 026113c, all 22 checks. PR CI wall clock for the last 3 commits: 232 s, 203 s, 205 s (budget 15 min).
+- Changed: CI now keeps a JUnit report of the TypeScript tests as an artifact when a test fails (`test-report-node-22/24/26`). The failure path was not exercised (no red test on purpose).
+- Needs owner: no.
+- Next: PL2, ID1, PV2 (PL4 once B-9 is answered).
+
+## 2026-12-11 (UTC) · run 40
+- Tasks: ID1 ✅ (22c8dbb, fix 65c62f8); PV1 ⚠ blocked (B-10, SHA unreadable). `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #34 open; CI was green at the start.
+- CI: first push red on `Rust · fmt, clippy, core tests, Windows compile check` (unused constant, Windows-only lint); fixed by 65c62f8, pushed concurrently by another session with identical content, so I dropped my duplicate commit and did not force. Green on 65c62f8, all 25 checks.
+- Changed: `self-check` (`binary.native.packageIdentity`) reports `unpackaged`, `packaged (<family name>)`, `unknown (error <code>)` or `not applicable`; Windows CI prints `unpackaged`. README line added; no behaviour is gated on it.
+- Needs owner: yes, B-10 (SHA for PV1). Also: someone else pushed to the branch during this run.
+- Next: PL2, PV2 (PL4 and PV1 once their SHAs are answered).
+
+## 2026-12-11 (UTC) · run 41
+- Tasks: none. `add_repo` not available; the existing clone has push access (verified via the REST API) and the branch already contained main; draft PR #34 open; CI was green on 529f52a (all 25 checks) at the start.
+- CI: green on 529f52a; this run only adds journal/backlog notes.
+- Why nothing was done: PL2 needs nightly Rust and `cargo-fuzz` (the sandbox has only stable and cannot download toolchains), a `#[doc(hidden)]` export so a separate fuzz crate can reach the private `platform::windows::hresult` module (a public-surface decision), and a cross-language design for "TS validator parity" that the backlog does not define. The Rust half would be fuzzing one `matches!` over three constants. PV2 is Windows-only `unsafe` code that this sandbox cannot compile, so it would be written blind. PL4 and PV1 stay blocked on B-9 and B-10.
+- Needs owner: yes. (1) The SHAs for B-9 and B-10 (or a run that can read those repos). (2) Decide whether PL2 is still wanted as written; if so, say whether exporting the HRESULT mapper under `#[doc(hidden)]` is acceptable and what "TS validator parity" should compare.
+- Next: PV2 (needs a careful CI-only cycle), PL2 once decided.
+
+## 2026-12-11 (UTC) · run 42
+- Tasks: PV2 ✅ (2ef242b, fix 9ea5c3b, 2 CI attempts). Stopped after one task; PL2 needs an owner decision, PL4 and PV1 need SHAs (B-9, B-10). `add_repo` not available; the existing clone pushed fine. Branch already contained main; draft PR #34 open; CI was green at the start. Another session pushed the same typedoc export fix concurrently (afbed68); I rebased onto it, no force.
+- CI: green on 9ea5c3b, all 25 checks. Attempt 1 failed on typedoc (unexported `NativeBinarySignature`) and on the fixture's PowerShell (Windows PowerShell 5.1 cannot autoload modules with PowerShell 7's `PSModulePath`; the script now drops it).
+- Changed: `self-check` reports `binary.binarySignature` `{ status, signer?, reason? }` through a new `binarySignature()` call (never on `verify()`). On the Windows runner: built binary `unsigned`; a copy signed with a throwaway certificate `invalid` (`WinVerifyTrust returned 0x800B0109`, untrusted root); the same copy with the certificate trusted `signed`, signer = the certificate name. New `scripts/device/smoke-signature.mjs` runs this in CI. ERRORS.md `load_blocked` and README document it.
+- Needs owner: yes, glance. `check-pe.mjs` allow-list gained `wintrust.dll` and `crypt32.dll` (the new imports; required by WinVerifyTrust and CertGetNameStringW). The 1.5 MB size gate and DLL gate run in binaries.yml, which did not run on this PR; check them on the next release build. The mock build does not return a fixed value (the real probe runs, which the CI check needs).
+- Next: PL2 (decision), PL4 and PV1 (SHAs); otherwise only owner/device items remain.
+
+
+## 2026-12-11 (UTC) · run 43
+- Tasks: none. `add_repo` not available; the existing clone has push access, the branch already contained main, draft PR #34 open, CI green on 21afa52 (all 25 checks).
+- Why nothing was done: PL2 still needs the owner decision from run 41; PL4 and PV1 still need the SHAs (B-9, B-10). The only other unchecked agent-doable item is GR3 (`createUnlockSession`). I did not start it: it adds a public export (so the `check:package` file list, typedoc and README snippet gates all change), needs new scenario IDs kept in sync across `design/SCENARIOS.md`, PLAN.md §21, the canvas and snapshots, and its API (event source for lock/suspend/idle in the Electron entry point vs plain Node) is a design choice the backlog only sketches. Doing that unattended and untestable on Windows seemed worse than waiting.
+- CI: green on 21afa52; this run only adds this note.
+- Needs owner: yes. (1) SHAs for B-9 and B-10. (2) PL2: decide as in run 41. (3) GR3: say go, or answer whether `relockOnLock/Suspend/Idle` should take an injectable event source (works for Electron `powerMonitor` and plain Node) so I can build it in one run.
+- Next: GR3 once confirmed; PL2, PL4, PV1 as above.

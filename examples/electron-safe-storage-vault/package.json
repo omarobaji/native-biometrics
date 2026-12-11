@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "main": "dist/main.js",
+  "skipElectronBeta": "Uses the synchronous safeStorage methods, deprecated in Electron 45 and documented as removed in Electron 46. Supported range: Electron 45.x.",
   "scripts": {
     "build": "esbuild main.ts --bundle --platform=node --format=cjs --external:electron --external:native-biometrics --outfile=dist/main.js",
     "typecheck": "tsc --noEmit",

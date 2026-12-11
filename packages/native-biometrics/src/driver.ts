@@ -12,6 +12,7 @@ import {
 import { osError } from "./make-error.js";
 import type {
   NativeAvailabilityResult,
+  NativeBinarySignature,
   NativeInfo,
   NativePolicy,
   NativeVerifyResult,
@@ -32,6 +33,8 @@ export interface DriverInfo {
   loaded: boolean;
   binaryPath?: string;
   native?: NativeInfo;
+  /** Authenticode signature of the loaded binary; absent when the binary predates it or the call failed. */
+  binarySignature?: NativeBinarySignature;
   failure?: BiometricErrorJSON;
 }
 
@@ -118,7 +121,14 @@ export class InProcessDriver implements Driver {
     const load = this.load();
     if (!load.ok) return { loaded: false, failure: load.error.toJSON() };
     try {
-      return { loaded: true, binaryPath: load.path, native: load.binding.nativeInfo() };
+      const info: DriverInfo = {
+        loaded: true,
+        binaryPath: load.path,
+        native: load.binding.nativeInfo(),
+      };
+      const signature = binarySignatureOf(load.binding);
+      if (signature !== undefined) info.binarySignature = signature;
+      return info;
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       return {
@@ -131,6 +141,15 @@ export class InProcessDriver implements Driver {
 
   async shutdown(): Promise<void> {
     // Nothing to release: the binary stays loaded for the life of the process.
+  }
+}
+
+/** Signature report of the loaded binary; a failing or missing call is just absent. */
+function binarySignatureOf(binding: NativeBinding): NativeBinarySignature | undefined {
+  try {
+    return binding.binarySignature?.();
+  } catch {
+    return undefined;
   }
 }
 

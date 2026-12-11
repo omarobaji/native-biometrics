@@ -36,3 +36,34 @@ pub(crate) fn system_authenticator() -> Arc<dyn Authenticator> {
         Arc::new(UnsupportedAuthenticator)
     }
 }
+
+/// Package identity of this process for `self-check`; `not applicable` off Windows.
+#[must_use]
+pub(crate) fn package_identity() -> String {
+    #[cfg(windows)]
+    {
+        windows::package_identity()
+    }
+    #[cfg(not(windows))]
+    {
+        "not applicable".to_owned()
+    }
+}
+
+/// Authenticode signature of the loaded binary for `self-check`; `unknown`
+/// off Windows (the check is Windows-only).
+#[must_use]
+pub(crate) fn binary_signature() -> crate::BinarySignature {
+    #[cfg(windows)]
+    {
+        windows::binary_signature()
+    }
+    #[cfg(not(windows))]
+    {
+        crate::BinarySignature {
+            status: "unknown".to_owned(),
+            signer: None,
+            reason: Some("not applicable on this OS".to_owned()),
+        }
+    }
+}

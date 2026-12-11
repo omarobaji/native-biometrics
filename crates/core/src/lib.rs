@@ -59,6 +59,37 @@ pub const fn build_info() -> BuildInfo {
     }
 }
 
+/// Package identity of this process, for `self-check`: `unpackaged`,
+/// `packaged (<family name>)`, `unknown (error <code>)`, or `not applicable`
+/// where the OS has no such concept. Never fails and never prompts.
+#[must_use]
+pub fn package_identity() -> String {
+    platform::package_identity()
+}
+
+/// Authenticode signature of the loaded binary (backlog PV2), for `self-check`.
+///
+/// `status` is `signed` (Windows verified signature and chain), `unsigned`,
+/// `invalid` (a signature is present but fails, for example an untrusted root
+/// or a tampered file) or `unknown` (could not be checked; `reason` says why).
+/// `signer` is the leaf certificate's display name, only when `signed`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BinarySignature {
+    /// `signed`, `unsigned`, `invalid` or `unknown`.
+    pub status: String,
+    /// Leaf certificate name, when `signed`.
+    pub signer: Option<String>,
+    /// Why the status is `invalid` or `unknown`.
+    pub reason: Option<String>,
+}
+
+/// Authenticode signature of this binary, for `self-check`. Never fails, never
+/// prompts, never used on the `verify()` path.
+#[must_use]
+pub fn binary_signature() -> BinarySignature {
+    platform::binary_signature()
+}
+
 /// The authenticator for this OS.
 #[must_use]
 pub fn system_authenticator() -> Arc<dyn Authenticator> {

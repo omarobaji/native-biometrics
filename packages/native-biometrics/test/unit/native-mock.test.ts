@@ -23,7 +23,8 @@ type MockBinding = {
     hresult?: number,
     osMessage?: string,
   ): void;
-  nativeInfo(): { mock: boolean };
+  nativeInfo(): { mock: boolean; packageIdentity: string };
+  binarySignature(): { status: string; signer?: string; reason?: string };
   availability(policy: { allowDevicePassword: boolean }): Promise<Record<string, unknown>>;
   startVerify(
     owner: string | null,
@@ -60,6 +61,21 @@ const window = () => {
 describe.skipIf(!built)("real binding, mock authenticator", () => {
   it("is the mock build", () => {
     expect(clientWithMockBinding().binding.nativeInfo().mock).toBe(true);
+  });
+
+  it("reports package identity: unpackaged on Windows (plain Node), not applicable elsewhere", () => {
+    const { packageIdentity } = clientWithMockBinding().binding.nativeInfo();
+    expect(packageIdentity).toBe(process.platform === "win32" ? "unpackaged" : "not applicable");
+  });
+
+  it("reports a binary signature: unsigned on Windows (unsigned build), unknown elsewhere", () => {
+    const signature = clientWithMockBinding().binding.binarySignature();
+    if (process.platform === "win32") {
+      // A release build may be signed once signing is on (SG1); a dev build is not.
+      expect(["unsigned", "signed"]).toContain(signature.status);
+    } else {
+      expect(signature).toEqual({ status: "unknown", reason: "not applicable on this OS" });
+    }
   });
 
   it("verified, owned by the window", async () => {

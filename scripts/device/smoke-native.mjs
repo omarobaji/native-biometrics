@@ -68,6 +68,33 @@ if (process.platform === "win32" && info.crtStatic !== true) {
   process.exit(2);
 }
 
+// Plain Node has no package identity (backlog ID1). A packaged host would say
+// `packaged (<family name>)`, which this script does not run in.
+if (process.platform === "win32" && info.packageIdentity !== "unpackaged") {
+  console.error(
+    `[smoke-native] packageIdentity is ${JSON.stringify(info.packageIdentity)}, expected "unpackaged" under plain Node.\n` +
+      "  Why: the package-identity probe (GetCurrentPackageFamilyName) answered something else.\n" +
+      "  Fix: see crates/core/src/platform/windows/package.rs; record the value in the journal if this host really is packaged.",
+  );
+  process.exit(3);
+}
+
+// Backlog PV2: the signature probe answers one of the four documented statuses.
+// It is not asserted to be `unsigned` here, so a signed release build still passes;
+// `smoke-signature.mjs` checks the real outcomes with a throwaway certificate.
+if (process.platform === "win32") {
+  const signature = binding.binarySignature();
+  console.warn(`[smoke-native] binarySignature ${JSON.stringify(signature)}`);
+  if (!["signed", "unsigned", "invalid", "unknown"].includes(signature?.status)) {
+    console.error(
+      `[smoke-native] binarySignature().status is ${JSON.stringify(signature?.status)}, expected signed, unsigned, invalid or unknown.\n` +
+        "  Why: the Authenticode probe returned an unexpected shape.\n" +
+        "  Fix: see crates/core/src/platform/windows/authenticode.rs.",
+    );
+    process.exit(3);
+  }
+}
+
 if (process.argv.includes("--availability")) {
   const AVAILABILITY_TIMEOUT_MS = 10_000;
   let timer;
