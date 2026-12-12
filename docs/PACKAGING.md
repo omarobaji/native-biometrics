@@ -107,6 +107,21 @@ gh attestation verify <file> --repo omarobaji/native-biometrics
 
 The command exits non-zero when no attestation matches the file's digest for this repository. The job needs `id-token: write` and `attestations: write`, which `scripts/check/check-workflows.mjs` allows only in a job of the `release` environment; a test checks that the job is skipped when `dry_run` is true. Releases before the first one with this job have no attestation.
 
+## OpenSSF Scorecard
+
+`.github/workflows/scorecard.yml` runs [OpenSSF Scorecard](https://github.com/ossf/scorecard) on pushes to `main`, weekly and by hand, and uploads the SARIF to Security > Code scanning (category `scorecard`). It does not publish to the Scorecard API (no `id-token`, `publish_results: false`) and there is no badge. Scorecard does not run on pull requests, so the first results appear after the workflow reaches `main`. No score is claimed here.
+
+Checks that are likely to report findings, to confirm on the first run (not yet observed) and what would fix them:
+
+| Check | Why it may fail | What would help |
+|---|---|---|
+| Code-Review | One maintainer, so changes are rarely approved by a second person | A second reviewer; nothing to do until then |
+| Fuzzing | No OSS-Fuzz or cargo-fuzz integration (property tests exist, which Scorecard may not count) | A `cargo-fuzz` target or OSS-Fuzz enrolment |
+| CII-Best-Practices | No OpenSSF Best Practices badge | Apply at bestpractices.dev (owner) |
+| Signed-Releases | Windows binaries are unsigned; npm provenance and `gh attestation` may not be what the check looks for | SignPath signing once accepted; attach signed assets to GitHub releases |
+| Branch-Protection | Scorecard may not see repository rulesets with the default token | Check the finding against the `main-protection` ruleset before acting |
+| Maintained, Contributors | A young repository with one contributor | Time |
+
 ## Code signing and antivirus
 
 The published Windows `.node` files are **not code-signed yet** (see the README's [Code signing policy](../README.md#code-signing-policy)). Enterprise antivirus is more likely to quarantine unsigned binaries, which shows up as `loadReason: "load_blocked"` on some customer machines only. Until they are signed:

@@ -18,7 +18,6 @@ Full text before the 2026-12-12 cleanup: `git show 133512c:docs/overnight/BACKLO
 
 ### Ready to start (owner decisions given 2026-12-12)
 
-- [ ] PL4 `ci` · OpenSSF Scorecard workflow, **SARIF only, no badge for now**: `ossf/scorecard-action` v2.6.0 pinned to `23f22cd43608bae7a1f1fa2603d7314dee9538a5` (owner-confirmed), `publish_results: false`, permissions `contents: read`, `actions: read`, `security-events: write` (no `id-token`), upload the SARIF with the already-pinned upload-sarif SHA used in `codeql.yml`. Triggers: `push` to `main`, weekly schedule, `workflow_dispatch`. Scorecard does not run on `pull_request`, so the first real run is after merge. List the Scorecard checks that fail and what would fix them in docs/PACKAGING.md or CONTRIBUTING (do not claim a score). · Check: `check:workflows` passes with the new file; the workflow is valid (actionlint-level) and dry-reviewed; first real run noted for the owner after merge.
 - [ ] GR3 · `createUnlockSession({ graceMs, relockOnLock, relockOnSuspend, relockOnIdleMs, powerEvents })` in the TypeScript layer. **Owner decision: go, with an injectable event source** (`powerEvents` = `{ onLock(cb), onSuspend(cb), onIdle(ms, cb) }` returning unsubscribers): the Electron entry point supplies a default built on `powerMonitor`, plain Node must pass its own or gets no auto-relock, and the mock supplies a scripted one for tests. `verify()` only when locked; `isUnlocked()`, `lock()`, `onLock`; never caches a result across a lock event. Feature file and new scenario IDs first (design/SCENARIOS.md, PLAN §21, the canvas, snapshots in sync); README section; example updated; mark the API `experimental` in the docs. · Check: mock-driven tests for grace expiry, lock/suspend/idle re-lock, concurrent `unlock()` sharing one prompt, a failed verify leaving the session locked; `check:package`, typedoc, README snippets and `check:scenarios` pass; example builds.
 
 ### Waiting on the owner (do not start)
@@ -47,7 +46,7 @@ Rust core: RC1 SAFETY comments + lint (5fd04e3) · RC2 and RC2b closed by owner 
 
 TypeScript: TS1 coverage gate 90/85 (5fc5eaa) · TS2 error-contract drift test (962c896) · TS2b why/fix equal to ERRORS.md (1eb912e) · TS3 import-never-throws matrix (97450a6) · TS4 public API type tests (5ea42da) · TS5 process-isolation robustness (eb41c3f) · TS6 logger privacy test (9283862) · TS7 validation fuzz (c5ba782) · TS8 package shape gate (39f70e6) · TS9 logging test username fix (073104c)
 
-Packaging and release: PK1 README + LICENSE in tarball (930bd77) · PK2 bindings injected at publish time (owner) · PK3 `prepublishOnly` guard (be6d05d) · RE1 DLL allow-list + size scripts (75d568b) · RE2 `verify-package` unit tests (6312485) · RE3 version-sync check (4a8b1e2) · RE5 SBOMs in dry run (1c8929f) · RE6 changesets documented (c1ef5cf) · RE7 RELEASING.md (owner) · PL3 reproducible-build check (95c699a) · PL6 benchmarks + PERFORMANCE.md (864e4f0)
+Packaging and release: PL4 Scorecard workflow, SARIF only (SHA below) · PK1 README + LICENSE in tarball (930bd77) · PK2 bindings injected at publish time (owner) · PK3 `prepublishOnly` guard (be6d05d) · RE1 DLL allow-list + size scripts (75d568b) · RE2 `verify-package` unit tests (6312485) · RE3 version-sync check (4a8b1e2) · RE5 SBOMs in dry run (1c8929f) · RE6 changesets documented (c1ef5cf) · RE7 RELEASING.md (owner) · PL3 reproducible-build check (95c699a) · PL6 benchmarks + PERFORMANCE.md (864e4f0)
 
 Electron: EL1 packaged-app fixtures + loader fix for `app.asar.unpacked` (1cb5a43, 1a932d1) · EL2 Electron 43/44/45 matrix (3859697) · EL3 security review + `onVerified` fails closed (aaf0673) · EL4 lifecycle tests (439145a) · EL5 examples built in CI (b7552ef) · EX2 safeStorage vault example (6bd8dab) · EX3 MCP tool-approval example (00bae2e)
 
@@ -55,7 +54,7 @@ Docs: DOC1 SECURITY-MODEL.md (a12e3c6) · DOC2 README snippets typechecked (086f
 
 CI: CI1 Windows arm64 job (7b3ae1a) · CI2 speed + failure artifacts (026113c) · CI3 nightly (43b378a) · CI4 nightly skips the safeStorage example (9be3262)
 
-Self-check: PV2 binary signature status (2ef242b, 9ea5c3b) · ID1 package identity (22c8dbb, 65c62f8)
+Self-check: PV1 release attestations (9dada4f) · PV2 binary signature status (2ef242b, 9ea5c3b) · ID1 package identity (22c8dbb, 65c62f8)
 
 Owner: OW1 ruleset `main-protection` · OW2 private vulnerability reporting + secret scanning · OW3 `release` environment, npm names reserved, trusted publishing, `0.1.0-beta.1` published with provenance · OW7 `0.0.0-stage` stubs deprecated
 
@@ -72,3 +71,4 @@ Owner: OW1 ruleset `main-protection` · OW2 private vulnerability reporting + se
 - PV2: `check-pe.mjs` allow-list gained `wintrust.dll` and `crypt32.dll`; the size and DLL gates in `binaries.yml` did not run on that PR, check them on the next release build.
 - RE5: the SBOM artifact contents were not opened.
 - PV1: attests all four `.node` files (win x3 + macOS) and every tarball, not only the three/four named in the task; the first real run is the first proof the attest job works (dry runs skip it).
+- PL4: the first real Scorecard run is after merge to main; the findings table in docs/PACKAGING.md is a guess until then.
