@@ -13,7 +13,7 @@ Full history before the 2026-12-12 cleanup: `git show 133512c:docs/overnight/JOU
 - **Runs 7–15 (07 Dec, partly interactive with the owner):** review fixes of PR #2; owner decisions B-3..B-6; RC5, TS1–TS9, PK1–PK3, RE1–RE3; device A results; `0.1.0-beta.1` published by the owner with provenance.
 - **Runs 16–29 (08–09 Dec):** `verify-package` tests, SECURITY-MODEL, README snippet check, Electron lifecycle and security review (EL3–EL5), TROUBLESHOOTING, nightly workflow, packaged-app fixtures (EL1), SUPPORT.md, scenario traceability, TypeDoc, lychee link check, Electron 43/44/45 matrix.
 - **Runs 30–42 (10–11 Dec):** SBOMs, safeStorage example, WebAuthn doc, reproducible-build check, Miri, Windows arm64 job, benchmarks, nightly fix, CI timing, package identity, binary signature in `self-check`.
-- **Runs 43–50 (11–12 Dec):** idle. Everything left needs the owner (BLOCKED.md B-9..B-12), a device, or looks doable but was never started (BACKLOG "Not started").
+- **Runs 43–50 (11–12 Dec):** idle. The owner answered the open decisions on 2026-12-12 (BACKLOG "Ready to start": PV1, PL4, GR3; PL2 dropped, RC2 closed). What is left needs a device or the owner, or was never started (BACKLOG "Not started").
 
 ### Behaviour changes made unattended (worth a human read)
 
@@ -27,7 +27,7 @@ Full history before the 2026-12-12 cleanup: `git show 133512c:docs/overnight/JOU
 ### 2026-12-11 · run 42
 - Done: PV2 `self-check` binary signature (`2ef242b`, fix `9ea5c3b`, CI green, 25 checks).
 - Verified on the Windows runner: unsigned build → `unsigned`; self-signed copy → `invalid` (0x800B0109, untrusted root); with the cert trusted → `signed` with signer.
-- Needs owner: glance at the DLL allow-list change; B-9..B-12.
+- Needs owner: glance at the DLL allow-list change.
 - Next: nothing agent-doable is queued except the "Not started" items in BACKLOG.
 
 Last idle run: run 50 (2026-12-12), same blockers, no commit needed.
