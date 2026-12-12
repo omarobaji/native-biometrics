@@ -348,3 +348,10 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Why nothing was done: same blockers as runs 41 and 43. PL2 needs the owner decision (HRESULT mapper export under `#[doc(hidden)]`, what "TS validator parity" compares); PL4 and PV1 need the action SHAs (B-9, B-10); GR3 needs a go or the answer on an injectable event source; RC2 stays partial by owner decision. Remaining items are owner/device only.
 - Needs owner: yes. SHAs for B-9/B-10, the PL2 decision, a go for GR3.
 - Next: GR3 once confirmed; PL2, PL4, PV1 as above.
+
+## 2026-12-12 (UTC) · run 45
+- Tasks: none. `add_repo` not available; the existing clone pushed fine. The branch already contained main (one journal commit ahead); draft PR #36 open.
+- CI: see PR #36 for 97c3a91; this run only adds this note.
+- Why nothing was done: unchanged since run 44. PL2 needs the owner decision, PL4 and PV1 need the action SHAs (B-9, B-10), GR3 needs a go. The rest is owner/device only.
+- Needs owner: yes. SHAs for B-9/B-10, the PL2 decision, a go for GR3.
+- Next: GR3 once confirmed; PL2, PL4, PV1 as above.
