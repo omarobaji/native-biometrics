@@ -63,8 +63,10 @@ only when CI is green for the commit that contains it.
    a squash merge), do not force: check out the branch, `git merge origin/main`,
    and push the merge commit normally; if the merge conflicts, abort it, record
    the conflict in `BLOCKED.md` and stop. Then check out `overnight/hardening`
-   and read this file, `BACKLOG.md`, the last ~80 lines of `JOURNAL.md`, and
-   `BLOCKED.md`.
+   and read this file, `BACKLOG.md`, `JOURNAL.md` and `BLOCKED.md` (all four are
+   kept small on purpose, see "Keeping these files small"). Do not read other
+   documents (PLAN.md, `docs/plans/`, `design/`) unless the task you picked needs
+   them, and then only the relevant part.
 2. If a draft PR from the branch is open, check its CI for the latest commit. If it is **red**, fixing it
    is the only task for this run (unless the failure is flaky infrastructure:
    re-run once, then record it in `BLOCKED.md`).
@@ -88,11 +90,16 @@ only when CI is green for the commit that contains it.
    After 3 failed attempts, revert the task's commits on the branch (new revert
    commit, not a force-push), mark the task `blocked` in `BACKLOG.md`, and
    write what you learned in `BLOCKED.md`.
-8. Tick the task's box with the commit SHA and the CI run it was verified on.
-   Append a `JOURNAL.md` entry (format below). Push. Stop.
+8. Move the task from "Open" to "Done" in `BACKLOG.md` (one line, short sha).
+   Append a short `JOURNAL.md` entry (format below). Push. Stop.
 
-If nothing in the backlog is doable, write a final `JOURNAL.md` entry saying so
-and stop. Do not invent extra work, do not refactor for taste, do not
+**Idle runs.** If nothing in the backlog is doable (everything open is under
+"Waiting on the owner", blocked, or needs a device) and CI on the branch is
+green, do **not** commit, push or open a PR. Give a 3-line final reply saying
+nothing was doable and which BLOCKED.md items are still open, then stop. An idle
+run must not touch `JOURNAL.md`. A "Not started, look doable" item is not idle:
+either start it, or move it to BLOCKED.md with the concrete reason it cannot be
+done unattended. Do not invent extra work, do not refactor for taste, do not
 "improve" things that are not in the backlog. If you find a real problem that
 is not in the backlog, add it to the backlog (priority and Check included) and
 do not fix it in the same run unless it is P0.
@@ -107,15 +114,31 @@ do not fix it in the same run unless it is P0.
 3. If neither can write, do the analysis, write findings to the final reply,
    and stop. Do not look for other ways to push.
 
+## Keeping these files small
+
+Every run reads all of `docs/overnight/` except the checklist, so size is cost.
+Limits: `BACKLOG.md` under ~20 KB, `JOURNAL.md` under ~6 KB (about 40 lines),
+`BLOCKED.md` under ~4 KB, this file under ~10 KB.
+
+- **BACKLOG:** when you finish a task, delete it from "Open" and add one line to
+  "Done" (`ID short title (short sha)`). No CI URLs, no review notes, no
+  multi-sentence status. A fact a future run must know goes into "Caveats" as one
+  line. Do not rewrite or reflow items you did not touch.
+- **JOURNAL:** one entry per run that changed something, at most 5 lines. When
+  the file passes ~40 lines, fold the oldest entries into the "Summary" in
+  2–3 lines per day and delete them. Never append for an idle run.
+- **BLOCKED:** open items only, at most 6 lines each. Delete an item the moment
+  it is resolved (the journal summary may mention it).
+- Details that do not need to be read every run belong in the commit message or
+  PR description, not in these files.
+
 ## JOURNAL.md entry format
 
 ```
-## YYYY-MM-DD HH:MM (Beirut) · run N
-- Tasks: B1 ✅ (sha), C2 ⚠ blocked (see BLOCKED.md)
-- CI: green on <sha> / red on <sha> (job names)
-- Changed: 1–3 bullets, user-visible effect first
+### YYYY-MM-DD · run N
+- Done: task ids with short sha and CI result, one line
+- Changed: user-visible effect first, one line
 - Needs owner: yes/no (what)
-- Next: the next task id
 ```
 
 ## BLOCKED.md entry format
