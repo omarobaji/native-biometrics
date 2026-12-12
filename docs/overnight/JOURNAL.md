@@ -31,3 +31,8 @@ Full history before the 2026-12-12 cleanup: `git show 133512c:docs/overnight/JOU
 - Next: nothing agent-doable is queued except the "Not started" items in BACKLOG.
 
 Last idle run: run 50 (2026-12-12), same blockers, no commit needed.
+
+### 2026-12-13 · run 51
+- Done: PV1 `attest` job in `release.yml` (`actions/attest` v4.2.2, release env, real runs only); `check-workflows` allows `attestations: write` only there; docs in README and PACKAGING. CI result below.
+- Needs owner: no (first real release is the first run of the attest job).
+

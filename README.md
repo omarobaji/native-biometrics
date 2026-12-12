@@ -229,6 +229,7 @@ const result = await biometrics.verify({ reason: "unlock your vault", allowDevic
 Until then, you can check that what you installed is what this repository built:
 
 - **npm provenance:** every package is published from the release workflow with a signed provenance attestation. Run `npm audit signatures` in your project; npmjs.com also shows a provenance badge linking each version to its workflow run.
+- **Build attestations:** real releases attest the three Windows `.node` files, the macOS `.node` file and every npm tarball (GitHub artifact attestations, signed in the release workflow). With a downloaded file: `gh attestation verify <file> --repo omarobaji/native-biometrics`. See [docs/PACKAGING.md](docs/PACKAGING.md#verifying-attestations).
 - **Checksums:** each [GitHub release](https://github.com/omarobaji/native-biometrics/releases) attaches `SHA256SUMS` for the npm tarballs, plus a CycloneDX SBOM.
 
 If the project is accepted later: free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org), under these rules:

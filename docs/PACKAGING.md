@@ -97,6 +97,16 @@ No entitlement is needed for Touch ID (`com.apple.security.cs.disable-library-va
 npx native-biometrics verify-package --platform darwin --arch arm64 "./dist/mac-universal/Vault.app"
 ```
 
+## Verifying attestations
+
+Real releases (not dry runs) run an `attest` job in the protected `release` environment. It uses `actions/attest` to create a signed build-provenance attestation for the four `.node` files (Windows x64, arm64, ia32 and the macOS universal binary) and every npm tarball in the release. It is separate from npm's own provenance. To check a file you downloaded (for a tarball, `npm pack native-biometrics@<version>`; for a binary, the `.node` file from the binding package):
+
+```bash
+gh attestation verify <file> --repo omarobaji/native-biometrics
+```
+
+The command exits non-zero when no attestation matches the file's digest for this repository. The job needs `id-token: write` and `attestations: write`, which `scripts/check/check-workflows.mjs` allows only in a job of the `release` environment; a test checks that the job is skipped when `dry_run` is true. Releases before the first one with this job have no attestation.
+
 ## Code signing and antivirus
 
 The published Windows `.node` files are **not code-signed yet** (see the README's [Code signing policy](../README.md#code-signing-policy)). Enterprise antivirus is more likely to quarantine unsigned binaries, which shows up as `loadReason: "load_blocked"` on some customer machines only. Until they are signed:
