@@ -34,5 +34,5 @@ Last idle run: run 50 (2026-12-12), same blockers, no commit needed.
 
 ### 2026-12-13 · run 51
 - Done: PV1 `attest` job in `release.yml` (`actions/attest` v4.2.2, release env, real runs only); `check-workflows` allows `attestations: write` only there; docs in README and PACKAGING. CI green (21 checks).
-- Done: PL4 `scorecard.yml` (SARIF only, pinned v2.6.0) + PACKAGING section; CI result in next line.
+- Done: PL4 `scorecard.yml` (SARIF only, pinned v2.6.0) + PACKAGING section; CI green (21 checks) for both.
 - Needs owner: no (first real release is the first run of the attest job).
