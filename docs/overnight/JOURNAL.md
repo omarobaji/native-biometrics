@@ -362,3 +362,9 @@ Newest entries at the bottom. Format is in [RUNBOOK.md](RUNBOOK.md).
 - Why nothing was done: unchanged since run 44. PL2 needs the owner decision, PL4 and PV1 need the action SHAs (B-9, B-10), GR3 needs a go. The rest is owner/device only.
 - Needs owner: yes (same as run 45).
 - Next: GR3 once confirmed; PL2, PL4, PV1 as above.
+
+## 2026-12-12 (UTC) · run 47
+- Tasks: none. `add_repo` not available; the existing clone pushed access works (plain push was non-fast-forward, so I merged: branch already contained main). Draft PR #36 open; CI green on 4cf2420 (21 checks).
+- Why nothing was done: unchanged since run 44. PL2 needs the owner decision, PL4 and PV1 need the action SHAs (B-9, B-10), GR3 needs a go. The rest is owner/device only.
+- Needs owner: yes (same as run 45).
+- Next: GR3 once confirmed; PL2, PL4, PV1 as above.
