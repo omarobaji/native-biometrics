@@ -127,6 +127,38 @@ describe("giving up", () => {
     expect(late.key.every((byte) => byte === 0)).toBe(true);
   });
 
+  it("timeout: a key created as the app gave up is deleted, not left behind", async () => {
+    let reply: (native: Native) => void = () => {};
+    const answer = new Promise<Native>((resolve) => {
+      reply = resolve;
+    });
+    const { keys, started } = setup(answer);
+    const pending = keys.create("a", { ...PROMPT, timeoutMs: 500 });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(await pending).toMatchObject({ ok: false, code: "timeout" });
+    reply({ ok: true, outcome: "done" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(started.map((args) => args.slice(0, 3))).toEqual([
+      ["create", "com.example", "a"],
+      ["delete", "com.example", "a"],
+    ]);
+  });
+
+  it("timeout: a late refusal of create deletes nothing", async () => {
+    let reply: (native: Native) => void = () => {};
+    const answer = new Promise<Native>((resolve) => {
+      reply = resolve;
+    });
+    const { keys, started } = setup(answer);
+    const pending = keys.create("a", { ...PROMPT, timeoutMs: 500 });
+    await vi.advanceTimersByTimeAsync(500);
+    await pending;
+    // key_already_exists: the key is someone else's, so it must survive.
+    reply({ ok: true, outcome: "key_already_exists" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(started).toHaveLength(1);
+  });
+
   it("abort: before the prompt it starts nothing; during it, it cancels", async () => {
     const { keys, started, canceled } = setup(never());
     const signal = AbortSignal.abort();

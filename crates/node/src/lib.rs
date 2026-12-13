@@ -13,10 +13,10 @@
 #![allow(clippy::needless_pass_by_value)]
 
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
-use napi::bindgen_prelude::{Buffer, Env, JsObjectValue, Object, Result};
+use napi::bindgen_prelude::{Buffer, BufferSlice, Env, JsObjectValue, Object, Result};
 use napi_derive::napi;
 use native_biometrics_core::{
     Authenticator, AvailabilityReport, CoreError, HiddenWindowPolicy, KeyAnswer, KeyName,
@@ -259,24 +259,17 @@ pub fn start_verify(
     ensure_cleanup_hook(*env, env_key)?;
 
     let (deferred, promise) = env.create_deferred()?;
+    let finished = Arc::new(AtomicBool::new(false));
+    let on_finish = Arc::clone(&finished);
     let pending = authenticator().verify(
         request,
         Box::new(move |result| {
-            PENDING
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .remove(&id);
+            untrack(id, &on_finish);
             let value = verify_result(result);
             deferred.resolve(move |_| Ok(value));
         }),
     );
-    // If the callback already ran (an immediate error), this entry is stale but
-    // harmless: cancel() on a finished verification is a no-op returning false,
-    // and the entry is dropped by cancel() or at environment cleanup.
-    {
-        let mut map = PENDING.lock().unwrap_or_else(PoisonError::into_inner);
-        map.insert(id, (env_key, pending));
-    }
+    track(id, env_key, pending, &finished);
 
     let mut handle = Object::new(env)?;
     handle.set_named_property("id", id)?;
@@ -319,22 +312,18 @@ pub fn start_key_operation(
     ensure_cleanup_hook(*env, env_key)?;
 
     let (deferred, promise) = env.create_deferred()?;
+    let finished = Arc::new(AtomicBool::new(false));
+    let on_finish = Arc::clone(&finished);
     let pending = key_store().run(
         request,
         Box::new(move |result| {
-            PENDING
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .remove(&operation_id);
+            untrack(operation_id, &on_finish);
             // Converted on the JavaScript thread; until then the key stays in
             // a type that wipes itself when dropped.
-            deferred.resolve(move |_| Ok(key_result(result)));
+            deferred.resolve(move |env| key_result(&env, result));
         }),
     );
-    PENDING
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .insert(operation_id, (env_key, pending));
+    track(operation_id, env_key, pending, &finished);
 
     let mut handle = Object::new(env)?;
     handle.set_named_property("id", operation_id)?;
@@ -382,6 +371,16 @@ pub fn mock_configure(
     mock::configure(&availability, &outcome, delay_ms, hresult, os_message)
 }
 
+/// Mock builds only: how many operations `cancel()` can still reach. A finished
+/// operation must leave none behind.
+#[cfg(feature = "mock")]
+#[napi(catch_unwind)]
+#[must_use]
+pub fn mock_pending_count() -> u32 {
+    let pending = PENDING.lock().unwrap_or_else(PoisonError::into_inner).len();
+    u32::try_from(pending).unwrap_or(u32::MAX)
+}
+
 // ---------------------------------------------------------------------------
 
 static NEXT_ID: AtomicU32 = AtomicU32::new(1);
@@ -389,6 +388,25 @@ static NEXT_ID: AtomicU32 = AtomicU32::new(1);
 type PendingMap = HashMap<u32, (usize, PendingVerification)>;
 static PENDING: LazyLock<Mutex<PendingMap>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 static HOOKED_ENVS: LazyLock<Mutex<HashSet<usize>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
+
+/// Registers a started operation for `cancel()` and environment cleanup, unless
+/// its callback already ran: an OS without support, the mock store and some
+/// errors answer before `verify`/`run` returns, and their entry would otherwise
+/// stay until the environment shuts down. Pairs with [`untrack`]; both hold the
+/// lock, so they cannot interleave.
+fn track(id: u32, env_key: usize, pending: PendingVerification, finished: &AtomicBool) {
+    let mut map = PENDING.lock().unwrap_or_else(PoisonError::into_inner);
+    if !finished.load(Ordering::SeqCst) {
+        map.insert(id, (env_key, pending));
+    }
+}
+
+/// Called from an operation's callback, on any thread.
+fn untrack(id: u32, finished: &AtomicBool) {
+    let mut map = PENDING.lock().unwrap_or_else(PoisonError::into_inner);
+    finished.store(true, Ordering::SeqCst);
+    map.remove(&id);
+}
 
 #[cfg(not(feature = "mock"))]
 fn authenticator() -> Arc<dyn Authenticator> {
@@ -487,19 +505,28 @@ fn parse_key_operation(operation: &str, namespace: &str, id: &str) -> Result<Key
     }
 }
 
-fn key_result(result: std::result::Result<KeyAnswer, CoreError>) -> NativeKeyResult {
+/// Runs on the JavaScript thread.
+fn key_result(
+    env: &Env,
+    result: std::result::Result<KeyAnswer, CoreError>,
+) -> Result<NativeKeyResult> {
     let answered = |outcome: &str, key| NativeKeyResult {
         ok: true,
         outcome: Some(outcome.to_owned()),
         key,
         error: None,
     };
-    match result {
+    Ok(match result {
         Ok(KeyAnswer::Done) => answered("done", None),
         Ok(KeyAnswer::Exists(true)) => answered("exists", None),
         Ok(KeyAnswer::Exists(false)) => answered("missing", None),
         Ok(KeyAnswer::Unlocked(secret)) => {
-            answered("unlocked", Some(Buffer::from(secret.bytes().to_vec())))
+            // Copied straight into a buffer V8 owns, which the TypeScript layer
+            // wipes. Not `Buffer::from(Vec)`: where external buffers are not
+            // allowed (Electron's memory cage) napi-rs copies that Vec and frees
+            // it unwiped. `secret` wipes itself when dropped at the end of this arm.
+            let key = BufferSlice::copy_from(env, secret.bytes())?.into_buffer(env)?;
+            answered("unlocked", Some(key))
         }
         Ok(KeyAnswer::Refused(refusal)) => answered(refusal.as_str(), None),
         Err(e) => NativeKeyResult {
@@ -508,7 +535,7 @@ fn key_result(result: std::result::Result<KeyAnswer, CoreError>) -> NativeKeyRes
             key: None,
             error: Some(to_native_error(&e)),
         },
-    }
+    })
 }
 
 fn availability_ok(report: AvailabilityReport) -> NativeAvailabilityResult {

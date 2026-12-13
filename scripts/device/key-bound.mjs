@@ -7,10 +7,12 @@
 //   node scripts/device/key-bound.mjs --keep       same, but keeps the key and prints its fingerprint
 //   node scripts/device/key-bound.mjs --unlock     unlocks a kept key (after a reboot: same fingerprint?)
 //   node scripts/device/key-bound.mjs --delete     deletes a kept key
+//   node scripts/device/key-bound.mjs --race       verify() and two unlocks at once: one dialog only
 //
 // The key itself is never printed, only the start of its SHA-256.
 import { createHash } from "node:crypto";
 import { createProtectedKeys } from "../../packages/native-biometrics/dist/experimental.mjs";
+import { createBiometrics } from "../../packages/native-biometrics/dist/index.mjs";
 
 const keys = createProtectedKeys({ namespace: "native-biometrics-device-test" });
 const ID = "device-test";
@@ -37,12 +39,34 @@ async function unlock(/** @type {string} */ label) {
   return fingerprint;
 }
 
-if (!["--all", "--keep", "--unlock", "--delete"].includes(mode)) {
-  console.error(`Unknown option ${mode}. Use --keep, --unlock or --delete.`);
+if (!["--all", "--keep", "--unlock", "--delete", "--race"].includes(mode)) {
+  console.error(`Unknown option ${mode}. Use --keep, --unlock, --delete or --race.`);
   process.exit(1);
 }
 
-if (mode === "--unlock") {
+if (mode === "--race") {
+  // Decision 0018: one Windows Hello dialog at a time, across verify() and
+  // protected keys and across clients. Three prompts start in the same tick;
+  // exactly one dialog may open. Answer it (or cancel it).
+  check("create (prompt 1)", await keys.create(ID, options));
+  const other = createProtectedKeys({ namespace: "native-biometrics-device-test" });
+  const results = await Promise.all([
+    createBiometrics().verify({
+      reason: "native-biometrics device test (race)",
+      timeoutMs: 60_000,
+    }),
+    keys.unlock(ID, { ...options, timeoutMs: 60_000 }),
+    other.unlock(ID, { ...options, timeoutMs: 60_000 }),
+  ]);
+  for (const result of results) if (result.ok && "key" in result) result.key.fill(0);
+  const codes = results.map((result) => (result.ok ? "ok" : result.code));
+  console.warn(`     answers: ${codes.join(", ")}`);
+  check("exactly one prompt opened, the others answered prompt_still_open", {
+    ok: codes.filter((code) => code === "prompt_still_open").length === 2,
+    error: `answers were ${codes.join(", ")}`,
+  });
+  check("delete", await keys.delete(ID));
+} else if (mode === "--unlock") {
   await unlock("unlock a kept key");
 } else if (mode === "--delete") {
   check("delete", await keys.delete(ID));

@@ -12,6 +12,7 @@ import {
 import { createProtectedKeys, type KeyFailureCode } from "native-biometrics/experimental";
 
 const keys = createProtectedKeys({ namespace: "com.example.key-bound-vault" });
+/** One key per vault. An app with several vaults gives each its own id. */
 const KEY_ID = "vault";
 
 /** What the app writes to disk. Nothing in it opens the vault by itself. */
@@ -89,6 +90,10 @@ export async function openWithPassword(file: VaultFile, password: string): Promi
 /**
  * "Unlock with Windows Hello" switched on in settings. Needs the password, to get
  * at the data key. Prompts twice: once to create the key, once to use it.
+ *
+ * Always a new key: a key left from before (an interrupted setup, a delete that
+ * failed) may have been read by someone, and nothing else depends on it, since
+ * the vault opens with the password while Hello is off.
  */
 export async function enableHello(
   file: VaultFile,
@@ -97,9 +102,10 @@ export async function enableHello(
   const reason = "Turn on Windows Hello for your vault";
   const dataKey = await dataKeyFromPassword(file, password);
   try {
+    const deleted = await keys.delete(KEY_ID);
+    if (!deleted.ok) return deleted.code;
     const created = await keys.create(KEY_ID, { reason });
-    // Already there (an earlier setup was interrupted): use it.
-    if (!created.ok && created.code !== "key_already_exists") return created.code;
+    if (!created.ok) return created.code;
     const unlocked = await keys.unlock(KEY_ID, { reason });
     if (!unlocked.ok) return unlocked.code;
     try {
@@ -119,20 +125,39 @@ export async function openWithHello(
   if (file.wrappedByHello === undefined) return { ok: false, code: "key_not_found" };
   const unlocked = await keys.unlock(KEY_ID, { reason: "Unlock your vault" });
   if (!unlocked.ok) return { ok: false, code: unlocked.code };
+  let dataKey: Buffer;
   try {
-    const dataKey = unseal(unlocked.key, file.wrappedByHello, "hello");
-    return { ok: true, secret: readData(file, dataKey) };
+    dataKey = unseal(unlocked.key, file.wrappedByHello, "hello");
   } catch {
     // Another key with the same id (Windows Hello was reset and set up again).
     return { ok: false, code: "key_changed" };
   } finally {
     unlocked.key.fill(0);
   }
+  // Outside the catch: a damaged data blob is a real error, not a changed key.
+  return { ok: true, secret: readData(file, dataKey) };
 }
 
-/** "Unlock with Windows Hello" switched off. The password still opens the vault. */
+/**
+ * "Unlock with Windows Hello" switched off. The password still opens the vault.
+ * Dropping the Hello copy is what turns it off; if the delete fails, the key
+ * left behind opens nothing, and `enableHello` replaces it.
+ */
 export async function disableHello(file: VaultFile): Promise<VaultFile> {
   await keys.delete(KEY_ID);
   const { wrappedByHello: _, ...rest } = file;
   return rest;
+}
+
+/**
+ * After a suspected compromise (malware on the PC, a Windows Hello prompt the
+ * user approved by mistake): a new data key, the data encrypted again, and the
+ * Hello copy dropped. Replacing only the Hello key would not help: whoever read
+ * it, or the app's memory after an unlock, may also have the data key. Call
+ * `enableHello` afterwards to turn Hello back on with a new key.
+ */
+export async function rotateKeys(file: VaultFile, password: string): Promise<VaultFile> {
+  const secret = await openWithPassword(file, password);
+  await keys.delete(KEY_ID);
+  return createVault(password, secret);
 }

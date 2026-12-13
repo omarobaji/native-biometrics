@@ -7,7 +7,11 @@
 //!   the shared WinRT thread stays free for `verify()` and its cancel.
 //! - Windows' sign prompt takes no owner window and no text. The app's window is
 //!   brought forward first, so that the prompt opens over it.
-//! - A prompt Windows will not close counts as open, for `verify()` too (decision 0018).
+//! - One Windows Hello dialog at a time, shared with `verify()`: a prompt is
+//!   reserved atomically before it starts, and a prompt Windows will not close
+//!   still counts as open (decision 0018).
+//! - A key the app gave up on (timeout, abort) is never left behind: a created
+//!   key that cannot be delivered is deleted, an unlocked one is wiped.
 //!
 //! Written from Microsoft's documentation only (decision 0009):
 //! <https://learn.microsoft.com/uwp/api/windows.security.credentials.keycredentialmanager>
@@ -23,11 +27,13 @@ use windows::Security::Credentials::{
 use windows::Security::Cryptography::Core::CryptographicPublicKeyBlobType;
 use windows::Security::Cryptography::CryptographicBuffer;
 use windows::Storage::Streams::IBuffer;
-use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize, RoUninitialize};
-use windows::core::{Array, HSTRING, RuntimeType};
+use windows::Win32::System::WinRT::{
+    IBufferByteAccess, RO_INIT_MULTITHREADED, RoInitialize, RoUninitialize,
+};
+use windows::core::{Array, HSTRING, Interface, RuntimeType};
 use zeroize::Zeroize;
 
-use super::hello::{PromptOpen, earlier_dialog_open, os_error};
+use super::hello::{PromptOpen, os_error, reserve_prompt};
 use super::window::prepare_owner_window;
 use super::winrt_thread::run_on_winrt_thread;
 use super::{key_derivation, key_status};
@@ -59,17 +65,15 @@ impl KeyStore for WindowsKeyStore {
         let started = std::thread::Builder::new()
             .name("native-biometrics-key".to_owned())
             .spawn(move || {
-                let answer = catch_unwind(AssertUnwindSafe(|| {
-                    run_in_apartment(&request, &worker_control)
-                }))
-                .unwrap_or_else(|_| {
-                    Err(CoreError::Internal(
-                        "the protected-key worker failed".to_owned(),
-                    ))
-                });
-                // After a cancel the caller has its answer; this one, and the
-                // key in it, is dropped (and wiped).
-                worker_completion.complete(answer);
+                let ran = catch_unwind(AssertUnwindSafe(|| {
+                    run_in_apartment(&request, &worker_control, &worker_completion)
+                }));
+                let failed = match ran {
+                    Ok(Ok(())) => return,
+                    Ok(Err(e)) => e,
+                    Err(_) => CoreError::Internal("the protected-key worker failed".to_owned()),
+                };
+                worker_completion.complete(Err(failed));
             });
         if let Err(e) = started {
             completion.complete(Err(CoreError::Internal(format!(
@@ -148,7 +152,13 @@ impl Drop for Apartment {
     }
 }
 
-fn run_in_apartment(request: &KeyRequest, control: &Control) -> Result<KeyAnswer, CoreError> {
+/// Runs the operation and delivers its answer, inside this thread's apartment.
+/// `Err` only if the apartment could not be entered.
+fn run_in_apartment(
+    request: &KeyRequest,
+    control: &Control,
+    completion: &Completion<Result<KeyAnswer, CoreError>>,
+) -> Result<(), CoreError> {
     // Start the shared WinRT thread, which never ends and so keeps the process's
     // multithreaded apartment alive. If this worker's apartment were the only
     // one, leaving it would unload WinRT's DLLs while the `windows` crate still
@@ -157,6 +167,23 @@ fn run_in_apartment(request: &KeyRequest, control: &Control) -> Result<KeyAnswer
     // SAFETY: called once on this new thread before any WinRT use.
     unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.map_err(os_error)?;
     let _apartment = Apartment;
+    let answer = operate(request, control);
+    let created = match (&request.operation, &answer) {
+        (KeyOperation::Create(name), Ok(KeyAnswer::Done)) => Some(name),
+        _ => None,
+    };
+    // After a cancel the caller already has its answer. An unlocked key is then
+    // dropped here (and wiped); a key the user created as the app gave up is
+    // deleted, so the next `create` does not find a key nobody knows about.
+    if !completion.complete(answer)
+        && let Some(name) = created
+    {
+        let _ = delete(name);
+    }
+    Ok(())
+}
+
+fn operate(request: &KeyRequest, control: &Control) -> Result<KeyAnswer, CoreError> {
     match &request.operation {
         KeyOperation::Check => Ok(if supported()? {
             KeyAnswer::Done
@@ -207,16 +234,20 @@ fn delete(name: &KeyName) -> Result<KeyAnswer, CoreError> {
     }
 }
 
-/// Gets ready to prompt: not canceled, no earlier dialog on screen, window in front.
-fn before_prompt(request: &KeyRequest, control: &Control) -> Result<Option<KeyRefusal>, CoreError> {
+/// Gets ready to prompt: not canceled, the one dialog slot reserved (shared
+/// with `verify()`), window in front. Hold the reservation until the prompt ends.
+fn before_prompt(
+    request: &KeyRequest,
+    control: &Control,
+) -> Result<Result<PromptOpen, KeyRefusal>, CoreError> {
     control.check()?;
-    if earlier_dialog_open(request.owner.map(WindowHandle::raw)) {
-        return Ok(Some(KeyRefusal::PromptStillOpen));
-    }
+    let Some(reservation) = reserve_prompt(request.owner.map(WindowHandle::raw)) else {
+        return Ok(Err(KeyRefusal::PromptStillOpen));
+    };
     if let Some(owner) = request.owner {
         prepare_owner_window(owner, request.if_hidden).map_err(CoreError::WindowUnavailable)?;
     }
-    Ok(None)
+    Ok(Ok(reservation))
 }
 
 fn create(name: &KeyName, request: &KeyRequest, control: &Control) -> Result<KeyAnswer, CoreError> {
@@ -227,25 +258,24 @@ fn create(name: &KeyName, request: &KeyRequest, control: &Control) -> Result<Key
     if let Opened::Found(_) = open(name)? {
         return Ok(KeyAnswer::Refused(KeyRefusal::AlreadyExists));
     }
-    if let Some(refusal) = before_prompt(request, control)? {
-        return Ok(KeyAnswer::Refused(refusal));
-    }
-    let _prompt = PromptOpen::new();
-    let operation = KeyCredentialManager::RequestCreateAsync(
-        &HSTRING::from(name.as_str()),
-        KeyCredentialCreationOption::FailIfExists,
-    )
-    .map_err(os_error)?;
-    let result = control.wait(&operation)?;
+    let result = {
+        let _prompt = match before_prompt(request, control)? {
+            Ok(reservation) => reservation,
+            Err(refusal) => return Ok(KeyAnswer::Refused(refusal)),
+        };
+        let operation = KeyCredentialManager::RequestCreateAsync(
+            &HSTRING::from(name.as_str()),
+            KeyCredentialCreationOption::FailIfExists,
+        )
+        .map_err(os_error)?;
+        control.wait(&operation)?
+    };
     let status = result.Status().map_err(os_error)?;
     if let Some(refusal) = key_status::map(status.0)? {
         return Ok(KeyAnswer::Refused(refusal));
     }
-    // The user answered a prompt the app had given up on: leave no key behind.
-    if let Err(canceled) = control.check() {
-        let _ = delete(name);
-        return Err(canceled);
-    }
+    // A key the app gave up on is deleted by `run_in_apartment`, which knows
+    // whether the answer was delivered.
     Ok(KeyAnswer::Done)
 }
 
@@ -261,24 +291,27 @@ fn unlock(name: &KeyName, request: &KeyRequest, control: &Control) -> Result<Key
     let challenge = key_derivation::challenge(name);
     let message = CryptographicBuffer::CreateFromByteArray(&challenge).map_err(os_error)?;
 
-    if let Some(refusal) = before_prompt(request, control)? {
-        return Ok(KeyAnswer::Refused(refusal));
-    }
     let result = {
-        let _prompt = PromptOpen::new();
+        let _prompt = match before_prompt(request, control)? {
+            Ok(reservation) => reservation,
+            Err(refusal) => return Ok(KeyAnswer::Refused(refusal)),
+        };
         let operation = credential.RequestSignAsync(&message).map_err(os_error)?;
         control.wait(&operation)?
     };
     if let Some(refusal) = key_status::map(result.Status().map_err(os_error)?.0)? {
         return Ok(KeyAnswer::Refused(refusal));
     }
+    let signed = result.Result().map_err(os_error)?;
     // The user answered a prompt the app had given up on: derive nothing.
-    control.check()?;
-
-    let mut signature = result
-        .Result()
-        .and_then(|buffer| bytes_of(&buffer))
-        .map_err(os_error)?;
+    if let Err(canceled) = control.check() {
+        wipe(&signed);
+        return Err(canceled);
+    }
+    let copied = bytes_of(&signed);
+    // Windows' own buffer of the signature is wiped too, not only our copy.
+    wipe(&signed);
+    let mut signature = copied.map_err(os_error)?;
     let derived = if key_derivation::verify_pkcs1(&public_key, &challenge, &signature).is_ok() {
         key_derivation::derive(&signature, name).map_err(os_error)
     } else {
@@ -294,6 +327,25 @@ fn bytes_of(buffer: &IBuffer) -> windows::core::Result<Array<u8>> {
     let mut bytes = Array::new();
     CryptographicBuffer::CopyToByteArray(buffer, &mut bytes)?;
     Ok(bytes)
+}
+
+/// Zeroes a WinRT buffer in place, through `IBufferByteAccess`. Best effort: a
+/// buffer that does not expose its bytes is left as it is.
+fn wipe(buffer: &IBuffer) {
+    let (Ok(access), Ok(length)) = (buffer.cast::<IBufferByteAccess>(), buffer.Length()) else {
+        return;
+    };
+    // SAFETY: `Buffer()` returns the buffer's own memory, valid while `buffer`
+    // is alive, with at least `Length()` bytes in use; nothing else writes to
+    // this buffer, which this thread alone holds.
+    unsafe {
+        if let Ok(bytes) = access.Buffer()
+            && !bytes.is_null()
+            && let Ok(length) = usize::try_from(length)
+        {
+            std::slice::from_raw_parts_mut(bytes, length).zeroize();
+        }
+    }
 }
 
 #[cfg(test)]
@@ -324,10 +376,18 @@ mod tests {
         let control = Control::default();
         assert_eq!(control.check(), Ok(()));
         control.cancel();
-        assert_eq!(
+        assert!(matches!(
             before_prompt(&request(KeyOperation::Check), &control),
             Err(CoreError::Canceled)
-        );
+        ));
+    }
+
+    #[test]
+    fn wipe_zeroes_a_winrt_buffer_in_place() {
+        let buffer = CryptographicBuffer::CreateFromByteArray(&[0xAB; 64]).unwrap();
+        wipe(&buffer);
+        assert_eq!(buffer.Length().unwrap(), 64);
+        assert!(bytes_of(&buffer).unwrap().iter().all(|&b| b == 0));
     }
 
     /// The second operation in a process used to crash it. No prompt; runs in CI,

@@ -4,6 +4,7 @@ import { AVAILABILITY_TIMEOUT_MS, mapNativeVerify } from "./client.js";
 import type { KeyFailureCode } from "./codes.js";
 import type { IfWindowHidden, InProcessDriver } from "./driver.js";
 import type { BiometricError, BiometricErrorDetails } from "./errors.js";
+import type { NativeBinding } from "./loader/index.js";
 import { SafeLogger } from "./logger.js";
 import { errorFor, errorFromJSON, invalidArgument, loadError, osError } from "./make-error.js";
 import type { NativeKeyResult } from "./native.js";
@@ -281,13 +282,35 @@ class Keys implements ProtectedKeys {
 
       handle.result.then(
         (native) => {
-          // Too late: the app has its answer, so nobody is waiting for this key.
-          if (settled) native.key?.fill(0);
+          if (settled) this.#discardLate(operation, id, native, binding);
           settle(() => resolve(this.#map(native, Date.now() - started)));
         },
         (error: unknown) => settle(() => reject(error)),
       );
     });
+  }
+
+  /**
+   * The app already has its answer (timeout, abort), so nobody is waiting for
+   * this one: wipe a released key, and delete a key the user created as the app
+   * gave up, so that the next `create()` does not find a key nobody knows about.
+   * The binding does the same when its cancel wins; this covers an answer that
+   * was already on its way.
+   */
+  #discardLate(
+    operation: Operation,
+    id: string,
+    native: NativeKeyResult,
+    binding: Pick<NativeBinding, "startKeyOperation">,
+  ): void {
+    native.key?.fill(0);
+    if (operation !== "create" || !native.ok || native.outcome !== "done") return;
+    try {
+      binding.startKeyOperation?.("delete", this.#namespace, id, null, "restore");
+      this.#logger.debug({ event: "key.late_create_deleted" });
+    } catch {
+      // A broken binary; nothing more can be done.
+    }
   }
 
   #map(native: NativeKeyResult, durationMs: number): Answer {

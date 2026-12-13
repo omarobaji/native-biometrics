@@ -42,6 +42,9 @@ impl KeyName {
 }
 
 /// The released key. Wiped from memory when dropped; never printed.
+///
+/// Best effort, like all wiping: moving it copies its bytes like any Rust
+/// value, and the place it moved from is not wiped.
 pub struct KeySecret([u8; 32]);
 
 impl KeySecret {
@@ -55,6 +58,12 @@ impl KeySecret {
     #[must_use]
     pub const fn bytes(&self) -> &[u8; 32] {
         &self.0
+    }
+
+    /// Fills the key in place, so that it is never copied out of a wiping type.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub(crate) const fn bytes_mut(&mut self) -> &mut [u8; 32] {
+        &mut self.0
     }
 }
 

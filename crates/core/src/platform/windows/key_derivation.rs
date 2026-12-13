@@ -31,9 +31,15 @@ pub(super) fn challenge(name: &KeyName) -> Vec<u8> {
 
 /// HKDF-SHA256 (RFC 5869) of the signature, bound to the key's name.
 pub(super) fn derive(signature: &[u8], name: &KeyName) -> Result<KeySecret> {
-    let mut out = Zeroizing::new([0_u8; 32]);
-    hkdf_sha256(SALT, signature, name.as_str().as_bytes(), &mut out)?;
-    Ok(KeySecret::new(*out))
+    // Written straight into the secret, so no unwiped copy is left behind.
+    let mut secret = KeySecret::new([0_u8; 32]);
+    hkdf_sha256(
+        SALT,
+        signature,
+        name.as_str().as_bytes(),
+        secret.bytes_mut(),
+    )?;
+    Ok(secret)
 }
 
 /// HKDF-SHA256 for exactly one output block, so expand is a single HMAC over `info || 0x01`.

@@ -24,6 +24,7 @@ type MockBinding = {
     hresult?: number,
     osMessage?: string,
   ): void;
+  mockPendingCount(): number;
   nativeInfo(): { mock: boolean; packageIdentity: string };
   binarySignature(): { status: string; signer?: string; reason?: string };
   availability(policy: { allowDevicePassword: boolean }): Promise<Record<string, unknown>>;
@@ -75,6 +76,17 @@ describe.skipIf(!built)("real binding, mock key store", () => {
     expect(await keys.unlock("a", prompt)).toEqual({ ok: true, key: new Uint8Array(32).fill(7) });
     expect(await keys.delete("a")).toEqual({ ok: true });
     expect(await keys.exists("a")).toEqual({ ok: true, exists: false });
+  });
+
+  it("an operation that answers at once leaves nothing pending", async () => {
+    const binding = require(bindingPath) as MockBinding;
+    const keys = createProtectedKeysWith(
+      { namespace: "native-mock-pending" },
+      new InProcessDriver(mockEnvironment()),
+    );
+    // The mock store answers before startKeyOperation returns, like an OS without support.
+    for (let i = 0; i < 20; i++) await keys.isAvailable();
+    expect(binding.mockPendingCount()).toBe(0);
   });
 
   it("refuses what the TypeScript layer would never send", () => {
