@@ -51,6 +51,7 @@ Last idle run: run 50 (2026-12-12), same blockers, no commit needed.
 - Needs owner: accept/reject 0001; no plugin scaffolded.
 
 ### 2026-12-13 · run 55
-- Done: GR1 `@native-biometrics/nodert-compat` (4d11fc8); CI result in the next entry.
+- Done: GR1 `@native-biometrics/nodert-compat` (4d11fc8), CI green (25 checks) on the 2nd attempt (typecheck ran before any build; fix `1a24281`).
 - Changed: new package (not yet published); `set-version`/`check-versions` cover it; `release.yml` packs and publishes it last; MIGRATING-FROM-NODERT gains "One-line migration".
 - Needs owner: glance at the lossy mapping (codes without a NodeRT value arrive as `err`).
+- Note: another Claude session pushed `0783b0e` (root typecheck builds first) to this branch at the same time; both fixes are kept.
