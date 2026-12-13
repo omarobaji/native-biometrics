@@ -1,11 +1,11 @@
 /**
- * @native-biometrics/nodert-compat: the Windows Hello part of NodeRT's
+ * native-biometrics/nodert: the Windows Hello part of NodeRT's
  * `windows.security.credentials.ui` (`UserConsentVerifier` and its two enums)
  * on top of native-biometrics. Prebuilt, no node-gyp, works in Electron.
  *
  * ```js
  * const { UserConsentVerifier, UserConsentVerificationResult } =
- *   require("@native-biometrics/nodert-compat"); // was: @nodert-win10-20h1/windows.security.credentials.ui
+ *   require("native-biometrics/nodert"); // was: @nodert-win10-20h1/windows.security.credentials.ui
  * UserConsentVerifier.requestVerificationAsync("Unlock", (err, result) => { ... });
  * ```
  *
@@ -15,7 +15,7 @@
  * `BiometricError` with `code`, `why`, `fix`), never as an invented value.
  * See docs/MIGRATING-FROM-NODERT.md.
  */
-import { type BiometricsClient, biometrics, type WindowLike } from "native-biometrics";
+import { type BiometricsClient, biometrics, type WindowLike } from "./index.js";
 
 /** NodeRT's `UserConsentVerificationResult`, with the same names and numbers. */
 export const UserConsentVerificationResult = {

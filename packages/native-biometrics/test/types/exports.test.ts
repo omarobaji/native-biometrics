@@ -21,7 +21,7 @@ const codeEntries = Object.entries(pkg.exports).filter(
 describe("package exports", () => {
   it("lists the planned public entry points", () => {
     expect(Object.keys(pkg.exports).sort()).toEqual(
-      [".", "./electron", "./electron/preload", "./package.json", "./testing"].sort(),
+      [".", "./electron", "./electron/preload", "./nodert", "./package.json", "./testing"].sort(),
     );
   });
 

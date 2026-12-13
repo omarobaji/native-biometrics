@@ -51,7 +51,7 @@ Docs: DOC1 SECURITY-MODEL.md (a12e3c6) · DOC2 README snippets typechecked (086f
 
 CI: CI1 Windows arm64 job (7b3ae1a) · CI2 speed + failure artifacts (026113c) · CI3 nightly (43b378a) · CI4 nightly skips the safeStorage example (9be3262)
 
-Shim: GR1 `@native-biometrics/nodert-compat` (4d11fc8)
+Shim: GR1 NodeRT drop-in, now the `native-biometrics/nodert` subpath of the main package (4d11fc8; owner moved it from a separate package, no sixth release package)
 
 Rust publish: GR4a core crate `cargo publish --dry-run` job (c4492c1)
 

@@ -36,12 +36,15 @@ export const EXPECTED_FILES = [
   "LICENSE",
   "bin/native-biometrics.cjs",
   "bin/electron-demo.cjs",
-  ...["cli", "helper", "index", "testing", "electron/index", "electron/preload"].flatMap((n) => [
-    ...withFormats(`dist/${n}`, formats),
-    ...dts.map((e) => `dist/${n}.${e}`),
-  ]),
+  ...["cli", "helper", "index", "testing", "nodert", "electron/index", "electron/preload"].flatMap(
+    (n) => [...withFormats(`dist/${n}`, formats), ...dts.map((e) => `dist/${n}.${e}`)],
+  ),
   "dist/session-HASH.d.mts",
   "dist/session-HASH.d.cts",
+  // nodert.ts imports ./index.js, so index and nodert share these chunks (one default client).
+  "dist/index-HASH.d.mts",
+  "dist/index-HASH.d.cts",
+  ...withFormats("dist/src-HASH", formats),
   ...withFormats("dist/client-HASH", formats),
   ...withFormats("dist/make-error-HASH", formats),
   ...withFormats("dist/protocol-HASH", formats),

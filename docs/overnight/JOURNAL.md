@@ -41,3 +41,8 @@ Full history before the 2026-12-12 cleanup: `git show 133512c:docs/overnight/JOU
 - Done: EX1 `templates/electron-builder` and `templates/electron-forge-vite` (`1ffb072`), CI green (25 checks); fixtures runner packages both on Windows and `verify-package` passes.
 - Changed: new folders, README links them. Forge+Vite needs `packagerConfig.ignore` to keep `node_modules/native-biometrics` (the Vite plugin packs only `.vite/`); the template does it.
 - Needs owner: no (launching the templates on a device is untested).
+
+### 2026-12-13 · owner request: GR1 shim moved into the main package
+- Done: `@native-biometrics/nodert-compat` removed; the same code and tests now live at `packages/native-biometrics/src/nodert.ts` and `test/unit/nodert.test.ts`, exported as `native-biometrics/nodert`. Removed from `release.yml`, `set-version`, `check-versions` and the root scripts; RELEASING.md is back to five packages; B-11 closed (no sixth npm name to reserve); MIGRATING-FROM-NODERT.md and README point at the new import.
+- Changed: `check-package.mjs` expects the extra `nodert` files and the shared `index`/`src` chunks (nodert imports `./index.js`, so both entries share one default client).
+- Needs owner: no. The unpublished-package README is gone; its content is in docs/MIGRATING-FROM-NODERT.md.

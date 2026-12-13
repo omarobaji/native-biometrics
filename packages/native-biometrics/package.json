@@ -70,6 +70,16 @@
         "default": "./dist/electron/preload.cjs"
       }
     },
+    "./nodert": {
+      "import": {
+        "types": "./dist/nodert.d.mts",
+        "default": "./dist/nodert.mjs"
+      },
+      "require": {
+        "types": "./dist/nodert.d.cts",
+        "default": "./dist/nodert.cjs"
+      }
+    },
     "./testing": {
       "import": {
         "types": "./dist/testing.d.mts",

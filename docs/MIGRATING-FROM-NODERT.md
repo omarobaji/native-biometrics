@@ -19,15 +19,15 @@ Found by reading the published `@nodert-win10-20h1/windows.security.credentials.
 
 ## One-line migration
 
-If you would rather not touch your code yet, install the shim and change the `require`:
+If you would rather not touch your code yet, change the `require` to the `native-biometrics/nodert` subpath (part of the main package, no second install):
 
 ```sh
-npm install @native-biometrics/nodert-compat
+npm install native-biometrics
 ```
 
 ```diff
 - require("@nodert-win10-20h1/windows.security.credentials.ui")
-+ require("@native-biometrics/nodert-compat")
++ require("native-biometrics/nodert")
 ```
 
 It provides `UserConsentVerifier.checkAvailabilityAsync(callback)`, `UserConsentVerifier.requestVerificationAsync(message, callback)` and the two enums, with NodeRT's names and numbers (read from the published NodeRT source, which takes them from `Windows.Security.Credentials.UI`). Nothing else from the NodeRT package (for example `CredentialPicker`) is provided.

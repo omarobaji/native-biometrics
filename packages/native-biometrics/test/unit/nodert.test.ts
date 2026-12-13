@@ -1,13 +1,13 @@
 import { createRequire } from "node:module";
-import { BiometricError } from "native-biometrics";
-import { createMockBiometrics } from "native-biometrics/testing";
 import { describe, expect, it } from "vitest";
+import { BiometricError } from "../../src/errors.js";
 import {
   createUserConsentVerifier,
   UserConsentVerificationResult,
   type UserConsentVerifier,
   UserConsentVerifierAvailability,
-} from "../src/index.js";
+} from "../../src/nodert.js";
+import { createMockBiometrics } from "../../src/testing.js";
 
 type Settled<T> = { error: Error | null; result: T | undefined };
 
@@ -160,7 +160,7 @@ describe("checkAvailabilityAsync mapping", () => {
 describe("package entry", () => {
   it("exports what NodeRT's main exports (CommonJS require)", () => {
     const require = createRequire(import.meta.url);
-    const mod = require("../dist/index.cjs") as Record<string, unknown>;
+    const mod = require("../../dist/nodert.cjs") as Record<string, unknown>;
     expect(Object.keys(mod).sort()).toEqual(
       [
         "UserConsentVerificationResult",

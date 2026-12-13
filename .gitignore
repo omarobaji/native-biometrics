@@ -37,7 +37,6 @@ packages/native-biometrics/test/.native/
 fixtures/.work/
 docs/api/
 test-results/
-packages/nodert-compat/LICENSE
 
 # Starter templates: build output
 templates/*/.vite/

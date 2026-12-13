@@ -4,8 +4,6 @@
 // Asserts that these all carry one version:
 //   - packages/native-biometrics/package.json
 //   - every npm/*/package.json (the per-platform binding packages)
-//   - packages/nodert-compat/package.json (GR1), which must depend on exactly
-//     that version of native-biometrics
 //   - templates/*/package.json, whose dependency on native-biometrics must be
 //     `^<that version>` (a caret range on a prerelease never matches another minor)
 //   - [workspace.package] version in Cargo.toml, and each crate inherits it
@@ -31,13 +29,12 @@ export function inheritsVersion(toml) {
 }
 
 /**
- * @param {{ main: any, bindings: any[], compat?: any, templates?: any[], cargoVersion?: string, crates: Record<string, boolean>, release?: boolean }} input
+ * @param {{ main: any, bindings: any[], templates?: any[], cargoVersion?: string, crates: Record<string, boolean>, release?: boolean }} input
  * @returns {{ problems: string[], notes: string[] }}
  */
 export function checkVersions({
   main,
   bindings,
-  compat,
   templates = [],
   cargoVersion,
   crates,
@@ -49,13 +46,6 @@ export function checkVersions({
   for (const b of bindings) {
     if (b.version !== want)
       problems.push(`${b.name}: version ${b.version}, main package has ${want}`);
-  }
-  if (compat !== undefined) {
-    if (compat.version !== want)
-      problems.push(`${compat.name}: version ${compat.version}, main package has ${want}`);
-    const dep = compat.dependencies?.[main.name];
-    if (dep !== want)
-      problems.push(`${compat.name}: depends on ${main.name} ${dep}, expected exactly ${want}`);
   }
   for (const t of templates) {
     const dep = t.dependencies?.[main.name];
@@ -116,7 +106,6 @@ export function load(dir = root) {
     templates,
     main: json("packages/native-biometrics/package.json"),
     bindings,
-    compat: json("packages/nodert-compat/package.json"),
     cargoVersion: workspaceVersion(readFileSync(join(dir, "Cargo.toml"), "utf8")),
     crates,
   };

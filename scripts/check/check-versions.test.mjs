@@ -79,24 +79,6 @@ test("a drifting darwin-universal package fails like any binding (MAC-024)", () 
   assert.deepEqual(checkVersions(i).problems, []);
 });
 
-test("nodert-compat: same version and an exact dependency on the main package", () => {
-  const compat = (version, dep) => ({
-    name: "@native-biometrics/nodert-compat",
-    version,
-    dependencies: { "native-biometrics": dep },
-  });
-  const base = { ...good(), main: { name: "native-biometrics", version: "1.2.3" } };
-  assert.deepEqual(checkVersions({ ...base, compat: compat("1.2.3", "1.2.3") }).problems, []);
-  assert.match(
-    checkVersions({ ...base, compat: compat("1.2.4", "1.2.3") }).problems.join("\n"),
-    /nodert-compat: version 1\.2\.4/,
-  );
-  assert.match(
-    checkVersions({ ...base, compat: compat("1.2.3", "^1.2.3") }).problems.join("\n"),
-    /depends on native-biometrics \^1\.2\.3, expected exactly 1\.2\.3/,
-  );
-});
-
 test("templates: the dependency must be a caret range on the current version", () => {
   const tpl = (dep) => ({ name: "tpl", dependencies: { "native-biometrics": dep } });
   const base = { ...good(), main: { name: "native-biometrics", version: "1.2.3" } };
