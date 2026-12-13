@@ -59,6 +59,10 @@ const WINDOWS_POWERSHELL = join(
   "powershell.exe",
 );
 
+// Windows PowerShell 5.1 cannot autoload its modules (the Cert: drive) when it inherits the PSModulePath
+// of PowerShell 7, the runner's default shell, so child PowerShell processes get the environment without it.
+const { PSModulePath: _inheritedModulePath, ...POWERSHELL_ENV } = process.env;
+
 const log = (msg) => console.log(`[fixtures] ${msg}`);
 
 function run(cmd, args, options = {}) {
@@ -284,7 +288,9 @@ function createTestCertificate() {
     `$p = ConvertTo-SecureString -String '${password}' -Force -AsPlainText`,
     `Export-PfxCertificate -Cert $c -FilePath '${file}' -Password $p | Out-Null`,
   ].join("; ");
-  must(WINDOWS_POWERSHELL, ["-NoProfile", "-NonInteractive", "-Command", script]);
+  must(WINDOWS_POWERSHELL, ["-NoProfile", "-NonInteractive", "-Command", script], {
+    env: POWERSHELL_ENV,
+  });
   return { file, password, subject };
 }
 
@@ -310,6 +316,7 @@ function readSignatures(dir) {
     ["-NoProfile", "-NonInteractive", "-Command", script],
     {
       encoding: "utf8",
+      env: POWERSHELL_ENV,
     },
   );
   if (result.status !== 0) throw new Error(`Get-AuthenticodeSignature failed: ${result.stderr}`);
