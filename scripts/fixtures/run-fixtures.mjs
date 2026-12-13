@@ -49,6 +49,16 @@ const platform = mac ? "darwin" : "win32";
 const arch = process.arch;
 const bindingFolder = mac ? "darwin-universal" : "win32-x64-msvc";
 
+// Windows PowerShell 5.1 by absolute path: the PKI module (New-SelfSignedCertificate, the Cert: drive)
+// is not loaded by every `powershell` found on PATH.
+const WINDOWS_POWERSHELL = join(
+  process.env.SystemRoot ?? "C:\\Windows",
+  "System32",
+  "WindowsPowerShell",
+  "v1.0",
+  "powershell.exe",
+);
+
 const log = (msg) => console.log(`[fixtures] ${msg}`);
 
 function run(cmd, args, options = {}) {
@@ -274,7 +284,7 @@ function createTestCertificate() {
     `$p = ConvertTo-SecureString -String '${password}' -Force -AsPlainText`,
     `Export-PfxCertificate -Cert $c -FilePath '${file}' -Password $p | Out-Null`,
   ].join("; ");
-  must("powershell", ["-NoProfile", "-NonInteractive", "-Command", script]);
+  must(WINDOWS_POWERSHELL, ["-NoProfile", "-NonInteractive", "-Command", script]);
   return { file, password, subject };
 }
 
@@ -295,9 +305,13 @@ function readSignatures(dir) {
     "[pscustomobject]@{ path = $_; status = [string]$s.Status; " +
     "subject = $(if ($s.SignerCertificate) { $s.SignerCertificate.Subject } else { '' }) } } | " +
     "ConvertTo-Json -Compress";
-  const result = spawnSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], {
-    encoding: "utf8",
-  });
+  const result = spawnSync(
+    WINDOWS_POWERSHELL,
+    ["-NoProfile", "-NonInteractive", "-Command", script],
+    {
+      encoding: "utf8",
+    },
+  );
   if (result.status !== 0) throw new Error(`Get-AuthenticodeSignature failed: ${result.stderr}`);
   const parsed = JSON.parse(result.stdout);
   return Array.isArray(parsed) ? parsed : [parsed];
