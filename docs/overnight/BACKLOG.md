@@ -54,7 +54,7 @@ Docs: DOC1 SECURITY-MODEL.md (a12e3c6) · DOC2 README snippets typechecked (086f
 
 CI: CI1 Windows arm64 job (7b3ae1a) · CI2 speed + failure artifacts (026113c) · CI3 nightly (43b378a) · CI4 nightly skips the safeStorage example (9be3262)
 
-Rust publish: GR4a core crate `cargo publish --dry-run` job (see git log)
+Rust publish: GR4a core crate `cargo publish --dry-run` job (c4492c1)
 
 Self-check: PV1 release attestations (9dada4f) · PV2 binary signature status (2ef242b, 9ea5c3b) · ID1 package identity (22c8dbb, 65c62f8)
 

@@ -41,3 +41,7 @@ Last idle run: run 50 (2026-12-12), same blockers, no commit needed.
 - Done: GR3 `createUnlockSession` (experimental, `0a297de`), CI green (21 checks); scenarios S1–S8, README, example `unlock-session`, `electronPowerEvents()`, `createMockPowerEvents()`.
 - Changed: new public API (`createUnlockSession` + types); `check-package` chunk name `client-HASH.d.*` → `session-HASH.d.*`.
 - Needs owner: glance at the API shape; checklist row M19 needs a device.
+
+### 2026-12-13 · run 53
+- Done: GR4a `core-publish-dry-run` CI job (`c4492c1`), CI green (22 checks). `publish = false` kept in the repo.
+- Needs owner: GR4b (Tauri findings) left; crates.io name and docs.rs unchecked.
