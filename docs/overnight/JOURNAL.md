@@ -15,6 +15,8 @@ Full history before the 2026-12-12 cleanup: `git show 133512c:docs/overnight/JOU
 - **Runs 30–42 (10–11 Dec):** SBOMs, safeStorage example, WebAuthn doc, reproducible-build check, Miri, Windows arm64 job, benchmarks, nightly fix, CI timing, package identity, binary signature in `self-check`.
 - **Runs 43–50 (11–12 Dec):** idle. The owner answered the open decisions on 2026-12-12 (BACKLOG "Ready to start": PV1, PL4, GR3; PL2 dropped, RC2 closed). What is left needs a device or the owner, or was never started (BACKLOG "Not started").
 
+- **Runs 51–54 (13 Dec):** PV1 attest job, PL4 Scorecard, GR3 `createUnlockSession` (new experimental API, `0a297de`; checklist M19 needs a device), GR4a core-publish dry run, GR4b findings (proposed decision 0001). CI green.
+
 ### Behaviour changes made unattended (worth a human read)
 
 - Loader looks in `app.asar.unpacked` first (run 25, `1a932d1`). `isTrustedSender` now gets `senderFrame`, must return exactly `true`; a throwing one is untrusted; a throwing `onVerified` answers `{ ok: false, code: "unknown" }` (run 20, `aaf0673`).
@@ -23,32 +25,6 @@ Full history before the 2026-12-12 cleanup: `git show 133512c:docs/overnight/JOU
 - Unpinned/odd choices: Miri job uses an unpinned nightly (non-blocking); lychee excludes npmjs.com, libraries.io, core.trac.wordpress.org; `tools/typedoc` pins TypeScript 6 (2 moderate advisories in a dev tool, not covered by the audit job); `serde_core`/`serde_derive` bumped to 1.0.230 because 1.0.229 was yanked.
 
 ## Entries
-
-### 2026-12-11 · run 42
-- Done: PV2 `self-check` binary signature (`2ef242b`, fix `9ea5c3b`, CI green, 25 checks).
-- Verified on the Windows runner: unsigned build → `unsigned`; self-signed copy → `invalid` (0x800B0109, untrusted root); with the cert trusted → `signed` with signer.
-- Needs owner: glance at the DLL allow-list change.
-- Next: nothing agent-doable is queued except the "Not started" items in BACKLOG.
-
-Last idle run: run 50 (2026-12-12), same blockers, no commit needed.
-
-### 2026-12-13 · run 51
-- Done: PV1 `attest` job in `release.yml` (`actions/attest` v4.2.2, release env, real runs only); `check-workflows` allows `attestations: write` only there; docs in README and PACKAGING. CI green (21 checks).
-- Done: PL4 `scorecard.yml` (SARIF only, pinned v2.6.0) + PACKAGING section; CI green (21 checks) for both.
-- Needs owner: no (first real release is the first run of the attest job).
-
-### 2026-12-13 · run 52
-- Done: GR3 `createUnlockSession` (experimental, `0a297de`), CI green (21 checks); scenarios S1–S8, README, example `unlock-session`, `electronPowerEvents()`, `createMockPowerEvents()`.
-- Changed: new public API (`createUnlockSession` + types); `check-package` chunk name `client-HASH.d.*` → `session-HASH.d.*`.
-- Needs owner: glance at the API shape; checklist row M19 needs a device.
-
-### 2026-12-13 · run 53
-- Done: GR4a `core-publish-dry-run` CI job (`c4492c1`), CI green (22 checks). `publish = false` kept in the repo.
-- Needs owner: GR4b (Tauri findings) left; crates.io name and docs.rs unchecked.
-
-### 2026-12-13 · run 54
-- Done: GR4b(b) findings as proposed decision 0001 (docs only; official Tauri biometric plugin lists Android/iOS/macOS, not Windows). No code changed.
-- Needs owner: accept/reject 0001; no plugin scaffolded.
 
 ### 2026-12-13 · run 55
 - Done: GR1 `@native-biometrics/nodert-compat` (4d11fc8), CI green (25 checks) on the 2nd attempt (typecheck ran before any build; fix `1a24281`).
@@ -60,3 +36,8 @@ Last idle run: run 50 (2026-12-12), same blockers, no commit needed.
 - Done: PK4 signed fixtures `builder-signed` / `forge-signed` (`d3140b7`, PowerShell env fix `40d3623`), CI green (25 checks); the `.node` in `app.asar.unpacked` carries the app's signature with `signExts: [".node"]` (builder) and `windowsSign` (Forge).
 - Changed: docs/PACKAGING.md "Signing your app so it also signs our binary" + README pointer. Without `signExts` was not tested.
 - Needs owner: no. Note: another session pushed the same PowerShell fix at the same time; theirs was kept.
+
+### 2026-12-13 · run 57
+- Done: EX1 `templates/electron-builder` and `templates/electron-forge-vite` (`1ffb072`), CI green (25 checks); fixtures runner packages both on Windows and `verify-package` passes.
+- Changed: new folders, README links them. Forge+Vite needs `packagerConfig.ignore` to keep `node_modules/native-biometrics` (the Vite plugin packs only `.vite/`); the template does it.
+- Needs owner: no (launching the templates on a device is untested).
