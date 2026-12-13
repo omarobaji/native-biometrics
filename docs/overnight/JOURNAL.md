@@ -49,3 +49,8 @@ Last idle run: run 50 (2026-12-12), same blockers, no commit needed.
 ### 2026-12-13 · run 54
 - Done: GR4b(b) findings as proposed decision 0001 (docs only; official Tauri biometric plugin lists Android/iOS/macOS, not Windows). No code changed.
 - Needs owner: accept/reject 0001; no plugin scaffolded.
+
+### 2026-12-13 · run 55
+- Done: GR1 `@native-biometrics/nodert-compat` (4d11fc8); CI result in the next entry.
+- Changed: new package (not yet published); `set-version`/`check-versions` cover it; `release.yml` packs and publishes it last; MIGRATING-FROM-NODERT gains "One-line migration".
+- Needs owner: glance at the lossy mapping (codes without a NodeRT value arrive as `err`).
