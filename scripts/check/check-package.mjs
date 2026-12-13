@@ -36,9 +36,16 @@ export const EXPECTED_FILES = [
   "LICENSE",
   "bin/native-biometrics.cjs",
   "bin/electron-demo.cjs",
-  ...["cli", "helper", "index", "testing", "nodert", "electron/index", "electron/preload"].flatMap(
-    (n) => [...withFormats(`dist/${n}`, formats), ...dts.map((e) => `dist/${n}.${e}`)],
-  ),
+  ...[
+    "cli",
+    "experimental",
+    "helper",
+    "index",
+    "testing",
+    "nodert",
+    "electron/index",
+    "electron/preload",
+  ].flatMap((n) => [...withFormats(`dist/${n}`, formats), ...dts.map((e) => `dist/${n}.${e}`)]),
   "dist/session-HASH.d.mts",
   "dist/session-HASH.d.cts",
   // nodert.ts imports ./index.js, so index and nodert share these chunks (one default client).
@@ -50,6 +57,7 @@ export const EXPECTED_FILES = [
   ...withFormats("dist/protocol-HASH", formats),
   ...withFormats("dist/self-check-HASH", formats),
   ...withFormats("dist/validate-HASH", formats),
+  ...withFormats("dist/validate-HASH", dts),
 ].sort();
 
 /** @param {string} p */

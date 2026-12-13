@@ -87,22 +87,55 @@ The app that integrates the package sets every verify option once, in `createBio
 
 What this does **not** change: code that can already modify your app (patched JavaScript, malware as the user) can also change or skip this configuration, as for consent mode itself.
 
-## What key-bound mode would add (not shipped)
+## Key-bound mode (experimental)
 
-The planned **key-bound mode** (PLAN.md Phase 12, v1.x) would tie a secret to
-the biometric: on Windows a TPM-backed key created through
-`KeyCredentialManager`, on macOS a Keychain item whose access control requires
-biometrics. The secret could then not be released unless the OS prompt
-succeeds, which would also raise the bar against code that skips the prompt
-(it would still not stop an attacker who can act while the app is unlocked and
-holds the released secret). **None of this exists in the current releases.**
-Design details and its own threat model will be written when the mode is
-specified.
+`native-biometrics/experimental` (Windows only) ties a **key** to the prompt: the
+app gets 32 secret bytes only after Windows Hello succeeds, and decrypts its data
+with them. Guide: [KEY-BOUND-MODE.md](KEY-BOUND-MODE.md); design:
+[rfcs/key-bound-mode.md](rfcs/key-bound-mode.md). It has been tested on one real
+device (Windows 11 x64, PIN: the key is stable and every unlock prompts) but **not
+independently reviewed**; the table below is the design's intent, not a tested claim.
+
+| Threat | `verify()` | Key-bound mode |
+|---|---|---|
+| A patched app, or another program, skips the prompt | No | **Yes**: no prompt, no key |
+| Someone copies the app's files to another PC | No | **Yes**, when the PC has a TPM: the private key stays in it. Without one, Windows keeps it in software |
+| Malware running as the user, while the vault is locked | No | **Partly**: it cannot take the key silently, but it can show its own Windows Hello prompt and hope the user approves it |
+| Malware running as the user, after an unlock | No | **No**: it can read the key or the data from the app's memory |
+| Someone read the key once (malware after an unlock, a fake prompt the user approved) | No | **No, until the app rotates**: the key is the same on every unlock and works for good. With a copy of the app's files it decrypts them, also later and on another PC. See "After a suspected compromise" below |
+| Malware deletes the key | n/a | **No**: deleting needs no prompt. The recovery path is what saves the data |
+| Someone who knows the Windows Hello PIN | No | **No**: the PIN is always accepted |
+
+**The key can be lost for good**: a Windows Hello PIN reset, a cleared TPM, a new
+PC. An app must keep a second way in; see
+[examples/key-bound-vault](../examples/key-bound-vault/).
+
+How the key is handled: the signature it comes from is never passed to
+JavaScript, and the package wipes its copies of it, including Windows' result
+buffer (Windows' own Hello service, which makes the signature, is outside the
+package's reach). The key goes from the native code into one JavaScript buffer,
+which the package wipes once the app has its own copy. A key that arrives after a
+timeout or abort is wiped, not returned, and a key created as the app gave up is
+deleted. Keys and `reason` texts are never logged. The app must wipe its own copy
+(`key.fill(0)`). Wiping is best effort: a Rust move, a garbage collector, a swap
+file or a crash dump can still hold a copy.
+
+Only one Windows Hello dialog is open at a time, across `verify()` and protected
+keys and across clients: the second call answers `prompt_still_open` instead of
+stacking a second dialog (decision 0018).
+
+**After a suspected compromise** (malware on the PC, a prompt approved by
+mistake): a released key never expires, so replace it, and replace the **data
+key** too. Whoever read the protected key may also have read the data key from
+memory, or can unwrap it from a copy of the files. Decrypt with the recovery
+path, encrypt again with a new data key, then `delete()` and `create()` the
+protected key and wrap the new data key. `rotateKeys` in
+[examples/key-bound-vault](../examples/key-bound-vault/) does this.
 
 ## Guidance for app authors
 
 - Use `verify()` for "confirm before showing or doing something", not as your
-  only protection for data at rest.
+  only protection for data at rest. For that, see key-bound mode above.
 - Keep the `reason` text short, translated, and free of secrets.
 - Decide in your app what every non-`verified` code does; do not treat
   `not_configured` or `device_not_present` as "allow".

@@ -189,6 +189,18 @@ These come from `isAvailable()` as `reason`, and from `verify()` as `code` if th
 - **Fix:** Show or restore the window first, or use `ifWindowHidden: "restore"` (default) or `"unowned"`.
 - **Owner:** Package.
 
+### `key_not_found`
+- **Message:** No protected key with this id exists.
+- **Why:** It was never created, or it was lost: deleted, or gone with a Windows Hello reset, a cleared TPM or a new PC.
+- **Fix:** Open the data through your recovery path (for example the master password), then create the key again.
+- **Owner:** App. Only from protected keys (`native-biometrics/experimental`), never from `verify()`.
+
+### `key_already_exists`
+- **Message:** A protected key with this id already exists.
+- **Why:** create() never replaces a key: everything encrypted with the old one would be lost.
+- **Fix:** Use unlock(). Call delete() first only if nothing depends on the old key.
+- **Owner:** App. Only from protected keys (`native-biometrics/experimental`), never from `verify()`.
+
 ### `native_load_failed`
 - **Message:** depends on `details.loadReason`:
 

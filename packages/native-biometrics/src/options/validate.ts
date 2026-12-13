@@ -72,7 +72,11 @@ export interface BiometricsLogger {
 }
 
 export interface BiometricsConfig {
-  /** Where native code runs. Default `"none"`. See ARCHITECTURE.md §7. */
+  /**
+   * Where native code runs. Default `"none"`. See ARCHITECTURE.md §7. Protected
+   * keys (`native-biometrics/experimental`) ignore it and always run in this
+   * process, so that the key never crosses a pipe.
+   */
   isolation?: Isolation | undefined;
   /** Receives structured events. Never receives the `reason` text. */
   logger?: BiometricsLogger | undefined;

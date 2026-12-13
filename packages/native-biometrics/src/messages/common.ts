@@ -75,6 +75,16 @@ export const MESSAGES: Record<SimpleCode, MessageEntry> = {
     why: 'The window was destroyed, is not shown yet, or is minimized with ifWindowHidden: "fail".',
     fix: 'Show or restore the window first, or use ifWindowHidden: "restore" (default) or "unowned".',
   },
+  key_not_found: {
+    message: "No protected key with this id exists.",
+    why: "It was never created, or it was lost: deleted, or gone with a Windows Hello reset, a cleared TPM or a new PC.",
+    fix: "Open the data through your recovery path (for example the master password), then create the key again.",
+  },
+  key_already_exists: {
+    message: "A protected key with this id already exists.",
+    why: "create() never replaces a key: everything encrypted with the old one would be lost.",
+    fix: "Use unlock(). Call delete() first only if nothing depends on the old key.",
+  },
   unknown: {
     message: "The OS reported an unexpected error: {osMessage}.",
     why: "An OS failure not mapped above. The raw HRESULT or OS code is in details.",
