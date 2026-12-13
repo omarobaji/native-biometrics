@@ -96,3 +96,13 @@ test("nodert-compat: same version and an exact dependency on the main package", 
     /depends on native-biometrics \^1\.2\.3, expected exactly 1\.2\.3/,
   );
 });
+
+test("templates: the dependency must be a caret range on the current version", () => {
+  const tpl = (dep) => ({ name: "tpl", dependencies: { "native-biometrics": dep } });
+  const base = { ...good(), main: { name: "native-biometrics", version: "1.2.3" } };
+  assert.deepEqual(checkVersions({ ...base, templates: [tpl("^1.2.3")] }).problems, []);
+  assert.match(
+    checkVersions({ ...base, templates: [tpl("^1.2.2")] }).problems.join("\n"),
+    /tpl: depends on native-biometrics \^1\.2\.2, expected \^1\.2\.3/,
+  );
+});

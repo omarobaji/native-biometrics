@@ -13,7 +13,7 @@
     "make": "electron-forge make"
   },
   "dependencies": {
-    "native-biometrics": "^0.1.0-beta.1"
+    "native-biometrics": "^0.2.0-beta.1"
   },
   "devDependencies": {
     "@electron-forge/cli": "^8.0.1",

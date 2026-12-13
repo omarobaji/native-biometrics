@@ -6,12 +6,14 @@
 //   - every npm/*/package.json (the per-platform binding packages)
 //   - packages/nodert-compat/package.json (GR1), which must depend on exactly
 //     that version of native-biometrics
+//   - templates/*/package.json, whose dependency on native-biometrics must be
+//     `^<that version>` (a caret range on a prerelease never matches another minor)
 //   - [workspace.package] version in Cargo.toml, and each crate inherits it
 // and that, when the main package declares `optionalDependencies` on the
 // bindings, they list exactly the npm/* packages at exactly that version.
 // With --release the optionalDependencies are required (backlog PK2: release.yml
 // injects them with scripts/build/inject-bindings.mjs right before packing).
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -29,10 +31,18 @@ export function inheritsVersion(toml) {
 }
 
 /**
- * @param {{ main: any, bindings: any[], compat?: any, cargoVersion?: string, crates: Record<string, boolean>, release?: boolean }} input
+ * @param {{ main: any, bindings: any[], compat?: any, templates?: any[], cargoVersion?: string, crates: Record<string, boolean>, release?: boolean }} input
  * @returns {{ problems: string[], notes: string[] }}
  */
-export function checkVersions({ main, bindings, compat, cargoVersion, crates, release = false }) {
+export function checkVersions({
+  main,
+  bindings,
+  compat,
+  templates = [],
+  cargoVersion,
+  crates,
+  release = false,
+}) {
   const problems = [];
   const notes = [];
   const want = main.version;
@@ -46,6 +56,11 @@ export function checkVersions({ main, bindings, compat, cargoVersion, crates, re
     const dep = compat.dependencies?.[main.name];
     if (dep !== want)
       problems.push(`${compat.name}: depends on ${main.name} ${dep}, expected exactly ${want}`);
+  }
+  for (const t of templates) {
+    const dep = t.dependencies?.[main.name];
+    if (dep !== `^${want}`)
+      problems.push(`${t.name}: depends on ${main.name} ${dep}, expected ^${want}`);
   }
   if (cargoVersion === undefined)
     problems.push("Cargo.toml: [workspace.package] version not found");
@@ -92,7 +107,13 @@ export function load(dir = root) {
       );
     }
   }
+  const templates = existsSync(join(dir, "templates"))
+    ? readdirSync(join(dir, "templates"), { withFileTypes: true })
+        .filter((e) => e.isDirectory())
+        .map((e) => json(`templates/${e.name}/package.json`))
+    : [];
   return {
+    templates,
     main: json("packages/native-biometrics/package.json"),
     bindings,
     compat: json("packages/nodert-compat/package.json"),

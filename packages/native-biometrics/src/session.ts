@@ -60,6 +60,12 @@ export interface UnlockSession {
    * client; calls made while a prompt is open share that one prompt (and its result).
    * A failed prompt leaves the session locked. Throws `invalid_argument` synchronously
    * for invalid options, like `verify()`.
+   *
+   * `options` only shape a prompt that this call actually opens. While the session is
+   * unlocked, or when the call joins a prompt that is already open, they are ignored: an
+   * unlock obtained with a PIN also answers `unlock({ allowDevicePassword: false })`. For a
+   * stricter check on a sensitive action, call `lock()` first or use `client.verify()`.
+   * A call made after a lock, while the cancelled prompt is still settling, opens a new prompt.
    */
   unlock(options?: VerifyOptions): Promise<VerifyResult>;
   /** `true` while the last successful unlock is still inside the grace period and no re-lock signal came. */
@@ -121,7 +127,9 @@ export function createUnlockSession(options: UnlockSessionOptions): UnlockSessio
   let timer: NodeJS.Timeout | undefined;
   // Bumped on every lock: a prompt that finishes after a lock must not unlock.
   let generation = 0;
-  let pending: { promise: Promise<VerifyResult>; abort: AbortController } | undefined;
+  let pending:
+    | { promise: Promise<VerifyResult>; abort: AbortController; ticket: number }
+    | undefined;
   const listeners = new Set<(reason: LockReason) => void>();
   const stops: Unsubscribe[] = [];
 
@@ -191,10 +199,16 @@ export function createUnlockSession(options: UnlockSessionOptions): UnlockSessio
     }
   }
 
-  return {
+  const session: UnlockSession = {
     unlock(callOptions?: VerifyOptions): Promise<VerifyResult> {
       if (isUnlocked()) return Promise.resolve({ ok: true });
-      if (pending !== undefined) return pending.promise;
+      if (pending !== undefined) {
+        if (pending.ticket === generation) return pending.promise;
+        // The open prompt predates a lock and is being cancelled. Do not hand its (aborted)
+        // result to this caller: open a new prompt once the old one has settled.
+        const again = (): Promise<VerifyResult> => session.unlock(callOptions);
+        return pending.promise.then(again, again);
+      }
       const abort = new AbortController();
       const merged: VerifyOptions = { ...verifyOptions, ...callOptions };
       const outside = merged.signal;
@@ -203,22 +217,26 @@ export function createUnlockSession(options: UnlockSessionOptions): UnlockSessio
       // verify() throws invalid_argument synchronously; let that reach the caller.
       const started = client.verify(merged);
       const ticket = generation;
-      const promise: Promise<VerifyResult> = started.then((result): VerifyResult => {
-        if (pending?.promise === promise) pending = undefined;
-        if (ticket !== generation) {
-          // A lock event happened while the prompt was open: whatever it answered, stay locked.
-          return result.ok
-            ? {
-                ok: false,
-                code: "aborted",
-                error: errorFor("aborted", { isolation: client.isolation }),
-              }
-            : result;
-        }
-        if (result.ok) markUnlocked();
-        return result;
-      });
-      pending = { promise, abort };
+      const promise: Promise<VerifyResult> = started
+        .then((result): VerifyResult => {
+          if (ticket !== generation) {
+            // A lock event happened while the prompt was open: whatever it answered, stay locked.
+            return result.ok
+              ? {
+                  ok: false,
+                  code: "aborted",
+                  error: errorFor("aborted", { isolation: client.isolation }),
+                }
+              : result;
+          }
+          if (result.ok) markUnlocked();
+          return result;
+        })
+        .finally(() => {
+          // Also on a rejection from a custom client, so the session cannot stay stuck.
+          if (pending?.promise === promise) pending = undefined;
+        });
+      pending = { promise, abort, ticket };
       return promise;
     },
     isUnlocked,
@@ -244,4 +262,5 @@ export function createUnlockSession(options: UnlockSessionOptions): UnlockSessio
       listeners.clear();
     },
   };
+  return session;
 }

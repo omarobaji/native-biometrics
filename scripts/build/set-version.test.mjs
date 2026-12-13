@@ -7,6 +7,7 @@ import {
   setLockVersion,
   setNpmLockVersion,
   setPackageVersion,
+  setTemplateDependency,
   versionProblem,
 } from "./set-version.mjs";
 
@@ -114,4 +115,11 @@ test("nodert-compat package.json: version and the exact dependency move together
   assert.equal(out.version, "0.1.0");
   assert.equal(out.dependencies["native-biometrics"], "0.1.0");
   assert.throws(() => setCompatVersion('{"version":"0.0.0"}', "0.1.0"), /no dependency/);
+});
+
+test("template package.json: the dependency becomes a caret range", () => {
+  const before = JSON.stringify({ name: "tpl", dependencies: { "native-biometrics": "^0.1.0" } });
+  const out = JSON.parse(setTemplateDependency(before, "0.2.0-beta.1"));
+  assert.equal(out.dependencies["native-biometrics"], "^0.2.0-beta.1");
+  assert.throws(() => setTemplateDependency('{"name":"x"}', "0.1.0"), /no dependency/);
 });

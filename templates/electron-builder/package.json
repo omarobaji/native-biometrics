@@ -13,7 +13,7 @@
     "dist": "npm run build && electron-builder --win --x64 --publish never"
   },
   "dependencies": {
-    "native-biometrics": "^0.1.0-beta.1"
+    "native-biometrics": "^0.2.0-beta.1"
   },
   "devDependencies": {
     "electron": "^45.6.1",

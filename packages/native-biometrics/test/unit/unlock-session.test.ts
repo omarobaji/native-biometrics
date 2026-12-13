@@ -196,6 +196,32 @@ describe("S6 nothing is cached across a lock event", () => {
     expect(result.ok).toBe(false);
     expect(session.isUnlocked()).toBe(false);
   });
+  it("an unlock() right after a lock opens a new prompt instead of reusing the cancelled one", async () => {
+    const { client, session } = setup({ delayMs: 5000 });
+    const first = session.unlock();
+    session.lock();
+    const second = session.unlock();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect((await first).ok).toBe(false);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await second).toEqual({ ok: true });
+    expect(session.isUnlocked()).toBe(true);
+    expect(client.calls).toHaveLength(2);
+  });
+
+  it("a client that rejects does not leave the session stuck", async () => {
+    const client = createMockBiometrics(REASON);
+    let fail = true;
+    const flaky = {
+      ...client,
+      isolation: client.isolation,
+      verify: (o?: never) => (fail ? Promise.reject(new Error("boom")) : client.verify(o)),
+    };
+    const session = createUnlockSession({ client: flaky as never, graceMs: 1000 });
+    await expect(session.unlock()).rejects.toThrow("boom");
+    fail = false;
+    expect(await go(session)).toEqual({ ok: true });
+  });
 });
 
 describe("S7 lock(), onLock and dispose", () => {

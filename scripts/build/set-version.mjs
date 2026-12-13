@@ -4,6 +4,7 @@
 //   - every npm/*/package.json (the binding packages)
 //   - packages/nodert-compat/package.json, including its exact dependency on
 //     native-biometrics
+//   - templates/*/package.json: the dependency on native-biometrics becomes ^<version>
 //   - [workspace.package] version and the native-biometrics-core path dependency
 //     in Cargo.toml, and the two workspace crates in Cargo.lock
 //   - the workspace entry in package-lock.json (the private root stays 0.0.0)
@@ -47,6 +48,15 @@ export function setCompatVersion(text, version) {
   if (json.dependencies?.["native-biometrics"] === undefined)
     throw new Error("nodert-compat: no dependency on native-biometrics");
   json.dependencies["native-biometrics"] = version;
+  return `${JSON.stringify(json, null, 2)}\n`;
+}
+
+/** @param {string} text a template package.json text @param {string} version */
+export function setTemplateDependency(text, version) {
+  const json = JSON.parse(text);
+  if (json.dependencies?.["native-biometrics"] === undefined)
+    throw new Error(`${json.name}: no dependency on native-biometrics`);
+  json.dependencies["native-biometrics"] = `^${version}`;
   return `${JSON.stringify(json, null, 2)}\n`;
 }
 
@@ -106,6 +116,9 @@ function main(argv) {
   edit("packages/nodert-compat/package.json", setCompatVersion);
   for (const e of readdirSync(join(root, "npm"), { withFileTypes: true })) {
     if (e.isDirectory()) edit(`npm/${e.name}/package.json`, setPackageVersion);
+  }
+  for (const e of readdirSync(join(root, "templates"), { withFileTypes: true })) {
+    if (e.isDirectory()) edit(`templates/${e.name}/package.json`, setTemplateDependency);
   }
   edit("Cargo.toml", setCargoVersion);
   edit("Cargo.lock", setLockVersion);
