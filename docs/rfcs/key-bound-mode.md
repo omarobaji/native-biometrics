@@ -44,7 +44,7 @@ So never encrypt data with it directly. Use **envelope encryption**: a random da
 1. `create`: [`KeyCredentialManager.RequestCreateAsync`](https://learn.microsoft.com/uwp/api/windows.security.credentials.keycredentialmanager.requestcreateasync) makes a key pair named `native-biometrics:v1:<namespace>:<id>` (Windows refuses a name with `/`), with `FailIfExists`.
 2. `unlock`: [`RequestSignAsync`](https://learn.microsoft.com/uwp/api/windows.security.credentials.keycredential.requestsignasync) signs a fixed message derived from that name. Windows prompts.
 3. The signature is checked against the public key as RSASSA-PKCS1-v1_5 with SHA-256. That scheme is deterministic ([RFC 8017 §8.2](https://www.rfc-editor.org/rfc/rfc8017#section-8.2)); a signature of any other kind is refused, because a key made from it could never be made again.
-4. The key is HKDF-SHA256 ([RFC 5869](https://www.rfc-editor.org/rfc/rfc5869)) of the signature, bound to the name. The signature is wiped and never leaves the native code.
+4. The key is HKDF-SHA256 ([RFC 5869](https://www.rfc-editor.org/rfc/rfc5869)) of the signature, bound to the name. The signature never reaches JavaScript; the package wipes its copies, Windows' result buffer included.
 
 Nothing is stored by the package. The message and the HKDF salt are public; the only secret is the private key held by Windows.
 
@@ -54,7 +54,7 @@ Nothing is stored by the package. The message and the HKDF salt are public; the 
 
 | Question | Choice | Why |
 |---|---|---|
-| A fixed or a stored random message? | Fixed | A stored one is another file to lose, and adds nothing: nobody can sign either without the private key. |
+| A fixed or a stored random message? | Fixed | A stored one is another file to lose. Nobody can sign either without the private key. What a stored one would add is rotation without a new Windows key; with a fixed one, rotating means `delete()` and `create()` (see the threat model). |
 | `KeyCredentialManager` or the CNG "Passport" provider? | `KeyCredentialManager` | Documented. The provider could own the prompt, but its key-name format is undocumented. |
 | Can the prompt be owned by a window? (PLAN Q9) | No, not through this API | It takes no window. The app's window is brought forward first instead. |
 | Our own crypto? | No | Windows CNG does the hashing and checking. One new dependency, `zeroize`, wipes memory. |
@@ -76,6 +76,7 @@ Still open:
 - The same key after a Windows update?
 - What happens without a TPM, over Remote Desktop, and after a PIN reset?
 - Packaged (MSIX) and unpackaged: are their keys separate? An app that moves from one to the other may lose its key.
+- A PIN reset is the likeliest way real users lose the key: the next device check (KB4).
 - Fingerprint and face, Windows 10, arm64 hardware.
 
 ## Before it is stable

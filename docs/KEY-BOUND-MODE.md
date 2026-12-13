@@ -34,8 +34,11 @@ import { createProtectedKeys } from "native-biometrics/experimental";
 // Your app's id. Never change it: the keys would be lost.
 const keys = createProtectedKeys({ namespace: "com.example.vault" });
 
+// Turning Hello on: start from a new key. A key left from an interrupted setup
+// protects nothing yet, and may have been read.
+await keys.delete("main");
 const created = await keys.create("main", { reason: "Turn on Windows Hello" });
-if (!created.ok && created.code !== "key_already_exists") {
+if (!created.ok) {
   // created.error says why; keep using the password
 }
 
@@ -73,7 +76,7 @@ Options of `create` and `unlock`:
 |---|---|---|
 | `reason` | required | Kept for the log and for other platforms. Windows' key prompt does **not** show it. |
 | `window` | none | Brought to the front before the prompt, so the prompt opens over it. Windows' key prompt cannot be attached to a window. |
-| `timeoutMs` | none | Stop waiting and answer `timeout`. Windows keeps its dialog until the user closes it; a key that arrives later is wiped. |
+| `timeoutMs` | none | Stop waiting and answer `timeout`. Windows keeps its dialog until the user closes it; a key that arrives later is wiped, and a key created later is deleted. |
 | `signal` | none | `AbortSignal`; aborting answers `aborted` at once. Same caveat. |
 | `ifWindowHidden` | `"restore"` | `"restore"`, `"fail"` or `"unowned"`, as for `verify()`. |
 
@@ -84,7 +87,12 @@ password" in the dialog gets `canceled` with `error.details.userFallback: true`:
 show your password field.
 
 The calls always run in your app's process, whatever the client's isolation mode:
-the key never crosses a pipe. macOS and Linux answer `unsupported_platform` for now.
+the key never crosses a pipe. So unlike `verify()` with `isolation: "process"`, a
+native crash here ends your app's process. macOS and Linux answer
+`unsupported_platform` for now.
+
+One Windows Hello dialog at a time: while one is open, from `verify()` or from
+another protected-key call, `create()` and `unlock()` answer `prompt_still_open`.
 
 ## When the key is lost
 
@@ -117,6 +125,15 @@ Hello on again: `delete()` and `create()` a new key and wrap the data key again.
 
 An app that uses the protected key alone **will** lose users' data.
 
+## If the key may have been read
+
+The key is the same on every unlock, so a copy of it never stops working. After
+malware on the PC, or a Windows Hello prompt the user approved by mistake:
+decrypt with the password, encrypt again with a **new data key**, then
+`delete()`, `create()` and wrap the new data key. Replacing only the protected
+key is not enough: whoever read it may also hold the data key. The example's
+`rotateKeys` does this.
+
 ## What has been tested
 
 On Windows 11 x64 (build 26300) with a PIN, Node 26 and Electron 45, on 2026-12-11
@@ -129,5 +146,6 @@ On Windows 11 x64 (build 26300) with a PIN, Node 26 and Electron 45, on 2026-12-
 - The prompt opened in front and took the keyboard focus, also from a minimized
   Electron window.
 
-Not tested yet: fingerprint or face, Windows 10, arm64 and 32-bit hardware, a PIN
-reset, Remote Desktop, a PC without a TPM, and packaged (MSIX) apps.
+Not tested yet: a PIN reset (the likeliest way real users lose the key; next
+device check, KB4), packaged (MSIX) apps, Windows 10, fingerprint or face, arm64
+and 32-bit hardware, Remote Desktop, and a PC without a TPM.

@@ -438,7 +438,7 @@ The macOS work has its own plan and runbook; they replace the task list that was
   - `createProtectedKey(id, { reason, window })`
   - `unlockProtectedKey(id, { reason, window }) → { ok: true, key: Uint8Array(32) } | { ok: false, code, error }`
   - `deleteProtectedKey(id)`
-- [ ] (built, device test pending) Windows: `KeyCredentialManager` create/open, sign a stored challenge, derive a key from the signature with HKDF-SHA256. **Check whether the signing prompt can be owned by a window** (Bitwarden's focus problems came from this API); if not, focus assist becomes essential here.
+- [x] Windows: `KeyCredentialManager` create/open, sign a fixed challenge, derive a key from the signature with HKDF-SHA256 (device checks KB1 to KB3, 2026-12-11; KB4 to KB6 open). The signing prompt cannot be owned by a window: the app's window is brought forward first (Q9).
 - [ ] macOS: Keychain item protected by an access control requiring current biometrics (`biometryCurrentSet`), so enrolling a new finger invalidates it (document this behaviour).
 - [ ] (entry point built, not released) Ship as experimental (`native-biometrics/experimental`) first; independent security review before marking stable.
 

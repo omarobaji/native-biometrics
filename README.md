@@ -115,7 +115,7 @@ Client config (`createBiometrics`):
 
 | Option | Default | Meaning |
 |---|---|---|
-| `isolation` | `"none"` | `"none"`, `"worker"` (native code in a `worker_thread`: a load that hangs can't stall your main thread) or `"process"` (a helper process: a native crash ends only the helper). See [ARCHITECTURE.md](ARCHITECTURE.md#7-isolation-modes). |
+| `isolation` | `"none"` | `"none"`, `"worker"` (native code in a `worker_thread`: a load that hangs can't stall your main thread) or `"process"` (a helper process: a native crash ends only the helper). See [ARCHITECTURE.md](ARCHITECTURE.md#7-isolation-modes). Does not apply to `native-biometrics/experimental`: protected keys always run in your app's process, so that the key never crosses a pipe. |
 | `logger` | none | `{ debug, info, warn, error }`. Receives structured events. |
 | `helperStartupTimeoutMs` | `5000` | Isolation `"process"` and `"worker"`: how long the helper may take to start (including loading the binary). |
 | `defaults` | none | Any `verify` option except `window` and `signal`, applied to every call of this client. |

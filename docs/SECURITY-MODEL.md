@@ -102,6 +102,7 @@ independently reviewed**; the table below is the design's intent, not a tested c
 | Someone copies the app's files to another PC | No | **Yes**, when the PC has a TPM: the private key stays in it. Without one, Windows keeps it in software |
 | Malware running as the user, while the vault is locked | No | **Partly**: it cannot take the key silently, but it can show its own Windows Hello prompt and hope the user approves it |
 | Malware running as the user, after an unlock | No | **No**: it can read the key or the data from the app's memory |
+| Someone read the key once (malware after an unlock, a fake prompt the user approved) | No | **No, until the app rotates**: the key is the same on every unlock and works for good. With a copy of the app's files it decrypts them, also later and on another PC. See "After a suspected compromise" below |
 | Malware deletes the key | n/a | **No**: deleting needs no prompt. The recovery path is what saves the data |
 | Someone who knows the Windows Hello PIN | No | **No**: the PIN is always accepted |
 
@@ -109,11 +110,27 @@ independently reviewed**; the table below is the design's intent, not a tested c
 PC. An app must keep a second way in; see
 [examples/key-bound-vault](../examples/key-bound-vault/).
 
-How the key is handled: the signature it comes from never leaves the native code
-and is wiped there; a key that arrives after a timeout or abort is wiped, not
-returned; keys and `reason` texts are never logged. The app must wipe its own copy
-(`key.fill(0)`). Wiping is best effort: a garbage collector, a swap file or a crash
-dump can still hold a copy.
+How the key is handled: the signature it comes from is never passed to
+JavaScript, and the package wipes its copies of it, including Windows' result
+buffer (Windows' own Hello service, which makes the signature, is outside the
+package's reach). The key goes from the native code into one JavaScript buffer,
+which the package wipes once the app has its own copy. A key that arrives after a
+timeout or abort is wiped, not returned, and a key created as the app gave up is
+deleted. Keys and `reason` texts are never logged. The app must wipe its own copy
+(`key.fill(0)`). Wiping is best effort: a Rust move, a garbage collector, a swap
+file or a crash dump can still hold a copy.
+
+Only one Windows Hello dialog is open at a time, across `verify()` and protected
+keys and across clients: the second call answers `prompt_still_open` instead of
+stacking a second dialog (decision 0018).
+
+**After a suspected compromise** (malware on the PC, a prompt approved by
+mistake): a released key never expires, so replace it, and replace the **data
+key** too. Whoever read the protected key may also have read the data key from
+memory, or can unwrap it from a copy of the files. Decrypt with the recovery
+path, encrypt again with a new data key, then `delete()` and `create()` the
+protected key and wrap the new data key. `rotateKeys` in
+[examples/key-bound-vault](../examples/key-bound-vault/) does this.
 
 ## Guidance for app authors
 

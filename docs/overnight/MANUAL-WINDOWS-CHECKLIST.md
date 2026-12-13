@@ -61,3 +61,4 @@ the key, only a fingerprint of it.
 - [ ] **KB4** `--keep`, then remove and set up the Hello PIN again (**this destroys other Hello credentials too, such as passkeys; use a test account**), `--unlock`: expect `key_not_found`.
 - [ ] **KB5** Over Remote Desktop, and on a PC without a TPM: note each answer.
 - [ ] **KB6** An unpackaged and an MSIX build of one app: can one unlock a key made by the other?
+- [ ] **KB7** `--race`: `verify()` and two `unlock()` calls (two clients) start at once. Exactly **one** dialog opens; after you answer it, the script reports two `prompt_still_open`.
