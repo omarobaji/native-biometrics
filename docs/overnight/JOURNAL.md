@@ -45,3 +45,7 @@ Last idle run: run 50 (2026-12-12), same blockers, no commit needed.
 ### 2026-12-13 · run 53
 - Done: GR4a `core-publish-dry-run` CI job (`c4492c1`), CI green (22 checks). `publish = false` kept in the repo.
 - Needs owner: GR4b (Tauri findings) left; crates.io name and docs.rs unchecked.
+
+### 2026-12-13 · run 54
+- Done: GR4b(b) findings as proposed decision 0001 (docs only; official Tauri biometric plugin lists Android/iOS/macOS, not Windows). No code changed.
+- Needs owner: accept/reject 0001; no plugin scaffolded.
