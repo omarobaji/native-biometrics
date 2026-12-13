@@ -189,5 +189,5 @@ Tests: L1, L3, L4, L5 are covered by `packages/native-biometrics/test/loader/loa
 | Detailed availability | v1 | v1 | later |
 | Lockout detected | v1 | v1 | later |
 | Device password fallback | PIN, part of Hello | Mac password option | System password |
-| Secret tied to biometric | v1.x · TPM-backed key | v1.x · Keychain | later |
+| Secret tied to the prompt | experimental · Windows Hello key | later · Keychain | later |
 | CPU builds | x64, arm64 | x64, arm64 | x64 |

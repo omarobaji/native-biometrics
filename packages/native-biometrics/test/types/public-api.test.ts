@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import * as electron from "../../src/electron/index.js";
 import * as preload from "../../src/electron/preload.js";
+import * as experimental from "../../src/experimental.js";
 import * as main from "../../src/index.js";
 import * as testing from "../../src/testing.js";
 
@@ -33,5 +34,9 @@ describe("public runtime exports", () => {
 
   it("native-biometrics/testing", () => {
     expect(Object.keys(testing).sort()).toEqual(["createMockBiometrics"]);
+  });
+
+  it("native-biometrics/experimental", () => {
+    expect(Object.keys(experimental)).toEqual(["createProtectedKeys"]);
   });
 });

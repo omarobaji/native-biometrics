@@ -36,10 +36,15 @@ export const EXPECTED_FILES = [
   "LICENSE",
   "bin/native-biometrics.cjs",
   "bin/electron-demo.cjs",
-  ...["cli", "helper", "index", "testing", "electron/index", "electron/preload"].flatMap((n) => [
-    ...withFormats(`dist/${n}`, formats),
-    ...dts.map((e) => `dist/${n}.${e}`),
-  ]),
+  ...[
+    "cli",
+    "experimental",
+    "helper",
+    "index",
+    "testing",
+    "electron/index",
+    "electron/preload",
+  ].flatMap((n) => [...withFormats(`dist/${n}`, formats), ...dts.map((e) => `dist/${n}.${e}`)]),
   "dist/client-HASH.d.mts",
   "dist/client-HASH.d.cts",
   ...withFormats("dist/client-HASH", formats),
@@ -47,6 +52,7 @@ export const EXPECTED_FILES = [
   ...withFormats("dist/protocol-HASH", formats),
   ...withFormats("dist/self-check-HASH", formats),
   ...withFormats("dist/validate-HASH", formats),
+  ...withFormats("dist/validate-HASH", dts),
 ].sort();
 
 /** @param {string} p */

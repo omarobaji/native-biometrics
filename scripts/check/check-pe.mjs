@@ -30,6 +30,9 @@ export const ALLOWED_DLLS = new Set([
   // Windows install; the CRT rules below still apply.
   "wintrust.dll",
   "crypt32.dll",
+  // Key-bound mode: HKDF and the signature check (BCryptHash, BCryptVerifySignature).
+  // Part of every Windows install, like bcryptprimitives.dll.
+  "bcrypt.dll",
 ]);
 
 /** C runtime families that mean `+crt-static` is missing (decision 0004). */

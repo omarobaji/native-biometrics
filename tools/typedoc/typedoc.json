@@ -5,7 +5,8 @@
     "../../packages/native-biometrics/src/index.ts",
     "../../packages/native-biometrics/src/electron/index.ts",
     "../../packages/native-biometrics/src/electron/preload.ts",
-    "../../packages/native-biometrics/src/testing.ts"
+    "../../packages/native-biometrics/src/testing.ts",
+    "../../packages/native-biometrics/src/experimental.ts"
   ],
   "tsconfig": "../../packages/native-biometrics/tsconfig.json",
   "out": "../../docs/api",

@@ -80,6 +80,16 @@
         "default": "./dist/testing.cjs"
       }
     },
+    "./experimental": {
+      "import": {
+        "types": "./dist/experimental.d.mts",
+        "default": "./dist/experimental.mjs"
+      },
+      "require": {
+        "types": "./dist/experimental.d.cts",
+        "default": "./dist/experimental.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
   "scripts": {

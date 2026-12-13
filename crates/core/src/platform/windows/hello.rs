@@ -45,9 +45,11 @@ use crate::types::{
 
 type VerifyOperation = IAsyncOperation<UserConsentVerificationResult>;
 
-/// Verifications started with Windows that Windows has not completed yet.
-/// The caller can already have its answer (timeout, abort): Windows ignores
-/// `Cancel()` and keeps the dialog open until the user closes it (decision 0018).
+/// Windows Hello dialogs of this process that Windows has not closed yet:
+/// verifications and protected-key prompts. 0 or 1, taken only through
+/// [`reserve_prompt`]. The caller can already have its answer (timeout, abort):
+/// Windows ignores `Cancel()` and keeps the dialog open until the user closes
+/// it (decision 0018).
 static OS_PROMPTS_OPEN: AtomicUsize = AtomicUsize::new(0);
 
 /// The Windows Hello authenticator. Cheap to create; the WinRT thread starts on first use.
@@ -187,9 +189,11 @@ fn run_verify_job(job: VerifyJob) {
     if canceled.load(Ordering::SeqCst) {
         return;
     }
+    // Reserved before the dialog starts, in one atomic step, so that a
+    // protected-key prompt on another thread cannot open a second dialog.
     // No dialog is shown, so "behind" does not apply: the open old dialog is
     // usually what holds the foreground (device check M17, 2026-12-07).
-    if earlier_dialog_open(owner) {
+    let Some(reservation) = reserve_prompt(owner) else {
         completion.complete(Ok(Verification {
             outcome: Outcome::PromptStillOpen,
             owned: owner.is_some(),
@@ -198,7 +202,7 @@ fn run_verify_job(job: VerifyJob) {
             details: OutcomeDetails::default(),
         }));
         return;
-    }
+    };
     // Windows does not let a background app take the foreground; the owned
     // dialog then opens behind the active window (DEVICE-TESTING E3).
     let owner_in_background = owner.is_some_and(|raw| !is_foreground(raw));
@@ -212,11 +216,13 @@ fn run_verify_job(job: VerifyJob) {
     let (op, owned) = match start_verification(owner, &message) {
         Ok(started) => started,
         Err(e) => {
+            // No dialog: `reservation` is released when dropped here.
             completion.complete(Err(os_error(e)));
             return;
         }
     };
-    OS_PROMPTS_OPEN.fetch_add(1, Ordering::SeqCst);
+    // From here the completion handler below counts the dialog as closed.
+    reservation.hand_to_windows();
     *running.lock().unwrap_or_else(PoisonError::into_inner) = Some(op.clone());
     // cancel() may have run between the check above and storing `op`.
     if canceled.load(Ordering::SeqCst) {
@@ -285,20 +291,62 @@ fn start_verification(
     UserConsentVerifier::RequestVerificationAsync(&message).map(|op| (op, false))
 }
 
-/// A Windows Hello dialog from an earlier verification is still on screen
-/// (decision 0018). Must run on the WinRT thread, before starting a prompt.
-fn earlier_dialog_open(owner: Option<isize>) -> bool {
-    OS_PROMPTS_OPEN.load(Ordering::SeqCst) > 0 || owner.is_some_and(owner_has_hello_dialog)
+/// Reserves the one Windows Hello dialog this process may show (decision 0018).
+///
+/// `None` if a dialog is already open: one of ours that Windows has not closed
+/// yet, or, when `owner` is given, a Hello dialog found on that window. The
+/// check and the reservation are one atomic step, so `verify()` on the WinRT
+/// thread and protected-key prompts on their own threads can never both pass.
+/// Call it on the thread that starts the prompt, just before starting it.
+pub(super) fn reserve_prompt(owner: Option<isize>) -> Option<PromptOpen> {
+    if !try_reserve(&OS_PROMPTS_OPEN) {
+        return None;
+    }
+    let reservation = PromptOpen(());
+    // A dialog left by an earlier process (decision 0018); dropping releases.
+    if owner.is_some_and(owner_has_hello_dialog) {
+        return None;
+    }
+    Some(reservation)
+}
+
+/// Counts a Windows Hello dialog as open until dropped.
+#[must_use = "dropping the reservation releases it at once"]
+pub(super) struct PromptOpen(());
+
+impl PromptOpen {
+    /// The dialog started and Windows' completion handler now owns the count:
+    /// it calls `os_prompt_closed` once Windows closes the dialog.
+    fn hand_to_windows(self) {
+        std::mem::forget(self);
+    }
+}
+
+impl Drop for PromptOpen {
+    fn drop(&mut self) {
+        os_prompt_closed();
+    }
+}
+
+/// Takes the only slot of `counter` if it is free.
+fn try_reserve(counter: &AtomicUsize) -> bool {
+    counter
+        .compare_exchange(0, 1, Ordering::SeqCst, Ordering::SeqCst)
+        .is_ok()
 }
 
 /// Windows completed (or will never complete) one verification.
 fn os_prompt_closed() {
-    // Saturating: a stray extra call must not wrap the count. A plain
-    // compare-exchange loop (`fetch_update` is deprecated from Rust 1.100 and
-    // its replacement `try_update` is newer than our minimum Rust, 1.88).
-    let mut current = OS_PROMPTS_OPEN.load(Ordering::SeqCst);
+    release(&OS_PROMPTS_OPEN);
+}
+
+/// Saturating: a stray extra call must not wrap the count. A plain
+/// compare-exchange loop (`fetch_update` is deprecated from Rust 1.100 and
+/// its replacement `try_update` is newer than our minimum Rust, 1.88).
+fn release(counter: &AtomicUsize) {
+    let mut current = counter.load(Ordering::SeqCst);
     while current > 0 {
-        match OS_PROMPTS_OPEN.compare_exchange_weak(
+        match counter.compare_exchange_weak(
             current,
             current - 1,
             Ordering::SeqCst,
@@ -413,6 +461,41 @@ mod tests {
         });
         or_job_failed(&completion, || panic!("a bug in one prompt"));
         assert!(matches!(rx.try_recv(), Ok(Err(CoreError::Internal(_)))));
+    }
+
+    #[test]
+    fn only_one_prompt_can_be_reserved_at_a_time() {
+        // A counter of its own: the process-wide one is shared with other tests.
+        let counter = AtomicUsize::new(0);
+        assert!(try_reserve(&counter));
+        assert!(!try_reserve(&counter), "a second dialog would stack");
+        release(&counter);
+        assert!(
+            try_reserve(&counter),
+            "free again once the first one closed"
+        );
+        release(&counter);
+        release(&counter);
+        assert_eq!(counter.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn racing_threads_reserve_one_prompt_only() {
+        let counter = Arc::new(AtomicUsize::new(0));
+        let start = Arc::new(std::sync::Barrier::new(8));
+        let winners: usize = (0..8)
+            .map(|_| {
+                let (counter, start) = (Arc::clone(&counter), Arc::clone(&start));
+                std::thread::spawn(move || {
+                    start.wait();
+                    usize::from(try_reserve(&counter))
+                })
+            })
+            .collect::<Vec<_>>()
+            .into_iter()
+            .map(|thread| thread.join().unwrap())
+            .sum();
+        assert_eq!(winners, 1);
     }
 
     #[test]

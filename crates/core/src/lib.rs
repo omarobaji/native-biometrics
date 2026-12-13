@@ -13,18 +13,23 @@ mod completion;
 #[cfg(any(test, feature = "mock"))]
 mod mock;
 mod platform;
+mod protected_key;
 mod types;
 
 use std::sync::Arc;
 
 pub use authenticator::{Authenticator, AvailabilityCallback, PendingVerification, VerifyCallback};
 #[cfg(any(test, feature = "mock"))]
-pub use mock::{MockAuthenticator, MockScript};
+pub use mock::{MockAuthenticator, MockKeyStore, MockScript};
 #[cfg(target_os = "macos")]
 pub use platform::MacAuthenticator;
 pub use platform::UnsupportedAuthenticator;
 #[cfg(windows)]
 pub use platform::WindowsAuthenticator;
+pub use protected_key::{
+    KeyAnswer, KeyCallback, KeyName, KeyOperation, KeyRefusal, KeyRequest, KeySecret, KeyStore,
+    MAX_KEY_NAME_PART,
+};
 pub use types::{
     Availability, AvailabilityReport, BiometryKind, CoreError, HiddenWindowPolicy, OsError,
     Outcome, OutcomeDetails, Policy, SubReason, Verification, VerifyRequest, WindowHandle,
@@ -94,6 +99,12 @@ pub fn binary_signature() -> BinarySignature {
 #[must_use]
 pub fn system_authenticator() -> Arc<dyn Authenticator> {
     platform::system_authenticator()
+}
+
+/// The store of protected keys for this OS (experimental; Windows only).
+#[must_use]
+pub fn system_key_store() -> Arc<dyn KeyStore> {
+    platform::system_key_store()
 }
 
 #[cfg(test)]

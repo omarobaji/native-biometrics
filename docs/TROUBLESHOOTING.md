@@ -146,6 +146,18 @@ ignored, it never unlocks anything.
 - **Unconfirmed:** focus behaviour for a minimized window on other Windows
   builds (checklist M10 was run on one build only).
 
+### `key_not_found`
+Only from protected keys (`native-biometrics/experimental`).
+- **Usual cause:** first run, or the user reset their Windows Hello PIN, the TPM
+  was cleared, or the app moved to another PC. Those lose the key for good.
+- **Check:** the `namespace` and `id` are exactly the ones used to create it.
+- **Fix:** open the data through the app's recovery path, then `create()` again.
+
+### `key_already_exists`
+Only from protected keys (`native-biometrics/experimental`).
+- **Usual cause:** setup ran twice. Call `exists(id)` first, or go on to `unlock(id)`.
+- **Never** delete the old key to "fix" this while data still depends on it.
+
 ### `native_load_failed`
 Read `error.details.loadReason` first.
 
