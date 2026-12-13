@@ -1,8 +1,12 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "rootDir": ".",
-    "noEmit": true
+    "noEmit": true,
+    // `npm run typecheck` runs before any build in CI: resolve the main package from its source.
+    "paths": {
+      "native-biometrics": ["../native-biometrics/src/index.ts"],
+      "native-biometrics/testing": ["../native-biometrics/src/testing.ts"]
+    }
   },
   "include": ["src", "test", "tsdown.config.ts", "vitest.config.ts"]
 }
