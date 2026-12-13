@@ -16,6 +16,7 @@ describe("public runtime exports", () => {
         "RESULT_CODES",
         "biometrics",
         "createBiometrics",
+        "createUnlockSession",
         "selfCheck",
       ].sort(),
     );
@@ -23,7 +24,7 @@ describe("public runtime exports", () => {
 
   it("native-biometrics/electron", () => {
     expect(Object.keys(electron).sort()).toEqual(
-      ["isWindowReadyForPrompt", "registerBiometricsIpc"].sort(),
+      ["electronPowerEvents", "isWindowReadyForPrompt", "registerBiometricsIpc"].sort(),
     );
   });
 
@@ -32,6 +33,6 @@ describe("public runtime exports", () => {
   });
 
   it("native-biometrics/testing", () => {
-    expect(Object.keys(testing).sort()).toEqual(["createMockBiometrics"]);
+    expect(Object.keys(testing).sort()).toEqual(["createMockBiometrics", "createMockPowerEvents"]);
   });
 });

@@ -46,6 +46,14 @@ export type {
 export { MAX_REASON_LENGTH } from "./options/validate.js";
 export type { SelfCheckReport } from "./self-check.js";
 export { selfCheck } from "./self-check.js";
+export type {
+  LockReason,
+  PowerEvents,
+  UnlockSession,
+  UnlockSessionOptions,
+  Unsubscribe,
+} from "./session.js";
+export { createUnlockSession } from "./session.js";
 
 /** Package name, used in every log line and error message prefix. */
 export const PACKAGE_NAME = "native-biometrics" as const;

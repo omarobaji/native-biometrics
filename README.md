@@ -85,6 +85,7 @@ More in [`examples/`](examples/).
 | `biometrics.verify(options)` | `{ ok: true }` or `{ ok: false, code, error }` | Only for invalid arguments (`invalid_argument`) |
 | `createBiometrics(config)` | A client with its own isolation mode, logger and option layers ([Configuration](#configuration-one-policy-per-app)) | Only for invalid config |
 | `client.options` | The resolved configuration for this platform, frozen; text the user sees shows only as `"<set>"` | — |
+| `createUnlockSession({ client, graceMs, relockOnLock?, relockOnSuspend?, relockOnIdleMs?, powerEvents?, verifyOptions? })` | **Experimental.** A session with `unlock()`, `isUnlocked()`, `lock()`, `onLock(cb)`, `dispose()` ([Unlock sessions](#unlock-sessions-experimental)) | Only for invalid options |
 | `client.shutdown()` | Stops the helper (isolation `"process"` or `"worker"`), e.g. before an auto-update | Never |
 | `client.reload()` | Retries loading the native binary after a `native_load_failed` | Never |
 | `selfCheck({ client? })` | Diagnostic report: platform, arch, binary path, load result, availability, isolation, resolved options | Never |
@@ -154,6 +155,32 @@ console.log(vaultBiometrics.options); // { reason: "<set>", allowDevicePassword:
 ```
 
 There is no `package.json` field or environment variable for these options: bundled apps lose `package.json` lookups, several clients may need different policies, and a variable on a user's machine could weaken the check. The default `biometrics` client keeps the built-in defaults; create your own client to set a policy.
+
+### Unlock sessions (experimental)
+
+Prompting on every click is tiring. A session prompts while locked, stays unlocked for a grace period, and locks again on a lock screen, suspend or idle signal. **Experimental:** the shape may change in a minor release.
+
+```ts
+import { biometrics, createUnlockSession } from "native-biometrics";
+import { electronPowerEvents } from "native-biometrics/electron";
+
+const session = createUnlockSession({
+  client: biometrics,
+  graceMs: 120_000, // stay unlocked for two minutes
+  relockOnIdleMs: 300_000, // optional: lock after five idle minutes
+  powerEvents: electronPowerEvents(), // call after the app is ready
+  verifyOptions: { reason: "Open your vault" },
+});
+
+session.onLock((why) => console.log("locked:", why)); // "grace_expired" | "lock_screen" | "suspend" | "idle" | "manual"
+const result = await session.unlock(); // prompts only while locked; concurrent calls share one prompt
+if (result.ok) console.log("show the secrets");
+```
+
+- `unlock()` returns the same `VerifyResult` as `verify()`; a failed prompt leaves the session locked. `isUnlocked()`, `lock()`, `onLock(cb)` and `dispose()` complete it.
+- A lock, suspend or idle signal cancels an open prompt, and a success that arrives after it is reported as `aborted`: nothing is kept across a lock event.
+- Signals come from `powerEvents`. `electronPowerEvents()` (from `native-biometrics/electron`) is built on Electron's `powerMonitor`; plain Node must pass its own, or only `graceMs` and `lock()` re-lock. Test with `createMockPowerEvents()` from `native-biometrics/testing`.
+- Like the rest of the package this is a consent check, not a key ([What it protects](#what-it-protects-and-what-it-doesnt)): a session only remembers that the check passed.
 
 ### Logging
 

@@ -23,6 +23,7 @@ import { BiometricError } from "../errors.js";
 import { invalidArgument } from "../make-error.js";
 import type { VerifyOptions } from "../options/validate.js";
 import { reasonTooLongMessage } from "../options/validate.js";
+import type { PowerEvents } from "../session.js";
 import { CHANNEL_PREFIX, type RendererAvailability, type RendererVerifyResult } from "./shared.js";
 
 export type { RendererAvailability, RendererVerifyResult } from "./shared.js";
@@ -324,6 +325,50 @@ export function registerBiometricsIpc(options: RegisterBiometricsIpcOptions): ()
     app.removeListener("will-quit", shutdownClient);
     powerMonitor.removeListener("suspend", abortAll);
     powerMonitor.removeListener("lock-screen", abortAll);
+  };
+}
+
+/** The part of Electron's `powerMonitor` that {@link electronPowerEvents} uses. */
+export interface PowerMonitorLike {
+  on(event: "suspend" | "lock-screen", listener: () => void): void;
+  removeListener(event: "suspend" | "lock-screen", listener: () => void): void;
+  /** Seconds since the last user input (Electron's `powerMonitor.getSystemIdleTime()`). */
+  getSystemIdleTime(): number;
+}
+
+/**
+ * Re-lock signals for `createUnlockSession()` from Electron's `powerMonitor`
+ * (experimental, GR3): `lock-screen`, `suspend`, and idle time by polling
+ * `getSystemIdleTime()`. Call it in the main process after the app is ready.
+ * Pass `{ powerMonitor }` in tests.
+ */
+export function electronPowerEvents(
+  options: { powerMonitor?: PowerMonitorLike; pollMs?: number } = {},
+): PowerEvents {
+  const monitor =
+    options.powerMonitor ??
+    (createRequire(import.meta.url)("electron") as { powerMonitor: PowerMonitorLike }).powerMonitor;
+  const subscribe =
+    (event: "suspend" | "lock-screen") =>
+    (callback: () => void): (() => void) => {
+      monitor.on(event, callback);
+      return () => monitor.removeListener(event, callback);
+    };
+  return {
+    onLock: subscribe("lock-screen"),
+    onSuspend: subscribe("suspend"),
+    onIdle(idleMs, callback) {
+      // Fires once per idle stretch: it re-arms when the user is active again.
+      let fired = false;
+      const poll = options.pollMs ?? Math.min(5000, Math.max(250, Math.floor(idleMs / 4)));
+      const timer = setInterval(() => {
+        const idle = monitor.getSystemIdleTime() * 1000 >= idleMs;
+        if (idle && !fired) callback();
+        fired = idle;
+      }, poll);
+      timer.unref();
+      return () => clearInterval(timer);
+    },
   };
 }
 

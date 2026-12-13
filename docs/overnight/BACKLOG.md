@@ -18,7 +18,7 @@ Full text before the 2026-12-12 cleanup: `git show 133512c:docs/overnight/BACKLO
 
 ### Ready to start (owner decisions given 2026-12-12)
 
-- [ ] GR3 · `createUnlockSession({ graceMs, relockOnLock, relockOnSuspend, relockOnIdleMs, powerEvents })` in the TypeScript layer. **Owner decision: go, with an injectable event source** (`powerEvents` = `{ onLock(cb), onSuspend(cb), onIdle(ms, cb) }` returning unsubscribers): the Electron entry point supplies a default built on `powerMonitor`, plain Node must pass its own or gets no auto-relock, and the mock supplies a scripted one for tests. `verify()` only when locked; `isUnlocked()`, `lock()`, `onLock`; never caches a result across a lock event. Feature file and new scenario IDs first (design/SCENARIOS.md, PLAN §21, the canvas, snapshots in sync); README section; example updated; mark the API `experimental` in the docs. · Check: mock-driven tests for grace expiry, lock/suspend/idle re-lock, concurrent `unlock()` sharing one prompt, a failed verify leaving the session locked; `check:package`, typedoc, README snippets and `check:scenarios` pass; example builds.
+Nothing queued.
 
 ### Waiting on the owner (do not start)
 
@@ -44,7 +44,7 @@ Supply chain: SC1 pin actions to SHAs (0ad09d3) · SC2 workflow permissions + `c
 
 Rust core: RC1 SAFETY comments + lint (5fd04e3) · RC2 and RC2b closed by owner 2026-12-12: no named HRESULT codes (B-6); `interop_unavailable` lives in `hresult.rs` · RC3 proptest of the completion primitive (b8e5cce) · RC4 shutdown/leak tests (85d7b9a) · RC5 panic boundary through napi (5fc5eaa) · RC6 `cargo doc -D warnings` + `missing_docs` (f613b96) · RC7 MSRV 1.88 job (8951fc5) · RC8 cargo-machete (8951fc5) · RC9 cancel/timeout semantics tests (fad50f0) · PL1 Miri job, non-blocking (23130a7)
 
-TypeScript: TS1 coverage gate 90/85 (5fc5eaa) · TS2 error-contract drift test (962c896) · TS2b why/fix equal to ERRORS.md (1eb912e) · TS3 import-never-throws matrix (97450a6) · TS4 public API type tests (5ea42da) · TS5 process-isolation robustness (eb41c3f) · TS6 logger privacy test (9283862) · TS7 validation fuzz (c5ba782) · TS8 package shape gate (39f70e6) · TS9 logging test username fix (073104c)
+TypeScript: TS1 coverage gate 90/85 (5fc5eaa) · TS2 error-contract drift test (962c896) · TS2b why/fix equal to ERRORS.md (1eb912e) · TS3 import-never-throws matrix (97450a6) · TS4 public API type tests (5ea42da) · TS5 process-isolation robustness (eb41c3f) · TS6 logger privacy test (9283862) · TS7 validation fuzz (c5ba782) · TS8 package shape gate (39f70e6) · TS9 logging test username fix (073104c) · GR3 `createUnlockSession` experimental, injectable `powerEvents` (SHA)
 
 Packaging and release: PL4 Scorecard workflow, SARIF only (5f299d1) · PK1 README + LICENSE in tarball (930bd77) · PK2 bindings injected at publish time (owner) · PK3 `prepublishOnly` guard (be6d05d) · RE1 DLL allow-list + size scripts (75d568b) · RE2 `verify-package` unit tests (6312485) · RE3 version-sync check (4a8b1e2) · RE5 SBOMs in dry run (1c8929f) · RE6 changesets documented (c1ef5cf) · RE7 RELEASING.md (owner) · PL3 reproducible-build check (95c699a) · PL6 benchmarks + PERFORMANCE.md (864e4f0)
 
@@ -71,4 +71,5 @@ Owner: OW1 ruleset `main-protection` · OW2 private vulnerability reporting + se
 - PV2: `check-pe.mjs` allow-list gained `wintrust.dll` and `crypt32.dll`; the size and DLL gates in `binaries.yml` did not run on that PR, check them on the next release build.
 - RE5: the SBOM artifact contents were not opened.
 - PV1: attests all four `.node` files (win x3 + macOS) and every tarball, not only the three/four named in the task; the first real run is the first proof the attest job works (dry runs skip it).
+- GR3: `electronPowerEvents()` idle uses `powerMonitor.getSystemIdleTime()` polling and `lock-screen`/`suspend`; real Electron behaviour needs a device (checklist M19). The `check-package` expected chunk `client-HASH.d.*` became `session-HASH.d.*` (declaration chunk rename only).
 - PL4: the first real Scorecard run is after merge to main; the findings table in docs/PACKAGING.md is a guess until then.

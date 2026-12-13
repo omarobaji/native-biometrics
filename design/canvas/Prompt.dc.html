@@ -15,7 +15,7 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;color:#15171C}
 a{color:#2557D6}a:hover{color:#1A3F9E}
 </style>
 </helmet>
-<div style="width: 1280px; height: 1800px; box-sizing: border-box; padding: 56px 64px; background: #F6F5F1; display: flex; flex-direction: column; gap: 28px">
+<div style="width: 1280px; height: 2400px; box-sizing: border-box; padding: 56px 64px; background: #F6F5F1; display: flex; flex-direction: column; gap: 28px">
   <div style="display: flex; flex-direction: column; gap: 10px">
     <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: #5A5F6B">UI and window behaviour</div>
     <h1 style="margin: 0; font-size: 36px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em">Where the prompt appears, and what the user sees around it</h1>
@@ -54,7 +54,7 @@ a{color:#2557D6}a:hover{color:#1A3F9E}
   <div style="display: flex; flex-direction: column; gap: 12px">
     <div style="font-size: 15px; font-weight: 700">Window and session scenarios</div>
     <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px">
-      <sc-for list="{{cards}}" as="c" hint-placeholder-count="12">
+      <sc-for list="{{cards}}" as="c" hint-placeholder-count="20">
         <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
           <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px">
             <span style="font-size: 15.5px; font-weight: 700; line-height: 1.3">{{c.title}}</span>
@@ -69,7 +69,7 @@ a{color:#2557D6}a:hover{color:#1A3F9E}
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1800}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2400}}'>
 class Component extends DCLogic {
   renderVals() {
     const chip = 'flex: 0 0 auto; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; ';
@@ -92,7 +92,15 @@ class Component extends DCLogic {
         c('p', 'Sleep, resume and screen lock', 'Laptop lid closed with a prompt open; reopened an hour later.', 'Cancels open prompts on suspend or lock; emits an event.', 'Re-check availability on resume before prompting.'),
         c('o', 'Remote Desktop and virtual desktops', 'Support staff connect to a customer machine over RDP.', 'Availability reports it as not usable, with the reason.', 'Hide the option in remote sessions.'),
         c('a', 'Message text and translation', 'App ships in Arabic, French and English.', 'Accepts the reason string as given, warns if it is too long.', 'Pass a short, translated reason. Never put secrets in it.'),
-        c('p', 'Prompt requested from the renderer', 'React screen in the renderer needs to confirm a payment.', 'Ready-made IPC handler that only accepts trusted windows.', 'Expose one function through the preload script.')
+        c('p', 'Prompt requested from the renderer', 'React screen in the renderer needs to confirm a payment.', 'Ready-made IPC handler that only accepts trusted windows.', 'Expose one function through the preload script.'),
+        c('p', 'Unlock session: stay unlocked for a moment (experimental)', 'User opens three protected screens in a minute.', 'session.unlock() prompts only while locked and answers from the session until graceMs ends.', 'Create one session per app; call unlock() before each protected action.'),
+        c('p', 'Session grace period', 'The grace time runs out, or the clock jumps after sleep.', 'Locks at graceMs; the clock is checked too, so a lagging timer cannot extend it.', 'Choose a short graceMs.'),
+        c('a', 'Re-lock on screen lock, suspend and idle', 'User locks the PC or leaves for lunch.', 'Re-locks on signals from the event source you pass; the Electron entry point has one built on powerMonitor.', 'Plain Node: pass your own powerEvents, or only the grace period applies.'),
+        c('p', 'Two callers unlock at once', 'Two screens call unlock() together.', 'They share one prompt and one result.', 'Nothing.'),
+        c('p', 'Failed prompt', 'User cancels or the OS refuses.', 'The session stays locked; the normal result code comes back.', 'Show the fallback as usual.'),
+        c('p', 'Lock during a prompt', 'The screen locks while the dialog is open.', 'Cancels the prompt and stays locked; a late success is never kept.', 'Nothing.'),
+        c('p', 'lock(), onLock and dispose', 'App wants to lock on logout or quit.', 'lock() is idempotent; onLock reports why; dispose() stops listening.', 'Hide protected content in the onLock callback.'),
+        c('p', 'Invalid session arguments', 'graceMs is 0, a string or missing.', 'Throws invalid_argument when the session is created.', 'Fix the call.')
       ]
     };
   }

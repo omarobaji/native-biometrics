@@ -16,7 +16,7 @@ a{color:#2557D6}a:hover{color:#1A3F9E}
 <body>
 
 
-<div style="width: 1280px; height: 1800px; box-sizing: border-box; padding: 56px 64px; background: #F6F5F1; display: flex; flex-direction: column; gap: 28px">
+<div style="width: 1280px; height: 2400px; box-sizing: border-box; padding: 56px 64px; background: #F6F5F1; display: flex; flex-direction: column; gap: 28px">
   <div style="display: flex; flex-direction: column; gap: 10px">
     <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: #5A5F6B">UI and window behaviour</div>
     <h1 style="margin: 0; font-size: 36px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em">Where the prompt appears, and what the user sees around it</h1>
@@ -174,6 +174,86 @@ a{color:#2557D6}a:hover{color:#1A3F9E}
           <div style="font-size: 13px; line-height: 1.45; color: #3F434C">React screen in the renderer needs to confirm a payment.</div>
           <div style="font-size: 13px; line-height: 1.45"><span style="font-weight: 600; color: #1E46B4">Package: </span>Ready-made IPC handler that only accepts trusted windows.</div>
           <div style="font-size: 13px; line-height: 1.45"><span style="font-weight: 600; color: #9A4108">App: </span>Expose one function through the preload script.</div>
+        </div>
+      
+        <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px">
+            <span style="font-size: 15.5px; font-weight: 700; line-height: 1.3">Unlock session: stay unlocked for a moment (experimental)</span>
+            <span style="flex: 0 0 auto; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; background: #E3EAFB; color: #1E46B4">Package</span>
+          </div>
+          <div style="font-size: 13px; line-height: 1.45; color: #3F434C">User opens three protected screens in a minute.</div>
+          <div style="font-size: 13px; line-height: 1.45"><span style="font-weight: 600; color: #1E46B4">Package: </span>session.unlock() prompts only while locked and answers from the session until graceMs ends.</div>
+          <div style="font-size: 13px; line-height: 1.45"><span style="font-weight: 600; color: #9A4108">App: </span>Create one session per app; call unlock() before each protected action.</div>
+        </div>
+      
+        <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px">
+            <span style="font-size: 15.5px; font-weight: 700; line-height: 1.3">Session grace period</span>
+            <span style="flex: 0 0 auto; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; background: #E3EAFB; color: #1E46B4">Package</span>
+          </div>
+          <div style="font-size: 13px; line-height: 1.45; color: #3F434C">The grace time runs out, or the clock jumps after sleep.</div>
+          <div style="font-size: 13px; line-height: 1.45"><span style="font-weight: 600; color: #1E46B4">Package: </span>Locks at graceMs; the clock is checked too, so a lagging timer cannot extend it.</div>
+          <div style="font-size: 13px; line-height: 1.45"><span style="font-weight: 600; color: #9A4108">App: </span>Choose a short graceMs.</div>
+        </div>
+      
+        <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px">
+            <span style="font-size: 15.5px; font-weight: 700; line-height: 1.3">Re-lock on screen lock, suspend and idle</span>
+            <span style="flex: 0 0 auto; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; background: #FBEBDD; color: #9A4108">App decides</span>
+          </div>
+          <div style="font-size: 13px; line-height: 1.45; color: #3F434C">User locks the PC or leaves for lunch.</div>
+          <div style="font-size: 13px; line-height: 1.45"><span style="font-weight: 600; color: #1E46B4">Package: </span>Re-locks on signals from the event source you pass; the Electron entry point has one built on powerMonitor.</div>
+          <div style="font-size: 13px; line-height: 1.45"><span style="font-weight: 600; color: #9A4108">App: </span>Plain Node: pass your own powerEvents, or only the grace period applies.</div>
+        </div>
+      
+        <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px">
+            <span style="font-size: 15.5px; font-weight: 700; line-height: 1.3">Two callers unlock at once</span>
+            <span style="flex: 0 0 auto; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; background: #E3EAFB; color: #1E46B4">Package</span>
+          </div>
+          <div style="font-size: 13px; line-height: 1.45; color: #3F434C">Two screens call unlock() together.</div>
+          <div style="font-size: 13px; line-height: 1.45"><span style="font-weight: 600; color: #1E46B4">Package: </span>They share one prompt and one result.</div>
+          <div style="font-size: 13px; line-height: 1.45"><span style="font-weight: 600; color: #9A4108">App: </span>Nothing.</div>
+        </div>
+      
+        <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px">
+            <span style="font-size: 15.5px; font-weight: 700; line-height: 1.3">Failed prompt</span>
+            <span style="flex: 0 0 auto; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; background: #E3EAFB; color: #1E46B4">Package</span>
+          </div>
+          <div style="font-size: 13px; line-height: 1.45; color: #3F434C">User cancels or the OS refuses.</div>
+          <div style="font-size: 13px; line-height: 1.45"><span style="font-weight: 600; color: #1E46B4">Package: </span>The session stays locked; the normal result code comes back.</div>
+          <div style="font-size: 13px; line-height: 1.45"><span style="font-weight: 600; color: #9A4108">App: </span>Show the fallback as usual.</div>
+        </div>
+      
+        <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px">
+            <span style="font-size: 15.5px; font-weight: 700; line-height: 1.3">Lock during a prompt</span>
+            <span style="flex: 0 0 auto; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; background: #E3EAFB; color: #1E46B4">Package</span>
+          </div>
+          <div style="font-size: 13px; line-height: 1.45; color: #3F434C">The screen locks while the dialog is open.</div>
+          <div style="font-size: 13px; line-height: 1.45"><span style="font-weight: 600; color: #1E46B4">Package: </span>Cancels the prompt and stays locked; a late success is never kept.</div>
+          <div style="font-size: 13px; line-height: 1.45"><span style="font-weight: 600; color: #9A4108">App: </span>Nothing.</div>
+        </div>
+      
+        <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px">
+            <span style="font-size: 15.5px; font-weight: 700; line-height: 1.3">lock(), onLock and dispose</span>
+            <span style="flex: 0 0 auto; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; background: #E3EAFB; color: #1E46B4">Package</span>
+          </div>
+          <div style="font-size: 13px; line-height: 1.45; color: #3F434C">App wants to lock on logout or quit.</div>
+          <div style="font-size: 13px; line-height: 1.45"><span style="font-weight: 600; color: #1E46B4">Package: </span>lock() is idempotent; onLock reports why; dispose() stops listening.</div>
+          <div style="font-size: 13px; line-height: 1.45"><span style="font-weight: 600; color: #9A4108">App: </span>Hide protected content in the onLock callback.</div>
+        </div>
+      
+        <div style="background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px">
+            <span style="font-size: 15.5px; font-weight: 700; line-height: 1.3">Invalid session arguments</span>
+            <span style="flex: 0 0 auto; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; background: #E3EAFB; color: #1E46B4">Package</span>
+          </div>
+          <div style="font-size: 13px; line-height: 1.45; color: #3F434C">graceMs is 0, a string or missing.</div>
+          <div style="font-size: 13px; line-height: 1.45"><span style="font-weight: 600; color: #1E46B4">Package: </span>Throws invalid_argument when the session is created.</div>
+          <div style="font-size: 13px; line-height: 1.45"><span style="font-weight: 600; color: #9A4108">App: </span>Fix the call.</div>
         </div>
       
     </div>
