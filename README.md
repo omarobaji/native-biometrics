@@ -219,7 +219,7 @@ Verified on real hardware, one row per device and authenticator. Anything not li
 - **Button titles:** `fallbackTitle` and `cancelTitle` (at most 64 characters). `fallbackTitle: ""` hides the password button of a biometrics-only prompt.
 - **What a cancel means:** `error.details.userFallback` is `true` when the user clicked the password button of a biometrics-only prompt (show your password field at once), and `error.details.canceledBy` is `"system"` when macOS ended the prompt rather than the user. Locking the screen does not end it: the dialog stays open and can be answered after unlocking.
 - **Not set up:** `not_configured` with `details.subReason` (`no_fingerprints`, `no_password`); link users to `x-apple.systempreferences:com.apple.Touch-ID-Settings.extension`.
-- **Signed apps:** sign and notarise as usual; your signing tool re-signs the binary with your Team ID. Packaging, universal builds and the hardened runtime: [docs/PACKAGING.md](docs/PACKAGING.md#macos).
+- **Signed apps:** sign and notarise as usual; your signing tool re-signs the binary with your Team ID. Packaging, universal builds and the hardened runtime: [docs/PACKAGING.md](docs/PACKAGING.md#macos). On Windows, make your packager sign our `.node` too: [config for electron-builder and Forge](docs/PACKAGING.md#signing-your-app-so-it-also-signs-our-binary).
 
 ```ts
 // Test your app's Touch ID handling on any OS

@@ -128,7 +128,42 @@ The published Windows `.node` files are **not code-signed yet** (see the README'
 
 - Every npm version carries a provenance attestation linking it to the GitHub Actions run that built it: `npm audit signatures`.
 - Each GitHub release lists the SHA-256 of every binary in `SHA256SUMS`.
-- If you sign your app, check whether your packager also signs `.node` files in `app.asar.unpacked`; a step-by-step guide for electron-builder and Electron Forge is planned.
+- If you sign your app, make your packager sign the `.node` file in `app.asar.unpacked` too: see [Signing your app](#signing-your-app-so-it-also-signs-our-binary).
+
+## Signing your app so it also signs our binary
+
+The `Fixtures` CI job (Windows) packages two apps with a throwaway self-signed code-signing certificate and reads `Get-AuthenticodeSignature` for every `.exe`, `.dll` and `.node` in the output. With the configs below, `NbFixture.exe` **and** the `.node` in `resources/app.asar.unpacked` carry the app's signature; the job fails otherwise. The self-signed certificate shows status `UnknownError` (untrusted root); a certificate from a trusted CA is what makes it `Valid`. What we did not test: timestamping, EV or cloud-HSM signing, installers (NSIS, MSI), and signing from `electron-builder` with `azureSignOptions`.
+
+**electron-builder.** Config used in the job (we did not test what happens without `signExts`):
+
+```json
+{
+  "asarUnpack": ["**/node_modules/@native-biometrics/**/*.node"],
+  "win": {
+    "signtoolOptions": {
+      "certificateFile": "cert.pfx",
+      "certificatePassword": "…",
+      "signingHashAlgorithms": ["sha256"]
+    },
+    "signExts": [".node"]
+  }
+}
+```
+
+**Electron Forge** (`@electron/packager` with `@electron/windows-sign`), also used in the job:
+
+```js
+// forge.config.js
+module.exports = {
+  packagerConfig: {
+    asar: true,
+    windowsSign: { certificateFile: "cert.pfx", certificatePassword: "…", hashes: ["sha256"] },
+  },
+  plugins: [new AutoUnpackNativesPlugin({})],
+};
+```
+
+Put the password in an environment variable or secret store, not in the file. Verify your own build with `Get-AuthenticodeSignature` on the `.node` in `resources\app.asar.unpacked`.
 
 ## Reproducible builds
 

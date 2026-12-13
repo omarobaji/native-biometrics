@@ -55,3 +55,8 @@ Last idle run: run 50 (2026-12-12), same blockers, no commit needed.
 - Changed: new package (not yet published); `set-version`/`check-versions` cover it; `release.yml` packs and publishes it last; MIGRATING-FROM-NODERT gains "One-line migration".
 - Needs owner: glance at the lossy mapping (codes without a NodeRT value arrive as `err`).
 - Note: another Claude session pushed `0783b0e` (root typecheck builds first) to this branch at the same time; both fixes are kept.
+
+### 2026-12-13 · run 56
+- Done: PK4 signed fixtures `builder-signed` / `forge-signed` (`d3140b7`, PowerShell env fix `40d3623`), CI green (25 checks); the `.node` in `app.asar.unpacked` carries the app's signature with `signExts: [".node"]` (builder) and `windowsSign` (Forge).
+- Changed: docs/PACKAGING.md "Signing your app so it also signs our binary" + README pointer. Without `signExts` was not tested.
+- Needs owner: no. Note: another session pushed the same PowerShell fix at the same time; theirs was kept.
