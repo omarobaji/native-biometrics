@@ -308,6 +308,24 @@ jobs:
       - name: cargo check (MSRV, aarch64-apple-darwin)
         run: cargo +1.88 check --workspace --all-targets --target aarch64-apple-darwin --locked
 
+  # Backlog GR4(a). The core crate keeps `publish = false` in the repo (an accidental publish
+  # must stay impossible); this job removes it from the CI checkout only and runs a DRY RUN.
+  core-publish-dry-run:
+    name: Rust · core crate packaging (cargo publish --dry-run)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Allow packaging in this checkout only
+        run: sed -i '/^publish = false/d' crates/core/Cargo.toml
+      - name: cargo publish --dry-run
+        run: cargo publish --dry-run --locked --allow-dirty -p native-biometrics-core
+
   machete:
     name: Rust · unused dependencies (cargo-machete)
     runs-on: ubuntu-latest
