@@ -1,0 +1,25 @@
+{
+  "name": "native-biometrics-template-electron-forge-vite",
+  "productName": "Biometrics Starter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Starter: an Electron app that unlocks with Windows Hello (Electron Forge + Vite).",
+  "author": "Your name",
+  "license": "MIT",
+  "main": ".vite/build/main.cjs",
+  "scripts": {
+    "start": "electron-forge start",
+    "package": "electron-forge package",
+    "make": "electron-forge make"
+  },
+  "dependencies": {
+    "native-biometrics": "^0.1.0-beta.1"
+  },
+  "devDependencies": {
+    "@electron-forge/cli": "^8.0.1",
+    "@electron-forge/plugin-auto-unpack-natives": "^8.0.1",
+    "@electron-forge/plugin-vite": "^8.0.1",
+    "electron": "^45.6.1",
+    "vite": "^8.4.2"
+  }
+}

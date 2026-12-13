@@ -75,7 +75,7 @@ ipcMain.handle("vault:unlock-with-biometrics", async (event) => {
 });
 ```
 
-More in [`examples/`](examples/).
+Starting a new Electron app? Copy a template: [`templates/electron-builder`](templates/electron-builder) (electron-builder, esbuild preload) or [`templates/electron-forge-vite`](templates/electron-forge-vite) (Electron Forge + Vite). Both unlock with `verify` owned by the window, fall back to a password form, and keep the binary outside the ASAR; CI packages each on Windows and runs `verify-package` on the output. More in [`examples/`](examples/).
 
 ## API at a glance
 

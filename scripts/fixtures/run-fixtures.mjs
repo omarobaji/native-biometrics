@@ -8,6 +8,7 @@
 //   forge            Electron Forge + auto-unpack-natives    -> binary loads from app.asar.unpacked
 //   forge-negative   Electron Forge, asar: {} (NO unpacking) -> loader answers binary_in_asar
 //   builder-signed   (Windows) electron-builder with a self-signed test certificate (PK4)
+//   template-builder, template-forge (Windows) templates/* as an app developer gets them (EX1)
 //   forge-signed     (Windows) Electron Forge + windowsSign with the same certificate (PK4)
 //                    both must leave an Authenticode signature on the .node in app.asar.unpacked
 //
@@ -21,6 +22,7 @@
 import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -43,6 +45,9 @@ const FIXTURES = {
   "forge-negative": { expectation: "binary_in_asar" },
   "builder-signed": { expectation: "loads", signed: true },
   "forge-signed": { expectation: "loads", signed: true },
+  // EX1: the starter templates, packaged with their own config; only verify-package judges the output.
+  "template-builder": { expectation: "loads", template: "electron-builder" },
+  "template-forge": { expectation: "loads", template: "electron-forge-vite" },
 };
 const mac = process.platform === "darwin";
 const platform = mac ? "darwin" : "win32";
@@ -166,6 +171,57 @@ function stageApp(name, tarballs) {
   // --ignore-scripts: the packagers download Electron themselves; only electron's version is read.
   npm(["install", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: app });
   return app;
+}
+
+/** EX1: copies templates/<template> and points its native-biometrics dependency at the tarballs. */
+function stageTemplate(name, template, tarballs) {
+  const app = join(work, name, "app");
+  rmSync(join(work, name), { recursive: true, force: true });
+  mkdirSync(join(work, name), { recursive: true });
+  const source = join(root, "templates", template);
+  cpSync(source, app, {
+    recursive: true,
+    // Leftovers of a local run, judged by the path inside the template only.
+    filter: (src) => !/^(node_modules|dist|out|\.vite)([\\/]|$)/.test(relative(source, src)),
+  });
+  const pkgFile = join(app, "package.json");
+  const pkg = readJson(pkgFile);
+  pkg.dependencies = {
+    ...pkg.dependencies,
+    "native-biometrics": `file:${tarballs.main}`,
+    [`@native-biometrics/binding-${bindingFolder}`]: `file:${tarballs.binding}`,
+  };
+  writeFileSync(pkgFile, JSON.stringify(pkg, null, 2));
+  npm(["install", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: app });
+  return app;
+}
+
+/** EX1: `npm run build`, then electron-builder with the template's own electron-builder.yml. */
+function packageTemplateWithBuilder(app) {
+  npm(["run", "build"], { cwd: app });
+  const cli = join(app, "node_modules", "electron-builder", "cli.js");
+  must(
+    process.execPath,
+    [
+      cli,
+      "--dir",
+      "--win",
+      "--x64",
+      "--publish",
+      "never",
+      // No signing tools in CI: this only skips editing the exe, not the unpack rule under test.
+      "-c.win.signAndEditExecutable=false",
+    ],
+    { cwd: app, env: { ...process.env, CSC_IDENTITY_AUTO_DISCOVERY: "false" } },
+  );
+  return join(app, "dist", "win-unpacked");
+}
+
+/** EX1: `electron-forge package` with the template's own forge.config.mjs (Vite builds inside it). */
+function packageTemplateWithForge(app) {
+  const cli = join(app, "node_modules", "@electron-forge", "cli", "dist", "electron-forge.js");
+  must(process.execPath, [cli, "package", "--platform", "win32", "--arch", "x64"], { cwd: app });
+  return join(app, "out", "Biometrics Starter-win32-x64");
 }
 
 function packageWithBuilder(app, cert) {
@@ -392,7 +448,9 @@ function main() {
   const wanted = process.argv.slice(2);
   // The signed fixtures need signtool and the certificate store: Windows only.
   const names =
-    wanted.length > 0 ? wanted : Object.keys(FIXTURES).filter((n) => !(mac && FIXTURES[n].signed));
+    wanted.length > 0
+      ? wanted
+      : Object.keys(FIXTURES).filter((n) => !(mac && (FIXTURES[n].signed || FIXTURES[n].template)));
   for (const name of names) {
     if (!(name in FIXTURES)) {
       console.error(
@@ -406,9 +464,21 @@ function main() {
   const failures = [];
   const cert = names.some((n) => FIXTURES[n].signed) && !mac ? createTestCertificate() : undefined;
   for (const name of names) {
-    const { expectation, signed } = FIXTURES[name];
+    const { expectation, signed, template } = FIXTURES[name];
     log(`=== ${name} (expects: ${expectation}) ===`);
     try {
+      if (template) {
+        const staged = stageTemplate(name, template, tarballs);
+        const dir =
+          template === "electron-builder"
+            ? packageTemplateWithBuilder(staged)
+            : packageTemplateWithForge(staged);
+        const verify = verifyPackageExit(dir);
+        if (verify !== 0)
+          failures.push(`${name}: verify-package exited with ${verify}, expected 0.`);
+        else log(`${name}: OK`);
+        continue;
+      }
       const app = stageApp(name, tarballs);
       const dir = name.startsWith("builder")
         ? packageWithBuilder(app, signed ? cert : undefined)

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'" />
+    <title>Biometrics Starter</title>
+  </head>
+  <body>
+    <main>
+      <h1>Unlock</h1>
+      <button id="unlock" type="button" hidden>Unlock with Windows Hello</button>
+      <form id="password-form" hidden>
+        <label>Password <input type="password" autocomplete="current-password" required /></label>
+        <button type="submit">Unlock</button>
+      </form>
+      <p id="hint" role="status" aria-live="polite"></p>
+      <section id="home" hidden><p>Unlocked.</p></section>
+    </main>
+    <script type="module" src="/src/renderer.js"></script>
+  </body>
+</html>

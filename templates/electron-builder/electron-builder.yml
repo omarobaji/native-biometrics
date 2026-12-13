@@ -1,0 +1,16 @@
+# Packaging config. The one line that matters for native-biometrics is asarUnpack:
+# native files cannot load from inside app.asar (docs/PACKAGING.md in the repository).
+appId: com.example.biometrics-starter
+productName: Biometrics Starter
+files:
+  - main.js
+  - dist/**
+  - index.html
+  - renderer.js
+  - package.json
+asarUnpack:
+  - "**/node_modules/@native-biometrics/**/*.node"
+win:
+  target:
+    - target: nsis
+      arch: x64
