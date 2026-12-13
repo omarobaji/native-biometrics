@@ -31,7 +31,7 @@
     "test:native-mock": "npm run build:mock-native && npm run test:ts",
     "lint": "biome ci .",
     "format": "biome check --write .",
-    "typecheck": "npm run typecheck --workspace native-biometrics --workspace @native-biometrics/nodert-compat",
+    "typecheck": "npm run typecheck --workspace native-biometrics && npm run build --workspace native-biometrics && npm run typecheck --workspace @native-biometrics/nodert-compat",
     "check": "npm run lint && npm run typecheck && npm run check:rust && npm test",
     "check:rust": "cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings",
     "check:workflows": "node --test scripts/check/check-workflows.test.mjs && node scripts/check/check-workflows.mjs",
