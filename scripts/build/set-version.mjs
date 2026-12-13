@@ -2,6 +2,8 @@
 // Sets one version everywhere it must agree (backlog RE4, decision 0021):
 //   - packages/native-biometrics/package.json
 //   - every npm/*/package.json (the binding packages)
+//   - packages/nodert-compat/package.json, including its exact dependency on
+//     native-biometrics
 //   - [workspace.package] version and the native-biometrics-core path dependency
 //     in Cargo.toml, and the two workspace crates in Cargo.lock
 //   - the workspace entry in package-lock.json (the private root stays 0.0.0)
@@ -38,6 +40,16 @@ export function setPackageVersion(text, version) {
   return `${JSON.stringify(json, null, 2)}\n`;
 }
 
+/** @param {string} text nodert-compat package.json text @param {string} version */
+export function setCompatVersion(text, version) {
+  const json = JSON.parse(text);
+  json.version = version;
+  if (json.dependencies?.["native-biometrics"] === undefined)
+    throw new Error("nodert-compat: no dependency on native-biometrics");
+  json.dependencies["native-biometrics"] = version;
+  return `${JSON.stringify(json, null, 2)}\n`;
+}
+
 /** @param {string} toml root Cargo.toml @param {string} version */
 export function setCargoVersion(toml, version) {
   const section = /^(\[workspace\.package\]\s*\n(?:(?!\[)[^\n]*\n)*?)version\s*=\s*"[^"]*"/m;
@@ -68,6 +80,10 @@ export function setNpmLockVersion(text, version) {
   if (entry === undefined)
     throw new Error("package-lock.json: no packages/native-biometrics entry");
   entry.version = version;
+  const compat = lock.packages?.["packages/nodert-compat"];
+  if (compat === undefined) throw new Error("package-lock.json: no packages/nodert-compat entry");
+  compat.version = version;
+  compat.dependencies["native-biometrics"] = version;
   return `${JSON.stringify(lock, null, 2)}\n`;
 }
 
@@ -87,6 +103,7 @@ function main(argv) {
     console.log(`set-version: ${path} → ${version}`);
   };
   edit("packages/native-biometrics/package.json", setPackageVersion);
+  edit("packages/nodert-compat/package.json", setCompatVersion);
   for (const e of readdirSync(join(root, "npm"), { withFileTypes: true })) {
     if (e.isDirectory()) edit(`npm/${e.name}/package.json`, setPackageVersion);
   }

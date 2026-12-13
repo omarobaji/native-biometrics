@@ -17,6 +17,29 @@ Found by reading the published `@nodert-win10-20h1/windows.security.credentials.
 | Hidden runtime require of `@nodert-win10-20h1/windows.storage.streams` | "Cannot find module" if that path is touched | Single package |
 | Results as bare integers via callbacks | Unreadable logs | Named codes, promises, full error details |
 
+## One-line migration
+
+If you would rather not touch your code yet, install the shim and change the `require`:
+
+```sh
+npm install @native-biometrics/nodert-compat
+```
+
+```diff
+- require("@nodert-win10-20h1/windows.security.credentials.ui")
++ require("@native-biometrics/nodert-compat")
+```
+
+It provides `UserConsentVerifier.checkAvailabilityAsync(callback)`, `UserConsentVerifier.requestVerificationAsync(message, callback)` and the two enums, with NodeRT's names and numbers (read from the published NodeRT source, which takes them from `Windows.Security.Credentials.UI`). Nothing else from the NodeRT package (for example `CredentialPicker`) is provided.
+
+What the mapping loses, on purpose:
+
+- The enums have fewer values than native-biometrics has codes. A result NodeRT has no value for (`timeout`, `aborted`, `already_in_progress`, `prompt_still_open`, `window_unavailable`, `native_load_failed`, `helper_failed`, `unsupported_platform`, `unknown`) is delivered as the callback's `err`, a `BiometricError` with `code`, `why` and `fix`. For `checkAvailabilityAsync`, `retries_exhausted` is also an `err`, because NodeRT's availability enum has no such value.
+- The shim cannot guess your window. Without one the prompt is not owned by your app (the first row of the table above). Build the verifier yourself to pass it: `createUserConsentVerifier({ window: mainWindow })`.
+- A message that is not valid (empty, too long) throws `invalid_argument` synchronously.
+
+New code should use `native-biometrics` directly: promises, typed results, window ownership.
+
 ## API mapping
 
 ```ts

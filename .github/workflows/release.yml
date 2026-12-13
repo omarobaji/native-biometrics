@@ -211,7 +211,7 @@ jobs:
       - run: npm run build:ts
       - name: Make the main package publishable (decision 0021, PK2)
         run: |
-          npm pkg delete private --workspace native-biometrics
+          npm pkg delete private --workspace native-biometrics --workspace @native-biometrics/nodert-compat
           node scripts/build/inject-bindings.mjs
           node scripts/check/check-versions.mjs --release
       - name: Pack all packages
@@ -219,6 +219,7 @@ jobs:
           mkdir -p release
           for dir in npm/*/; do npm pack "./$dir" --pack-destination release; done
           npm pack --workspace native-biometrics --pack-destination release
+          npm pack --workspace @native-biometrics/nodert-compat --pack-destination release
           for f in release/native-biometrics-binding-*.tgz; do
             tar -tzf "$f" | grep -q '\.node$' || { echo "::error::$f has no .node file"; exit 1; }
           done
@@ -231,7 +232,7 @@ jobs:
         env:
           NPM_TAG: ${{ inputs.npm_tag }}
         run: |
-          for f in release/native-biometrics-binding-*.tgz release/native-biometrics-[0-9]*.tgz; do
+          for f in release/native-biometrics-binding-*.tgz release/native-biometrics-[0-9]*.tgz release/native-biometrics-nodert-compat-*.tgz; do
             npm publish "./$f" --dry-run --access public --tag "$NPM_TAG"
           done
       - name: SBOM (CycloneDX) and checksums
@@ -301,6 +302,8 @@ jobs:
           # (user/repo) and tries to clone it (the v0.1.0-beta.0 failure).
           for f in release/native-biometrics-binding-*.tgz; do publish "./$f"; done
           for f in release/native-biometrics-[0-9]*.tgz; do publish "./$f"; done
+          # Last: the shim depends on the exact version of the main package (GR1).
+          for f in release/native-biometrics-nodert-compat-*.tgz; do publish "./$f"; done
 
   # Build provenance for the files themselves (backlog PV1), next to npm's own
   # provenance for the packages. Real runs only: a dry run never reaches this job.

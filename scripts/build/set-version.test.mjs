@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   setCargoVersion,
+  setCompatVersion,
   setLockVersion,
   setNpmLockVersion,
   setPackageVersion,
@@ -88,11 +89,29 @@ test("package-lock.json: the workspace entry only; the private root keeps its ve
       "": { name: "native-biometrics-repo", version: "0.0.0" },
       "node_modules/native-biometrics": { resolved: "packages/native-biometrics", link: true },
       "packages/native-biometrics": { version: "0.0.0", license: "MIT" },
+      "packages/nodert-compat": {
+        version: "0.0.0",
+        dependencies: { "native-biometrics": "0.0.0" },
+      },
     },
   };
   const out = JSON.parse(setNpmLockVersion(JSON.stringify(lock, null, 2), "0.1.0"));
   assert.equal(out.packages["packages/native-biometrics"].version, "0.1.0");
+  assert.equal(out.packages["packages/nodert-compat"].version, "0.1.0");
+  assert.equal(out.packages["packages/nodert-compat"].dependencies["native-biometrics"], "0.1.0");
   assert.equal(out.packages[""].version, "0.0.0");
   assert.equal(out.version, "0.0.0");
   assert.throws(() => setNpmLockVersion('{"packages":{}}', "0.1.0"), /packages\/native-biometrics/);
+});
+
+test("nodert-compat package.json: version and the exact dependency move together", () => {
+  const before = JSON.stringify({
+    name: "@native-biometrics/nodert-compat",
+    version: "0.0.0",
+    dependencies: { "native-biometrics": "0.0.0" },
+  });
+  const out = JSON.parse(setCompatVersion(before, "0.1.0"));
+  assert.equal(out.version, "0.1.0");
+  assert.equal(out.dependencies["native-biometrics"], "0.1.0");
+  assert.throws(() => setCompatVersion('{"version":"0.0.0"}', "0.1.0"), /no dependency/);
 });
