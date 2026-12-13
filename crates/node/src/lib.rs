@@ -320,7 +320,7 @@ pub fn start_key_operation(
             untrack(operation_id, &on_finish);
             // Converted on the JavaScript thread; until then the key stays in
             // a type that wipes itself when dropped.
-            deferred.resolve(move |env| key_result(&env, result));
+            deferred.resolve(move |env| key_result(env, result));
         }),
     );
     track(operation_id, env_key, pending, &finished);
@@ -507,7 +507,7 @@ fn parse_key_operation(operation: &str, namespace: &str, id: &str) -> Result<Key
 
 /// Runs on the JavaScript thread.
 fn key_result(
-    env: &Env,
+    env: Env,
     result: std::result::Result<KeyAnswer, CoreError>,
 ) -> Result<NativeKeyResult> {
     let answered = |outcome: &str, key| NativeKeyResult {
@@ -525,7 +525,7 @@ fn key_result(
             // wipes. Not `Buffer::from(Vec)`: where external buffers are not
             // allowed (Electron's memory cage) napi-rs copies that Vec and frees
             // it unwiped. `secret` wipes itself when dropped at the end of this arm.
-            let key = BufferSlice::copy_from(env, secret.bytes())?.into_buffer(env)?;
+            let key = BufferSlice::copy_from(&env, secret.bytes())?.into_buffer(&env)?;
             answered("unlocked", Some(key))
         }
         Ok(KeyAnswer::Refused(refusal)) => answered(refusal.as_str(), None),
