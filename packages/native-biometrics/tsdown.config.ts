@@ -16,6 +16,8 @@ const main: UserConfig = {
     index: "src/index.ts",
     "electron/index": "src/electron/index.ts",
     testing: "src/testing.ts",
+    // NodeRT drop-in (UserConsentVerifier), subpath native-biometrics/nodert.
+    nodert: "src/nodert.ts",
     experimental: "src/experimental.ts",
     // Helper process for isolation "process" (spawned by path; CommonJS used).
     helper: "src/isolation/helper.ts",

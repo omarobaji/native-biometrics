@@ -4,12 +4,14 @@
 // Asserts that these all carry one version:
 //   - packages/native-biometrics/package.json
 //   - every npm/*/package.json (the per-platform binding packages)
+//   - templates/*/package.json, whose dependency on native-biometrics must be
+//     `^<that version>` (a caret range on a prerelease never matches another minor)
 //   - [workspace.package] version in Cargo.toml, and each crate inherits it
 // and that, when the main package declares `optionalDependencies` on the
 // bindings, they list exactly the npm/* packages at exactly that version.
 // With --release the optionalDependencies are required (backlog PK2: release.yml
 // injects them with scripts/build/inject-bindings.mjs right before packing).
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -27,16 +29,28 @@ export function inheritsVersion(toml) {
 }
 
 /**
- * @param {{ main: any, bindings: any[], cargoVersion?: string, crates: Record<string, boolean>, release?: boolean }} input
+ * @param {{ main: any, bindings: any[], templates?: any[], cargoVersion?: string, crates: Record<string, boolean>, release?: boolean }} input
  * @returns {{ problems: string[], notes: string[] }}
  */
-export function checkVersions({ main, bindings, cargoVersion, crates, release = false }) {
+export function checkVersions({
+  main,
+  bindings,
+  templates = [],
+  cargoVersion,
+  crates,
+  release = false,
+}) {
   const problems = [];
   const notes = [];
   const want = main.version;
   for (const b of bindings) {
     if (b.version !== want)
       problems.push(`${b.name}: version ${b.version}, main package has ${want}`);
+  }
+  for (const t of templates) {
+    const dep = t.dependencies?.[main.name];
+    if (dep !== `^${want}`)
+      problems.push(`${t.name}: depends on ${main.name} ${dep}, expected ^${want}`);
   }
   if (cargoVersion === undefined)
     problems.push("Cargo.toml: [workspace.package] version not found");
@@ -83,7 +97,13 @@ export function load(dir = root) {
       );
     }
   }
+  const templates = existsSync(join(dir, "templates"))
+    ? readdirSync(join(dir, "templates"), { withFileTypes: true })
+        .filter((e) => e.isDirectory())
+        .map((e) => json(`templates/${e.name}/package.json`))
+    : [];
   return {
+    templates,
     main: json("packages/native-biometrics/package.json"),
     bindings,
     cargoVersion: workspaceVersion(readFileSync(join(dir, "Cargo.toml"), "utf8")),

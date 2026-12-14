@@ -24,6 +24,7 @@ import { helperError, loadError } from "./make-error.js";
 import { checkConfigConsistency } from "./options/resolve.js";
 import type { BiometricsConfig, BiometricsLogger } from "./options/validate.js";
 import { normalizeConfig } from "./options/validate.js";
+import type { PowerEvents } from "./session.js";
 
 /** What the OS "answers" to a verify. Client-side codes (timeout, aborted, already_in_progress) come from the client itself. */
 export type MockOutcome =
@@ -266,4 +267,46 @@ export function createMockBiometrics(options: MockOptions = {}): MockBiometricsC
       driver.delayMs = delayMs;
     },
   });
+}
+
+/** A scripted {@link PowerEvents} for testing `createUnlockSession()`: you decide when the machine locks, sleeps or idles. */
+export interface MockPowerEvents extends PowerEvents {
+  /** Simulates the screen locking. */
+  emitLock(): void;
+  /** Simulates the machine going to sleep. */
+  emitSuspend(): void;
+  /** Simulates the user having been idle for `idleMs`: runs every idle subscription whose threshold is at most `idleMs`. */
+  emitIdle(idleMs: number): void;
+  /** How many subscriptions are active, per signal. */
+  readonly subscribers: { lock: number; suspend: number; idle: number };
+}
+
+/** Creates scripted re-lock signals (GR3, experimental). */
+export function createMockPowerEvents(): MockPowerEvents {
+  const lock = new Set<() => void>();
+  const suspend = new Set<() => void>();
+  const idle = new Set<{ ms: number; callback: () => void }>();
+  const add = <T>(set: Set<T>, item: T): (() => void) => {
+    set.add(item);
+    return () => {
+      set.delete(item);
+    };
+  };
+  return {
+    onLock: (callback) => add(lock, callback),
+    onSuspend: (callback) => add(suspend, callback),
+    onIdle: (ms, callback) => add(idle, { ms, callback }),
+    emitLock: () => {
+      for (const callback of [...lock]) callback();
+    },
+    emitSuspend: () => {
+      for (const callback of [...suspend]) callback();
+    },
+    emitIdle: (idleMs) => {
+      for (const entry of [...idle]) if (entry.ms <= idleMs) entry.callback();
+    },
+    get subscribers() {
+      return { lock: lock.size, suspend: suspend.size, idle: idle.size };
+    },
+  };
 }

@@ -73,7 +73,7 @@ ipcMain.handle("vault:unlock-with-biometrics", async (event) => {
 });
 ```
 
-More in [`examples/`](examples/).
+Starting a new Electron app? Copy a template: [`templates/electron-builder`](templates/electron-builder) (electron-builder, esbuild preload) or [`templates/electron-forge-vite`](templates/electron-forge-vite) (Electron Forge + Vite). Both unlock with `verify` owned by the window, fall back to a password form, and keep the binary outside the ASAR; CI packages each on Windows and runs `verify-package` on the output. More in [`examples/`](examples/).
 
 ## API at a glance
 
@@ -83,9 +83,11 @@ More in [`examples/`](examples/).
 | `biometrics.verify(options)` | `{ ok: true }` or `{ ok: false, code, error }` | Only for invalid arguments (`invalid_argument`) |
 | `createBiometrics(config)` | A client with its own isolation mode, logger and option layers ([Configuration](#configuration-one-policy-per-app)) | Only for invalid config |
 | `client.options` | The resolved configuration for this platform, frozen; text the user sees shows only as `"<set>"` | — |
+| `createUnlockSession({ client, graceMs, relockOnLock?, relockOnSuspend?, relockOnIdleMs?, powerEvents?, verifyOptions? })` | **Experimental.** A session with `unlock()`, `isUnlocked()`, `lock()`, `onLock(cb)`, `dispose()` ([Unlock sessions](#unlock-sessions-experimental)) | Only for invalid options |
 | `client.shutdown()` | Stops the helper (isolation `"process"` or `"worker"`), e.g. before an auto-update | Never |
 | `client.reload()` | Retries loading the native binary after a `native_load_failed` | Never |
 | `selfCheck({ client? })` | Diagnostic report: platform, arch, binary path, load result, availability, isolation, resolved options | Never |
+| `native-biometrics/nodert` | NodeRT drop-in: `UserConsentVerifier.checkAvailabilityAsync` / `requestVerificationAsync` (Node-style callbacks) and the two enums, with NodeRT's names and numbers; `createUserConsentVerifier({ window?, client? })` for a window-owned prompt. Outcomes NodeRT has no value for reach the callback as an `Error`. See [docs/MIGRATING-FROM-NODERT.md](docs/MIGRATING-FROM-NODERT.md) | Only for invalid arguments |
 | `native-biometrics/testing` | `createMockBiometrics({ availability, next, delayMs, defaults, platforms, lock, onUnsupportedOption, platform })`: same client logic over a scripted driver, for your app's tests on any OS; `platform` lets a Linux CI check your Windows or macOS policy and wording. Touch ID answers have their own names (`user_fallback`, `system_cancel`, `lockout`, `no_fingerprints`, …); `client.calls` records each prompt's `allowDevicePassword` | Only for invalid arguments |
 | `native-biometrics/electron` | `registerBiometricsIpc({ client, isTrustedSender, onVerified?, onFailed?, rendererOptions?, resolveOptions? })`, a safe main-process IPC handler. The renderer may pass only `rendererOptions` (default `reason`, `timeoutMs`); `resolveOptions(webContents, frame)` sets options per window. Aborts prompts when their window closes, the system suspends or the screen locks, and shuts the client down when the app quits (also ending prompts the main process started itself). `isWindowReadyForPrompt(win)` tells you whether an automatic prompt will be in front | Only for invalid config |
 | `native-biometrics/electron/preload` | `exposeBiometrics({ key })` → `window[key]` with `isAvailable()`, `verify({ reason?, timeoutMs? })`, `cancel()` | — |
@@ -154,6 +156,32 @@ console.log(vaultBiometrics.options); // { reason: "<set>", allowDevicePassword:
 
 There is no `package.json` field or environment variable for these options: bundled apps lose `package.json` lookups, several clients may need different policies, and a variable on a user's machine could weaken the check. The default `biometrics` client keeps the built-in defaults; create your own client to set a policy.
 
+### Unlock sessions (experimental)
+
+Prompting on every click is tiring. A session prompts while locked, stays unlocked for a grace period, and locks again on a lock screen, suspend or idle signal. **Experimental:** the shape may change in a minor release.
+
+```ts
+import { biometrics, createUnlockSession } from "native-biometrics";
+import { electronPowerEvents } from "native-biometrics/electron";
+
+const session = createUnlockSession({
+  client: biometrics,
+  graceMs: 120_000, // stay unlocked for two minutes
+  relockOnIdleMs: 300_000, // optional: lock after five idle minutes
+  powerEvents: electronPowerEvents(), // call after the app is ready
+  verifyOptions: { reason: "Open your vault" },
+});
+
+session.onLock((why) => console.log("locked:", why)); // "grace_expired" | "lock_screen" | "suspend" | "idle" | "manual"
+const result = await session.unlock(); // prompts only while locked; concurrent calls share one prompt
+if (result.ok) console.log("show the secrets");
+```
+
+- `unlock()` returns the same `VerifyResult` as `verify()`; a failed prompt leaves the session locked. `isUnlocked()`, `lock()`, `onLock(cb)` and `dispose()` complete it.
+- A lock, suspend or idle signal cancels an open prompt, and a success that arrives after it is reported as `aborted`: nothing is kept across a lock event.
+- Signals come from `powerEvents`. `electronPowerEvents()` (from `native-biometrics/electron`) is built on Electron's `powerMonitor`; plain Node must pass its own, or only `graceMs` and `lock()` re-lock. Test with `createMockPowerEvents()` from `native-biometrics/testing`.
+- Like the rest of the package this is a consent check, not a key ([What it protects](#what-it-protects-and-what-it-doesnt)): a session only remembers that the check passed.
+
 ### Logging
 
 The `logger` receives structured events (`{ event: "prompt.end", code, durationMs, ... }`). By default it never receives the `reason` text, user names or file paths; a test (`test/unit/logging.test.ts`) fails if one of the events it exercises gains a field that is not on its list of documented fields. Events: `availability`, `prompt.start`, `prompt.end`, `prompt.unowned`, `prompt.long_reason` (length only), `prompt.late_reply`, `prompt.behind`, `prompt.owner_ignored`, `prompt.system_placed` (macOS, debug: a window was passed and the system placed the dialog), `option.unsupported` (an option this OS cannot honour, `onUnsupportedOption: "warn"`), `option.ignored` (a macOS-only option on another OS, debug), `helper.ready`, `helper.exit`, `helper.start_timeout`, `helper.spawn_failed`, `helper.bad_message`, `helper.error` (error text from inside the helper), `shutdown`, `reload`. Operating-system error text (`helper.spawn_failed.message`, `error.details.osMessage`) is passed through as the OS gave it.
@@ -191,7 +219,7 @@ Verified on real hardware, one row per device and authenticator. Anything not li
 - **Button titles:** `fallbackTitle` and `cancelTitle` (at most 64 characters). `fallbackTitle: ""` hides the password button of a biometrics-only prompt.
 - **What a cancel means:** `error.details.userFallback` is `true` when the user clicked the password button of a biometrics-only prompt (show your password field at once), and `error.details.canceledBy` is `"system"` when macOS ended the prompt rather than the user. Locking the screen does not end it: the dialog stays open and can be answered after unlocking.
 - **Not set up:** `not_configured` with `details.subReason` (`no_fingerprints`, `no_password`); link users to `x-apple.systempreferences:com.apple.Touch-ID-Settings.extension`.
-- **Signed apps:** sign and notarise as usual; your signing tool re-signs the binary with your Team ID. Packaging, universal builds and the hardened runtime: [docs/PACKAGING.md](docs/PACKAGING.md#macos).
+- **Signed apps:** sign and notarise as usual; your signing tool re-signs the binary with your Team ID. Packaging, universal builds and the hardened runtime: [docs/PACKAGING.md](docs/PACKAGING.md#macos). On Windows, make your packager sign our `.node` too: [config for electron-builder and Forge](docs/PACKAGING.md#signing-your-app-so-it-also-signs-our-binary).
 
 ```ts
 // Test your app's Touch ID handling on any OS
@@ -229,6 +257,7 @@ const result = await biometrics.verify({ reason: "unlock your vault", allowDevic
 Until then, you can check that what you installed is what this repository built:
 
 - **npm provenance:** every package is published from the release workflow with a signed provenance attestation. Run `npm audit signatures` in your project; npmjs.com also shows a provenance badge linking each version to its workflow run.
+- **Build attestations:** real releases attest the three Windows `.node` files, the macOS `.node` file and every npm tarball (GitHub artifact attestations, signed in the release workflow). With a downloaded file: `gh attestation verify <file> --repo omarobaji/native-biometrics`. See [docs/PACKAGING.md](docs/PACKAGING.md#verifying-attestations).
 - **Checksums:** each [GitHub release](https://github.com/omarobaji/native-biometrics/releases) attaches `SHA256SUMS` for the npm tarballs, plus a CycloneDX SBOM.
 
 If the project is accepted later: free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org), under these rules:

@@ -97,13 +97,73 @@ No entitlement is needed for Touch ID (`com.apple.security.cs.disable-library-va
 npx native-biometrics verify-package --platform darwin --arch arm64 "./dist/mac-universal/Vault.app"
 ```
 
+## Verifying attestations
+
+Real releases (not dry runs) run an `attest` job in the protected `release` environment. It uses `actions/attest` to create a signed build-provenance attestation for the four `.node` files (Windows x64, arm64, ia32 and the macOS universal binary) and every npm tarball in the release. It is separate from npm's own provenance. To check a file you downloaded (for a tarball, `npm pack native-biometrics@<version>`; for a binary, the `.node` file from the binding package):
+
+```bash
+gh attestation verify <file> --repo omarobaji/native-biometrics
+```
+
+The command exits non-zero when no attestation matches the file's digest for this repository. The job needs `id-token: write` and `attestations: write`, which `scripts/check/check-workflows.mjs` allows only in a job of the `release` environment; a test checks that the job is skipped when `dry_run` is true. Releases before the first one with this job have no attestation.
+
+## OpenSSF Scorecard
+
+`.github/workflows/scorecard.yml` runs [OpenSSF Scorecard](https://github.com/ossf/scorecard) on pushes to `main`, weekly and by hand, and uploads the SARIF to Security > Code scanning (category `scorecard`). It does not publish to the Scorecard API (no `id-token`, `publish_results: false`) and there is no badge. Scorecard does not run on pull requests, so the first results appear after the workflow reaches `main`. No score is claimed here.
+
+Checks that are likely to report findings, to confirm on the first run (not yet observed) and what would fix them:
+
+| Check | Why it may fail | What would help |
+|---|---|---|
+| Code-Review | One maintainer, so changes are rarely approved by a second person | A second reviewer; nothing to do until then |
+| Fuzzing | No OSS-Fuzz or cargo-fuzz integration (property tests exist, which Scorecard may not count) | A `cargo-fuzz` target or OSS-Fuzz enrolment |
+| CII-Best-Practices | No OpenSSF Best Practices badge | Apply at bestpractices.dev (owner) |
+| Signed-Releases | Windows binaries are unsigned; npm provenance and `gh attestation` may not be what the check looks for | SignPath signing once accepted; attach signed assets to GitHub releases |
+| Branch-Protection | Scorecard may not see repository rulesets with the default token | Check the finding against the `main-protection` ruleset before acting |
+| Maintained, Contributors | A young repository with one contributor | Time |
+
 ## Code signing and antivirus
 
 The published Windows `.node` files are **not code-signed yet** (see the README's [Code signing policy](../README.md#code-signing-policy)). Enterprise antivirus is more likely to quarantine unsigned binaries, which shows up as `loadReason: "load_blocked"` on some customer machines only. Until they are signed:
 
 - Every npm version carries a provenance attestation linking it to the GitHub Actions run that built it: `npm audit signatures`.
 - Each GitHub release lists the SHA-256 of every binary in `SHA256SUMS`.
-- If you sign your app, check whether your packager also signs `.node` files in `app.asar.unpacked`; a step-by-step guide for electron-builder and Electron Forge is planned.
+- If you sign your app, make your packager sign the `.node` file in `app.asar.unpacked` too: see [Signing your app](#signing-your-app-so-it-also-signs-our-binary).
+
+## Signing your app so it also signs our binary
+
+The `Fixtures` CI job (Windows) packages two apps with a throwaway self-signed code-signing certificate and reads `Get-AuthenticodeSignature` for every `.exe`, `.dll` and `.node` in the output. With the configs below, `NbFixture.exe` **and** the `.node` in `resources/app.asar.unpacked` carry the app's signature; the job fails otherwise. The self-signed certificate shows status `UnknownError` (untrusted root); a certificate from a trusted CA is what makes it `Valid`. What we did not test: timestamping, EV or cloud-HSM signing, installers (NSIS, MSI), and signing from `electron-builder` with `azureSignOptions`.
+
+**electron-builder.** Config used in the job (we did not test what happens without `signExts`):
+
+```json
+{
+  "asarUnpack": ["**/node_modules/@native-biometrics/**/*.node"],
+  "win": {
+    "signtoolOptions": {
+      "certificateFile": "cert.pfx",
+      "certificatePassword": "…",
+      "signingHashAlgorithms": ["sha256"]
+    },
+    "signExts": [".node"]
+  }
+}
+```
+
+**Electron Forge** (`@electron/packager` with `@electron/windows-sign`), also used in the job:
+
+```js
+// forge.config.js
+module.exports = {
+  packagerConfig: {
+    asar: true,
+    windowsSign: { certificateFile: "cert.pfx", certificatePassword: "…", hashes: ["sha256"] },
+  },
+  plugins: [new AutoUnpackNativesPlugin({})],
+};
+```
+
+Put the password in an environment variable or secret store, not in the file. Verify your own build with `Get-AuthenticodeSignature` on the `.node` in `resources\app.asar.unpacked`.
 
 ## Reproducible builds
 

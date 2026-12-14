@@ -5,5 +5,10 @@
     "isolatedDeclarations": false,
     "declaration": false
   },
-  "include": ["handling-every-result/*.ts", "node-cli-deploy-guard/*.ts", "key-bound-vault/*.ts"]
+  "include": [
+    "handling-every-result/*.ts",
+    "node-cli-deploy-guard/*.ts",
+    "unlock-session/*.ts",
+    "key-bound-vault/*.ts"
+  ]
 }

@@ -11,8 +11,9 @@
 //   6. every remote `uses:` is pinned to a full 40-hex commit SHA (backlog SC1)
 //   5. no `write-all`, no `secrets: inherit`, and no `<scope>: write` permission
 //      except the allow-list below (CodeQL uploads results with security-events)
-//   7. `id-token: write` (npm trusted publishing, decision 0021) only in a job
-//      that runs in the protected `release` environment
+//   7. `id-token: write` (npm trusted publishing, decision 0021) and
+//      `attestations: write` (artifact attestations, PV1) only in a job that
+//      runs in the protected `release` environment
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,7 +21,7 @@ import { fileURLToPath } from "node:url";
 const dir = fileURLToPath(new URL("../../.github/workflows/", import.meta.url));
 
 /** Write scopes a workflow may ask for; anything else needs a deliberate edit here. */
-export const ALLOWED_WRITE_SCOPES = new Set(["security-events", "id-token"]);
+export const ALLOWED_WRITE_SCOPES = new Set(["security-events", "id-token", "attestations"]);
 
 /** The only environment whose jobs may mint an OIDC token (owner approval, main and v* tags only). */
 export const PUBLISH_ENVIRONMENT = "release";
@@ -91,7 +92,7 @@ export function checkWorkflow(name, text) {
   }
   let current = null;
   const jobs = new Map();
-  const oidc = new Map(); // job → { idToken, environment }
+  const oidc = new Map(); // job → { idToken, attestations, environment }
   for (let i = start + 1; i < code.length; i++) {
     const l = code[i];
     if (/^\S/.test(l)) break; // next top-level key
@@ -99,11 +100,12 @@ export function checkWorkflow(name, text) {
     if (m) {
       current = m[1];
       jobs.set(current, false);
-      oidc.set(current, { idToken: false, environment: undefined });
+      oidc.set(current, { idToken: false, attestations: false, environment: undefined });
     } else if (current && /^ {4}permissions:/.test(l)) {
       jobs.set(current, true);
     }
     if (current && /^\s+id-token:\s*write\s*$/.test(l)) oidc.get(current).idToken = true;
+    if (current && /^\s+attestations:\s*write\s*$/.test(l)) oidc.get(current).attestations = true;
     const env = current && /^ {4}environment:\s*(\S+)\s*$/.exec(l);
     if (env) oidc.get(current).environment = env[1].replace(/^["']|["']$/g, "");
   }
@@ -111,11 +113,17 @@ export function checkWorkflow(name, text) {
   for (const [job, has] of jobs) {
     if (!has) problems.push(`${name}: job \`${job}\` has no \`permissions:\` block`);
   }
-  for (const [job, { idToken, environment }] of oidc) {
-    if (idToken && environment !== PUBLISH_ENVIRONMENT) {
-      problems.push(
-        `${name}: job \`${job}\` asks for \`id-token: write\` outside the \`${PUBLISH_ENVIRONMENT}\` environment`,
-      );
+  for (const [job, { idToken, attestations, environment }] of oidc) {
+    if (environment === PUBLISH_ENVIRONMENT) continue;
+    for (const [asked, scope] of [
+      [idToken, "id-token"],
+      [attestations, "attestations"],
+    ]) {
+      if (asked) {
+        problems.push(
+          `${name}: job \`${job}\` asks for \`${scope}: write\` outside the \`${PUBLISH_ENVIRONMENT}\` environment`,
+        );
+      }
     }
   }
   return problems;

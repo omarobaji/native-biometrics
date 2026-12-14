@@ -10,6 +10,9 @@
 #           tarballs + SBOM + SHA256SUMS as an artifact)
 #   → publish (real runs only: protected `release` environment, npm trusted
 #              publishing with provenance, no npm token anywhere)
+#   → attest  (real runs only, same environment, in parallel with publish:
+#              GitHub artifact attestations for the .node files and tarballs,
+#              verify with `gh attestation verify`, backlog PV1)
 #
 # A dry run (the default) does everything except publish, from any ref. A real
 # run must start from the tag v<version> (scripts/check/release-guard.mjs).
@@ -298,3 +301,44 @@ jobs:
           # (user/repo) and tries to clone it (the v0.1.0-beta.0 failure).
           for f in release/native-biometrics-binding-*.tgz; do publish "./$f"; done
           for f in release/native-biometrics-[0-9]*.tgz; do publish "./$f"; done
+
+  # Build provenance for the files themselves (backlog PV1), next to npm's own
+  # provenance for the packages. Real runs only: a dry run never reaches this job.
+  attest:
+    name: Attest build provenance
+    needs: [pack, sign] # sign is read for its result only
+    if: ${{ !cancelled() && needs.pack.result == 'success' && !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    # Same protected environment as publish: the only place `check-workflows`
+    # allows an OIDC token, so approval and tag/branch rules apply here too.
+    environment: release
+    permissions:
+      contents: read
+      id-token: write # sign the attestation with the workflow's OIDC identity
+      attestations: write # store it with the repository
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-packages
+          path: release
+      # Same artifacts pack used: the signed Windows binaries when signing ran,
+      # else the unsigned ones; plus the macOS binary.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ${{ needs.sign.result == 'success' && 'signed-binaries' || 'unsigned-binaries' }}
+          path: binaries
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-biometrics-darwin-universal
+          path: binaries
+      - name: Verify checksums and list what is attested
+        run: |
+          (cd release && sha256sum --check SHA256SUMS)
+          ls -l binaries release/*.tgz
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            binaries/*.node
+            release/*.tgz

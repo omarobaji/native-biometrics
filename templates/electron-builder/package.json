@@ -1,0 +1,23 @@
+{
+  "name": "native-biometrics-template-electron-builder",
+  "productName": "Biometrics Starter",
+  "version": "1.0.0",
+  "description": "Starter: an Electron app that unlocks with Windows Hello (electron-builder).",
+  "author": "Your name",
+  "license": "MIT",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "build": "esbuild preload.src.js --bundle --platform=node --format=cjs --external:electron --outfile=dist/preload.js",
+    "start": "npm run build && electron .",
+    "dist": "npm run build && electron-builder --win --x64 --publish never"
+  },
+  "dependencies": {
+    "native-biometrics": "^0.2.0-beta.1"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.0.12",
+    "esbuild": "^0.28.2"
+  }
+}

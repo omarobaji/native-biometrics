@@ -7,6 +7,10 @@
 //                    (macOS: then signed with the hardened runtime, ad-hoc)
 //   forge            Electron Forge + auto-unpack-natives    -> binary loads from app.asar.unpacked
 //   forge-negative   Electron Forge, asar: {} (NO unpacking) -> loader answers binary_in_asar
+//   builder-signed   (Windows) electron-builder with a self-signed test certificate (PK4)
+//   template-builder, template-forge (Windows) templates/* as an app developer gets them (EX1)
+//   forge-signed     (Windows) Electron Forge + windowsSign with the same certificate (PK4)
+//                    both must leave an Authenticode signature on the .node in app.asar.unpacked
 //
 // Not provable in CI: GitHub's macOS runners have System Integrity Protection off, so macOS does not
 // enforce library validation there (loadReason signature_rejected), and there is no Developer ID, so
@@ -18,6 +22,7 @@
 import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -26,7 +31,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkReport } from "./assert-report.mjs";
 
@@ -38,11 +43,30 @@ const FIXTURES = {
   builder: { expectation: "loads" },
   forge: { expectation: "loads" },
   "forge-negative": { expectation: "binary_in_asar" },
+  "builder-signed": { expectation: "loads", signed: true },
+  "forge-signed": { expectation: "loads", signed: true },
+  // EX1: the starter templates, packaged with their own config; only verify-package judges the output.
+  "template-builder": { expectation: "loads", template: "electron-builder" },
+  "template-forge": { expectation: "loads", template: "electron-forge-vite" },
 };
 const mac = process.platform === "darwin";
 const platform = mac ? "darwin" : "win32";
 const arch = process.arch;
 const bindingFolder = mac ? "darwin-universal" : "win32-x64-msvc";
+
+// Windows PowerShell 5.1 by absolute path: the PKI module (New-SelfSignedCertificate, the Cert: drive)
+// is not loaded by every `powershell` found on PATH.
+const WINDOWS_POWERSHELL = join(
+  process.env.SystemRoot ?? "C:\\Windows",
+  "System32",
+  "WindowsPowerShell",
+  "v1.0",
+  "powershell.exe",
+);
+
+// Windows PowerShell 5.1 cannot autoload its modules (the Cert: drive) when it inherits the PSModulePath
+// of PowerShell 7, the runner's default shell, so child PowerShell processes get the environment without it.
+const { PSModulePath: _inheritedModulePath, ...POWERSHELL_ENV } = process.env;
 
 const log = (msg) => console.log(`[fixtures] ${msg}`);
 
@@ -149,7 +173,58 @@ function stageApp(name, tarballs) {
   return app;
 }
 
-function packageWithBuilder(app) {
+/** EX1: copies templates/<template> and points its native-biometrics dependency at the tarballs. */
+function stageTemplate(name, template, tarballs) {
+  const app = join(work, name, "app");
+  rmSync(join(work, name), { recursive: true, force: true });
+  mkdirSync(join(work, name), { recursive: true });
+  const source = join(root, "templates", template);
+  cpSync(source, app, {
+    recursive: true,
+    // Leftovers of a local run, judged by the path inside the template only.
+    filter: (src) => !/^(node_modules|dist|out|\.vite)([\\/]|$)/.test(relative(source, src)),
+  });
+  const pkgFile = join(app, "package.json");
+  const pkg = readJson(pkgFile);
+  pkg.dependencies = {
+    ...pkg.dependencies,
+    "native-biometrics": `file:${tarballs.main}`,
+    [`@native-biometrics/binding-${bindingFolder}`]: `file:${tarballs.binding}`,
+  };
+  writeFileSync(pkgFile, JSON.stringify(pkg, null, 2));
+  npm(["install", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: app });
+  return app;
+}
+
+/** EX1: `npm run build`, then electron-builder with the template's own electron-builder.yml. */
+function packageTemplateWithBuilder(app) {
+  npm(["run", "build"], { cwd: app });
+  const cli = join(app, "node_modules", "electron-builder", "cli.js");
+  must(
+    process.execPath,
+    [
+      cli,
+      "--dir",
+      "--win",
+      "--x64",
+      "--publish",
+      "never",
+      // No signing tools in CI: this only skips editing the exe, not the unpack rule under test.
+      "-c.win.signAndEditExecutable=false",
+    ],
+    { cwd: app, env: { ...process.env, CSC_IDENTITY_AUTO_DISCOVERY: "false" } },
+  );
+  return join(app, "dist", "win-unpacked");
+}
+
+/** EX1: `electron-forge package` with the template's own forge.config.mjs (Vite builds inside it). */
+function packageTemplateWithForge(app) {
+  const cli = join(app, "node_modules", "@electron-forge", "cli", "dist", "electron-forge.js");
+  must(process.execPath, [cli, "package", "--platform", "win32", "--arch", "x64"], { cwd: app });
+  return join(app, "out", "Biometrics Starter-win32-x64");
+}
+
+function packageWithBuilder(app, cert) {
   writeFileSync(
     join(app, "electron-builder.json"),
     JSON.stringify(
@@ -164,7 +239,19 @@ function packageWithBuilder(app) {
         npmRebuild: false,
         // Signed below with the hardened runtime: CI has no certificate for electron-builder to use.
         mac: { target: "dir", identity: null },
-        win: { target: "dir", signAndEditExecutable: false },
+        // Signed fixture (PK4): exactly the config docs/PACKAGING.md documents. Unsigned fixture:
+        // nothing to sign with.
+        win: cert
+          ? {
+              target: "dir",
+              signtoolOptions: {
+                certificateFile: cert.file,
+                certificatePassword: cert.password,
+                signingHashAlgorithms: ["sha256"],
+              },
+              signExts: [".node"],
+            }
+          : { target: "dir", signAndEditExecutable: false },
       },
       null,
       2,
@@ -217,7 +304,7 @@ function signHardened(path, entitlements) {
   must("codesign", ["--verify", "--strict", "--deep", path]);
 }
 
-function packageWithForge(app, unpack) {
+function packageWithForge(app, unpack, cert) {
   // Resolve the plugin the way Node does from the tools folder: Forge 8 packages are ESM-only
   // with an "exports" map and no "main", so a require() of the package folder path fails.
   const plugin = createRequire(join(tools, "package.json")).resolve(
@@ -231,7 +318,12 @@ function packageWithForge(app, unpack) {
     join(app, "forge.config.cjs"),
     `const { AutoUnpackNativesPlugin } = require(${JSON.stringify(plugin)});
 module.exports = {
-  packagerConfig: { asar: ${asar}, name: "NbFixture" },
+  packagerConfig: { asar: ${asar}, name: "NbFixture"${
+    cert
+      ? `,
+    windowsSign: { certificateFile: ${JSON.stringify(cert.file)}, certificatePassword: ${JSON.stringify(cert.password)}, hashes: ["sha256"] }`
+      : ""
+  } },
   plugins: ${unpack ? "[new AutoUnpackNativesPlugin({})]" : "[]"},
 };
 `,
@@ -239,6 +331,77 @@ module.exports = {
   const cli = join(tools, "node_modules", "@electron-forge", "cli", "dist", "electron-forge.js");
   must(process.execPath, [cli, "package", "--platform", platform, "--arch", arch], { cwd: app });
   return join(app, "out", `NbFixture-${platform}-${arch}`);
+}
+
+/** Windows: creates a self-signed code-signing certificate and exports it as a .pfx (PK4). */
+function createTestCertificate() {
+  const file = join(work, "test-signing.pfx");
+  const password = "nb-fixture-test-only";
+  const subject = "CN=native-biometrics fixture test";
+  const script = [
+    "$ErrorActionPreference = 'Stop'",
+    `$c = New-SelfSignedCertificate -Type CodeSigningCert -Subject '${subject}' -CertStoreLocation Cert:\\CurrentUser\\My`,
+    `$p = ConvertTo-SecureString -String '${password}' -Force -AsPlainText`,
+    `Export-PfxCertificate -Cert $c -FilePath '${file}' -Password $p | Out-Null`,
+  ].join("; ");
+  must(WINDOWS_POWERSHELL, ["-NoProfile", "-NonInteractive", "-Command", script], {
+    env: POWERSHELL_ENV,
+  });
+  return { file, password, subject };
+}
+
+function walkFiles(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? walkFiles(join(dir, e.name)) : [join(dir, e.name)],
+  );
+}
+
+/** Windows: Authenticode signer subject (or "") of every .exe, .dll and .node under `dir`. */
+function readSignatures(dir) {
+  const files = walkFiles(dir).filter((f) => /\.(exe|dll|node)$/i.test(f));
+  const listFile = join(work, "to-check.json");
+  writeFileSync(listFile, JSON.stringify(files));
+  const script =
+    `$f = Get-Content -Raw '${listFile}' | ConvertFrom-Json; ` +
+    "$f | ForEach-Object { $s = Get-AuthenticodeSignature -LiteralPath $_; " +
+    "[pscustomobject]@{ path = $_; status = [string]$s.Status; " +
+    "subject = $(if ($s.SignerCertificate) { $s.SignerCertificate.Subject } else { '' }) } } | " +
+    "ConvertTo-Json -Compress";
+  const result = spawnSync(
+    WINDOWS_POWERSHELL,
+    ["-NoProfile", "-NonInteractive", "-Command", script],
+    {
+      encoding: "utf8",
+      env: POWERSHELL_ENV,
+    },
+  );
+  if (result.status !== 0) throw new Error(`Get-AuthenticodeSignature failed: ${result.stderr}`);
+  const parsed = JSON.parse(result.stdout);
+  return Array.isArray(parsed) ? parsed : [parsed];
+}
+
+/** PK4: the app's certificate must sign the .node (and the exe) in the packaged output. */
+function checkSigned(dir, cert) {
+  const rows = readSignatures(dir);
+  for (const row of rows) {
+    log(
+      `  ${row.subject ? "signed  " : "unsigned"} ${row.status.padEnd(12)} ${relative(dir, row.path)}`,
+    );
+  }
+  const problems = [];
+  const mine = (row) => row.subject === cert.subject;
+  const nodes = rows.filter((r) => /\.node$/i.test(r.path));
+  if (nodes.length === 0) problems.push("no .node file found in the packaged output.");
+  for (const row of nodes) {
+    if (!mine(row))
+      problems.push(`${relative(dir, row.path)} is not signed with the app certificate.`);
+    if (!/app\.asar\.unpacked/.test(row.path))
+      problems.push(`${relative(dir, row.path)} is not under app.asar.unpacked.`);
+  }
+  if (!rows.some((r) => /NbFixture\.exe$/i.test(r.path) && mine(r))) {
+    problems.push("NbFixture.exe is not signed with the app certificate.");
+  }
+  return problems;
 }
 
 function listTree(dir, depth) {
@@ -283,7 +446,11 @@ function main() {
     process.exit(2);
   }
   const wanted = process.argv.slice(2);
-  const names = wanted.length > 0 ? wanted : Object.keys(FIXTURES);
+  // The signed fixtures need signtool and the certificate store: Windows only.
+  const names =
+    wanted.length > 0
+      ? wanted
+      : Object.keys(FIXTURES).filter((n) => !(mac && (FIXTURES[n].signed || FIXTURES[n].template)));
   for (const name of names) {
     if (!(name in FIXTURES)) {
       console.error(
@@ -295,13 +462,31 @@ function main() {
   mkdirSync(work, { recursive: true });
   const tarballs = buildTarballs();
   const failures = [];
+  const cert = names.some((n) => FIXTURES[n].signed) && !mac ? createTestCertificate() : undefined;
   for (const name of names) {
-    const { expectation } = FIXTURES[name];
+    const { expectation, signed, template } = FIXTURES[name];
     log(`=== ${name} (expects: ${expectation}) ===`);
     try {
+      if (template) {
+        const staged = stageTemplate(name, template, tarballs);
+        const dir =
+          template === "electron-builder"
+            ? packageTemplateWithBuilder(staged)
+            : packageTemplateWithForge(staged);
+        const verify = verifyPackageExit(dir);
+        if (verify !== 0)
+          failures.push(`${name}: verify-package exited with ${verify}, expected 0.`);
+        else log(`${name}: OK`);
+        continue;
+      }
       const app = stageApp(name, tarballs);
-      const dir =
-        name === "builder" ? packageWithBuilder(app) : packageWithForge(app, name === "forge");
+      const dir = name.startsWith("builder")
+        ? packageWithBuilder(app, signed ? cert : undefined)
+        : packageWithForge(
+            app,
+            name.startsWith("forge") && name !== "forge-negative",
+            signed ? cert : undefined,
+          );
       const report = runPackaged(dir, name);
       const problems = checkReport(expectation, report);
       // verify-package looks for the binary outside app.asar: found when unpacked, not when not.
@@ -314,6 +499,7 @@ function main() {
           `verify-package exited with ${verify}, expected 1 (binary only inside app.asar).`,
         );
       }
+      if (signed && cert) problems.push(...checkSigned(dir, cert));
       if (problems.length > 0) failures.push(`${name}: ${problems.join(" ")}`);
       else log(`${name}: OK`);
     } catch (error) {

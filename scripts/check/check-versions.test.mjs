@@ -78,3 +78,13 @@ test("a drifting darwin-universal package fails like any binding (MAC-024)", () 
   i.bindings[2] = B("darwin-universal");
   assert.deepEqual(checkVersions(i).problems, []);
 });
+
+test("templates: the dependency must be a caret range on the current version", () => {
+  const tpl = (dep) => ({ name: "tpl", dependencies: { "native-biometrics": dep } });
+  const base = { ...good(), main: { name: "native-biometrics", version: "1.2.3" } };
+  assert.deepEqual(checkVersions({ ...base, templates: [tpl("^1.2.3")] }).problems, []);
+  assert.match(
+    checkVersions({ ...base, templates: [tpl("^1.2.2")] }).problems.join("\n"),
+    /tpl: depends on native-biometrics \^1\.2\.2, expected \^1\.2\.3/,
+  );
+});

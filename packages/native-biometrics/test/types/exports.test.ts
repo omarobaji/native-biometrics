@@ -26,6 +26,7 @@ describe("package exports", () => {
         "./electron",
         "./electron/preload",
         "./experimental",
+        "./nodert",
         "./package.json",
         "./testing",
       ].sort(),

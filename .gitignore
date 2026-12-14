@@ -37,3 +37,7 @@ packages/native-biometrics/test/.native/
 fixtures/.work/
 docs/api/
 test-results/
+
+# Starter templates: build output
+templates/*/.vite/
+templates/*/out/

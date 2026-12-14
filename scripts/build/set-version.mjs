@@ -2,6 +2,7 @@
 // Sets one version everywhere it must agree (backlog RE4, decision 0021):
 //   - packages/native-biometrics/package.json
 //   - every npm/*/package.json (the binding packages)
+//   - templates/*/package.json: the dependency on native-biometrics becomes ^<version>
 //   - [workspace.package] version and the native-biometrics-core path dependency
 //     in Cargo.toml, and the two workspace crates in Cargo.lock
 //   - the workspace entry in package-lock.json (the private root stays 0.0.0)
@@ -35,6 +36,15 @@ export function versionProblem(version) {
 export function setPackageVersion(text, version) {
   const json = JSON.parse(text);
   json.version = version;
+  return `${JSON.stringify(json, null, 2)}\n`;
+}
+
+/** @param {string} text a template package.json text @param {string} version */
+export function setTemplateDependency(text, version) {
+  const json = JSON.parse(text);
+  if (json.dependencies?.["native-biometrics"] === undefined)
+    throw new Error(`${json.name}: no dependency on native-biometrics`);
+  json.dependencies["native-biometrics"] = `^${version}`;
   return `${JSON.stringify(json, null, 2)}\n`;
 }
 
@@ -89,6 +99,9 @@ function main(argv) {
   edit("packages/native-biometrics/package.json", setPackageVersion);
   for (const e of readdirSync(join(root, "npm"), { withFileTypes: true })) {
     if (e.isDirectory()) edit(`npm/${e.name}/package.json`, setPackageVersion);
+  }
+  for (const e of readdirSync(join(root, "templates"), { withFileTypes: true })) {
+    if (e.isDirectory()) edit(`templates/${e.name}/package.json`, setTemplateDependency);
   }
   edit("Cargo.toml", setCargoVersion);
   edit("Cargo.lock", setLockVersion);

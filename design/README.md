@@ -17,7 +17,7 @@ Live canvas (private to the owner until shared): https://claude.ai/artifact/RnVe
 |---|---|---|
 | Overview: the auth pipeline | [snapshots/Main.html](snapshots/Main.html) | Five stages (load, check, prompt, result, act), owner of each scenario, four principles |
 | Outcomes and error contract | [snapshots/Results.html](snapshots/Results.html) | Every result code, when it happens, owner, recommended app response |
-| Prompt, window and UI scenarios | [snapshots/Prompt.html](snapshots/Prompt.html) | Unlock screen states, 12 window and session scenarios |
+| Prompt, window and UI scenarios | [snapshots/Prompt.html](snapshots/Prompt.html) | Unlock screen states, 20 window and session scenarios |
 | Install, build, ship, run | [snapshots/Runtime.html](snapshots/Runtime.html) | Native-module failure modes, isolation modes, install/CI/packaging/runtime checks |
 | Developer experience and platforms | [snapshots/Developer.html](snapshots/Developer.html) | Code example, platform plan, testing, migration, logging |
 

@@ -109,6 +109,19 @@ Tests: L1, L3, L4, L5 are covered by `packages/native-biometrics/test/loader/loa
 | W11 | Message text and translation | App ships in Arabic, French, English | Accepts reason as given up to 250 characters (code points, so Arabic counts like Latin); warns above 200; `invalid_argument` above 250 | Short translated reason, no secrets | App |
 | W12 | Prompt requested from renderer | React screen confirms a payment | IPC handler accepting only trusted windows | Expose one function via preload | Package |
 
+### Unlock sessions (S1–S8, experimental; `createUnlockSession`, `test/unit/unlock-session.test.ts`)
+
+| ID | Scenario | Real situation | Package does | App does | Owner |
+|---|---|---|---|---|---|
+| S1 | Prompt only while locked | User opens three protected screens in a minute | `unlock()` prompts once, then answers `{ ok: true }` from the session | One session per app; call `unlock()` before each protected action | Package |
+| S2 | Grace period | The grace time runs out, or the clock jumps after sleep | Locks at `graceMs`; also checks the clock, so a late timer cannot extend it | Choose a short `graceMs` | Package |
+| S3 | Re-lock on lock screen, suspend, idle | User locks the PC or leaves for lunch | Re-locks on signals from the injected `powerEvents`; Electron entry has `electronPowerEvents()` | Plain Node: pass your own `powerEvents`, else only the grace period applies | App |
+| S4 | Concurrent unlock | Two screens call `unlock()` together | Share one prompt and one result | Nothing | Package |
+| S5 | Failed prompt | User cancels or the OS refuses | Stays locked; normal result code returned | Show the fallback as usual | Package |
+| S6 | Lock during a prompt | Screen locks while the dialog is open | Cancels the prompt, stays locked; a late success is reported as `aborted`, never kept | Nothing | Package |
+| S7 | `lock()`, `onLock`, `dispose()` | App locks on logout or quit | `lock()` idempotent; `onLock(reason)` only on a real unlocked → locked change; `dispose()` unsubscribes | Hide protected content in `onLock` | Package |
+| S8 | Invalid arguments | `graceMs` is 0, a string or missing | `invalid_argument` thrown at creation | Fix the call | Package |
+
 ## 6. Install, build, ship, run
 
 ### Known failure modes of compiled native modules

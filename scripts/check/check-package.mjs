@@ -20,8 +20,11 @@ import { syncPackageDocs } from "../build/sync-package-docs.mjs";
 // 2026-12-08: source maps dropped (they embedded the TypeScript source and were
 // 423 kB of 703 kB). Measured with macOS and worker isolation: 80 kB packed /
 // 280 kB unpacked. Budgets leave room for growth; raise only deliberately.
-export const MAX_PACKED_BYTES = 100_000;
-export const MAX_UNPACKED_BYTES = 340_000;
+// 2026-12-14 (owner request): key-bound mode (#35), createUnlockSession and the
+// native-biometrics/nodert subpath together measure 102 381 B packed / 359 988 B
+// unpacked; budgets raised to 110 kB / 380 kB.
+export const MAX_PACKED_BYTES = 110_000;
+export const MAX_UNPACKED_BYTES = 380_000;
 
 const formats = ["cjs", "mjs"];
 const dts = ["d.cts", "d.mts"];
@@ -42,11 +45,16 @@ export const EXPECTED_FILES = [
     "helper",
     "index",
     "testing",
+    "nodert",
     "electron/index",
     "electron/preload",
   ].flatMap((n) => [...withFormats(`dist/${n}`, formats), ...dts.map((e) => `dist/${n}.${e}`)]),
-  "dist/client-HASH.d.mts",
-  "dist/client-HASH.d.cts",
+  "dist/session-HASH.d.mts",
+  "dist/session-HASH.d.cts",
+  // nodert.ts imports ./index.js, so index and nodert share these chunks (one default client).
+  "dist/index-HASH.d.mts",
+  "dist/index-HASH.d.cts",
+  ...withFormats("dist/src-HASH", formats),
   ...withFormats("dist/client-HASH", formats),
   ...withFormats("dist/make-error-HASH", formats),
   ...withFormats("dist/protocol-HASH", formats),
