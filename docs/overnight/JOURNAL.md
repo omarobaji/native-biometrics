@@ -51,3 +51,7 @@ Full history before the 2026-12-12 cleanup: `git show 133512c:docs/overnight/JOU
 - Done: fixed Biome lint error in `check-workflows.test.mjs` (`5592986`); lint now green. CI still red only on the size budget (B-12).
 - Changed: nothing user-visible (test file formatting).
 - Needs owner: yes, B-12 (raise the package size budgets or cut code).
+
+### 2026-12-14 · owner request: CI red on size budget
+- Done: raised `check-package.mjs` budgets to 110 kB packed / 380 kB unpacked (measured 102 381 / 359 988); B-12 closed. RUNBOOK hard limit 9: never leave CI red.
+- Needs owner: no.

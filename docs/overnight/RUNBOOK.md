@@ -36,6 +36,13 @@ if none exists.
    (Hello prompt behaviour, focus, RDP, lockout), do not assert it in docs or
    code comments: add it to `MANUAL-WINDOWS-CHECKLIST.md` as something to
    verify, and mark the related backlog item `needs-device`.
+9. **Never leave CI red.** A run may not end, and may not report itself done or
+   idle, while the latest commit on `overnight/hardening` has a failing check.
+   Red CI is always the first task. Fix the cause; if the only fix is a
+   deliberate budget or policy change you may not make, and the owner is not
+   reachable in this run, record it in `BLOCKED.md`, send a notification, and say
+   in the final reply that CI is red. The owner's explicit instruction in a live
+   session authorises such a change (note it in the commit).
 8. Keep each run small. At most **3 backlog tasks** or about 45 minutes,
    whichever comes first. Stop cleanly; the next run continues.
 

@@ -20,8 +20,11 @@ import { syncPackageDocs } from "../build/sync-package-docs.mjs";
 // 2026-12-08: source maps dropped (they embedded the TypeScript source and were
 // 423 kB of 703 kB). Measured with macOS and worker isolation: 80 kB packed /
 // 280 kB unpacked. Budgets leave room for growth; raise only deliberately.
-export const MAX_PACKED_BYTES = 100_000;
-export const MAX_UNPACKED_BYTES = 340_000;
+// 2026-12-14 (owner request): key-bound mode (#35), createUnlockSession and the
+// native-biometrics/nodert subpath together measure 102 381 B packed / 359 988 B
+// unpacked; budgets raised to 110 kB / 380 kB.
+export const MAX_PACKED_BYTES = 110_000;
+export const MAX_UNPACKED_BYTES = 380_000;
 
 const formats = ["cjs", "mjs"];
 const dts = ["d.cts", "d.mts"];
