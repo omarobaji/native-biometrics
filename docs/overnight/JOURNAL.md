@@ -46,3 +46,8 @@ Full history before the 2026-12-12 cleanup: `git show 133512c:docs/overnight/JOU
 - Done: `@native-biometrics/nodert-compat` removed; the same code and tests now live at `packages/native-biometrics/src/nodert.ts` and `test/unit/nodert.test.ts`, exported as `native-biometrics/nodert`. Removed from `release.yml`, `set-version`, `check-versions` and the root scripts; RELEASING.md is back to five packages; B-11 closed (no sixth npm name to reserve); MIGRATING-FROM-NODERT.md and README point at the new import.
 - Changed: `check-package.mjs` expects the extra `nodert` files and the shared `index`/`src` chunks (nodert imports `./index.js`, so both entries share one default client).
 - Needs owner: no. The unpublished-package README is gone; its content is in docs/MIGRATING-FROM-NODERT.md.
+
+### 2026-12-14 · run 58
+- Done: fixed Biome lint error in `check-workflows.test.mjs` (`5592986`); lint now green. CI still red only on the size budget (B-12).
+- Changed: nothing user-visible (test file formatting).
+- Needs owner: yes, B-12 (raise the package size budgets or cut code).
