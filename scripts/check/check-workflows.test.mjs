@@ -44,13 +44,10 @@ test("pull_request_target is rejected", () => {
 
 test("secrets in a pull_request workflow are rejected, GITHUB_TOKEN is not", () => {
   assert.ok(
-    has(
-      good.replace("echo hi", "echo " + expr("secrets.NPM_TOKEN") + ""),
-      "secrets are referenced",
-    ),
+    has(good.replace("echo hi", `echo ${expr("secrets.NPM_TOKEN")}`), "secrets are referenced"),
   );
   assert.deepEqual(
-    checkWorkflow("w.yml", good.replace("echo hi", "echo " + expr("secrets.GITHUB_TOKEN") + "")),
+    checkWorkflow("w.yml", good.replace("echo hi", `echo ${expr("secrets.GITHUB_TOKEN")}`)),
     [],
   );
 });
