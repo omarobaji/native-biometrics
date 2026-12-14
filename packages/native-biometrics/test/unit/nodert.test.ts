@@ -171,3 +171,26 @@ describe("package entry", () => {
     );
   });
 });
+
+describe("a client that rejects", () => {
+  const boom = new Error("boom");
+  const client = {
+    isAvailable: () => Promise.reject(boom),
+    verify: () => Promise.reject("plain string"),
+  };
+  it("checkAvailabilityAsync passes the rejection to the callback", async () => {
+    const v = createUserConsentVerifier({ client });
+    const { error } = await call<UserConsentVerifierAvailability>((cb) =>
+      v.checkAvailabilityAsync(cb),
+    );
+    expect(error).toBe(boom);
+  });
+  it("requestVerificationAsync wraps a non-Error rejection", async () => {
+    const v = createUserConsentVerifier({ client });
+    const { error } = await call<UserConsentVerificationResult>((cb) =>
+      v.requestVerificationAsync("Unlock", cb),
+    );
+    expect(error).toBeInstanceOf(Error);
+    expect(error?.message).toBe("plain string");
+  });
+});

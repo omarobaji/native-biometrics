@@ -88,6 +88,11 @@ function deliver(run: () => void): void {
   process.nextTick(run);
 }
 
+/** A client that rejects (the contract says it never does) still reaches the callback. */
+function toError(error: unknown): Error {
+  return error instanceof Error ? error : new Error(String(error));
+}
+
 /**
  * Builds a `UserConsentVerifier` over a given client (or window). The default
  * export {@link UserConsentVerifier} is `createUserConsentVerifier()`.
@@ -97,17 +102,22 @@ export function createUserConsentVerifier(options: CompatOptions = {}): UserCons
   return {
     checkAvailabilityAsync(callback: Callback<UserConsentVerifierAvailability>): void {
       requireCallback(callback);
-      void client.isAvailable().then((availability) => {
-        if (availability.available) {
-          deliver(() => callback(null, UserConsentVerifierAvailability.available));
-          return;
-        }
-        const value = (SHARED as Record<string, UserConsentVerifierAvailability>)[
-          availability.reason
-        ];
-        // Reasons without a NodeRT value (retries_exhausted, timeout, load failures, ...) are errors.
-        deliver(() => (value === undefined ? callback(availability.error) : callback(null, value)));
-      });
+      void client.isAvailable().then(
+        (availability) => {
+          if (availability.available) {
+            deliver(() => callback(null, UserConsentVerifierAvailability.available));
+            return;
+          }
+          const value = (SHARED as Record<string, UserConsentVerifierAvailability>)[
+            availability.reason
+          ];
+          // Reasons without a NodeRT value (retries_exhausted, timeout, load failures, ...) are errors.
+          deliver(() =>
+            value === undefined ? callback(availability.error) : callback(null, value),
+          );
+        },
+        (error: unknown) => deliver(() => callback(toError(error))),
+      );
     },
     requestVerificationAsync(
       message: string,
@@ -119,15 +129,18 @@ export function createUserConsentVerifier(options: CompatOptions = {}): UserCons
         options.window === undefined
           ? client.verify({ reason: message })
           : client.verify({ reason: message, window: options.window });
-      void pending.then((result) => {
-        if (result.ok) {
-          deliver(() => callback(null, UserConsentVerificationResult.verified));
-          return;
-        }
-        const value = VERIFY_VALUES[result.code];
-        // aborted, timeout, already_in_progress, prompt_still_open, window_unavailable, unknown, ...: errors.
-        deliver(() => (value === undefined ? callback(result.error) : callback(null, value)));
-      });
+      void pending.then(
+        (result) => {
+          if (result.ok) {
+            deliver(() => callback(null, UserConsentVerificationResult.verified));
+            return;
+          }
+          const value = VERIFY_VALUES[result.code];
+          // aborted, timeout, already_in_progress, prompt_still_open, window_unavailable, unknown, ...: errors.
+          deliver(() => (value === undefined ? callback(result.error) : callback(null, value)));
+        },
+        (error: unknown) => deliver(() => callback(toError(error))),
+      );
     },
   };
 }
