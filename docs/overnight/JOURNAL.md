@@ -55,3 +55,13 @@ Full history before the 2026-12-12 cleanup: `git show 133512c:docs/overnight/JOU
 ### 2026-12-14 · owner request: CI red on size budget
 - Done: raised `check-package.mjs` budgets to 110 kB packed / 380 kB unpacked (measured 102 381 / 359 988); B-12 closed. RUNBOOK hard limit 9: never leave CI red.
 - Needs owner: no.
+
+### 2026-12-15 · run 59
+- Done: main CI was red only on a lychee 503 (googlesource); re-run once, green. GR2 moved to BLOCKED (B-13), nothing built.
+- Changed: docs only (BACKLOG, BLOCKED, JOURNAL).
+- Needs owner: yes, B-13 (GR2 needs a live session to verify links).
+
+### 2026-12-15 · run 60
+- Done: KB0 closed as superseded by #35 (all three documents exist, device questions are in the checklist); docs only.
+- Changed: BACKLOG only.
+- Needs owner: no (B-13 still open).
