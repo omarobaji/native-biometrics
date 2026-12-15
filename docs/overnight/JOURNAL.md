@@ -61,3 +61,7 @@ Full history before the 2026-12-12 cleanup: `git show 133512c:docs/overnight/JOU
 - Changed: docs only (BACKLOG, BLOCKED, JOURNAL).
 - Needs owner: yes, B-13 (GR2 needs a live session to verify links).
 
+### 2026-12-15 · run 60
+- Done: KB0 closed as superseded by #35 (all three documents exist, device questions are in the checklist); docs only.
+- Changed: BACKLOG only.
+- Needs owner: no (B-13 still open).
