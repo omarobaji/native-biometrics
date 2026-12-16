@@ -33,7 +33,7 @@ class BiometricError extends Error {
     canceledBy?: "user" | "system"; // macOS, canceled
     lockedOut?: boolean;     // macOS, retries_exhausted: Touch ID locked until the Mac password is used
     loadReason?: "binary_not_found" | "binary_in_asar" | "wrong_arch" | "load_blocked" | "signature_rejected" | "other";
-    helperReason?: "start_timeout" | "crashed" | "spawn_failed";
+    helperReason?: "start_timeout" | "crashed" | "spawn_failed" | "unresponsive";
     windowProblem?: "destroyed" | "minimized" | "hidden" | "not_shown";
     pathsTried?: string[];
     durationMs?: number;
@@ -225,6 +225,7 @@ Isolation `"process"` and `"worker"` only.
 | `start_timeout` | The biometrics helper did not start within {helperStartupTimeoutMs} ms. | The machine is slow or busy, or antivirus delayed loading the native binary. | Raise the timeout on slow machines; check antivirus logs. |
 | `crashed` | The biometrics helper exited unexpectedly. | The native code or the OS failed inside the helper; your app kept running because of isolation. | The next call restarts it (at most 3 restarts per minute, then `reload()`). If it repeats, send `details` in a bug report. |
 | `spawn_failed` | The biometrics helper could not be started. | The OS or a security policy refused to start it (a process or a worker thread), or the helper script is missing from the package. | Check that the app may start child processes or worker threads, and that the package was installed completely. |
+| `unresponsive` | The biometrics helper stopped responding. | The native code or the OS blocked the helper, so it was stopped; your app kept running because of isolation. | The next call starts a new helper (at most 3 restarts per minute, then `reload()`). If it repeats, send `details` in a bug report. |
 
 - **Owner:** Package. **UX:** fall back to password.
 

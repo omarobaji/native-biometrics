@@ -13,7 +13,7 @@
  */
 import type { BiometricsClient, VerifyResult } from "./client.js";
 import { errorFor, invalidArgument } from "./make-error.js";
-import type { VerifyOptions } from "./options/validate.js";
+import { refuseUnknownKeys, type VerifyOptions } from "./options/validate.js";
 
 /** Stops a subscription. Calling it twice is harmless. */
 export type Unsubscribe = () => void;
@@ -46,7 +46,7 @@ export interface UnlockSessionOptions {
   relockOnLock?: boolean;
   /** Re-lock when `powerEvents.onSuspend` fires. Default `true`. */
   relockOnSuspend?: boolean;
-  /** Re-lock after this many ms of user idle time, from `powerEvents.onIdle`. Default: off. */
+  /** Re-lock after this many ms of user idle time. Needs `powerEvents.onIdle`. Default: off. */
   relockOnIdleMs?: number;
   /** Source of lock, suspend and idle signals. Without it only `graceMs` and `lock()` re-lock. */
   powerEvents?: PowerEvents;
@@ -79,6 +79,15 @@ export interface UnlockSession {
 }
 
 const MAX_TIMER_MS = 2_147_483_647;
+const SESSION_KEYS = [
+  "client",
+  "graceMs",
+  "relockOnLock",
+  "relockOnSuspend",
+  "relockOnIdleMs",
+  "powerEvents",
+  "verifyOptions",
+] as const;
 
 function fail(message: string): never {
   throw invalidArgument(message);
@@ -87,6 +96,7 @@ function fail(message: string): never {
 function checkOptions(options: UnlockSessionOptions): void {
   if (typeof options !== "object" || options === null)
     fail("createUnlockSession() needs an options object.");
+  refuseUnknownKeys("createUnlockSession()", options, SESSION_KEYS);
   if (typeof options.client?.verify !== "function")
     fail('"client" must be a native-biometrics client.');
   const { graceMs } = options;
@@ -115,9 +125,24 @@ function checkOptions(options: UnlockSessionOptions): void {
         fail(`"powerEvents.${name}" must be a function.`);
     }
   }
+  // A re-lock the app asked for must never be dropped silently: the session
+  // would stay unlocked where the app expects it to lock.
+  const asked = [
+    ["relockOnLock", options.relockOnLock === true, "onLock"],
+    ["relockOnSuspend", options.relockOnSuspend === true, "onSuspend"],
+    ["relockOnIdleMs", idle !== undefined, "onIdle"],
+  ] as const;
+  for (const [option, wanted, source] of asked) {
+    if (wanted && events?.[source] === undefined)
+      fail(`"${option}" needs "powerEvents.${source}", or the session would never lock on it.`);
+  }
 }
 
-/** Creates an unlock session. **Experimental.** Throws `invalid_argument` for bad options. */
+/**
+ * Creates an unlock session. **Experimental.** Throws `invalid_argument` for bad
+ * options, and when a re-lock signal cannot be set up: a session that misses its
+ * lock signals would stay unlocked.
+ */
 export function createUnlockSession(options: UnlockSessionOptions): UnlockSession {
   checkOptions(options);
   const { client, graceMs, verifyOptions } = options;
@@ -175,27 +200,40 @@ export function createUnlockSession(options: UnlockSessionOptions): UnlockSessio
     timer.unref();
   };
 
-  const subscribe = (start: () => Unsubscribe | undefined): void => {
+  const unsubscribeAll = (): void => {
+    for (const stop of stops.splice(0)) {
+      try {
+        stop();
+      } catch {
+        // Nothing to do: the subscription is being dropped.
+      }
+    }
+  };
+  const subscribe = (name: string, start: () => Unsubscribe | undefined): void => {
     try {
       const stop = start();
       if (typeof stop === "function") stops.push(stop);
-    } catch {
-      // An event source that throws gives no signal; the grace period still applies.
+    } catch (error) {
+      unsubscribeAll();
+      const detail = error instanceof Error ? error.message : String(error);
+      fail(
+        `"powerEvents.${name}" failed, so the session would not lock on that signal: ${detail} In Electron, create the session after the app is ready.`,
+      );
     }
   };
   if (events !== undefined) {
     if (options.relockOnLock !== false && events.onLock !== undefined) {
       const onLock = events.onLock.bind(events);
-      subscribe(() => onLock(() => relock("lock_screen")));
+      subscribe("onLock", () => onLock(() => relock("lock_screen")));
     }
     if (options.relockOnSuspend !== false && events.onSuspend !== undefined) {
       const onSuspend = events.onSuspend.bind(events);
-      subscribe(() => onSuspend(() => relock("suspend")));
+      subscribe("onSuspend", () => onSuspend(() => relock("suspend")));
     }
     if (options.relockOnIdleMs !== undefined && events.onIdle !== undefined) {
       const onIdle = events.onIdle.bind(events);
       const idleMs = options.relockOnIdleMs;
-      subscribe(() => onIdle(idleMs, () => relock("idle")));
+      subscribe("onIdle", () => onIdle(idleMs, () => relock("idle")));
     }
   }
 
@@ -252,13 +290,7 @@ export function createUnlockSession(options: UnlockSessionOptions): UnlockSessio
     },
     dispose(): void {
       relock("manual");
-      for (const stop of stops.splice(0)) {
-        try {
-          stop();
-        } catch {
-          // Nothing to do: the subscription is being dropped.
-        }
-      }
+      unsubscribeAll();
       listeners.clear();
     },
   };

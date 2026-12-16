@@ -17,10 +17,11 @@ import type {
   NativePolicy,
 } from "../driver.js";
 import type { SafeLogger } from "../logger.js";
-import { helperError } from "../make-error.js";
+import { helperError, osError } from "../make-error.js";
 import type { NormalizedConfig } from "../options/validate.js";
 import {
   type HelperMessage,
+  messageId,
   type ParentMessage,
   PROTOCOL_VERSION,
   parseHelperMessage,
@@ -29,6 +30,14 @@ import {
 /** At most this many helper restarts per window, then stay failed until `reload()`. */
 export const MAX_RESTARTS = 3;
 export const RESTART_WINDOW_MS = 60_000;
+
+/** How often a helper with open requests is asked whether it still runs. */
+export const HEARTBEAT_MS = 3_000;
+/**
+ * Unanswered pings before the helper counts as hung. Two, not one: after the
+ * computer sleeps, our timer can fire before the answer to the first is read.
+ */
+export const MAX_UNANSWERED_PINGS = 2;
 
 /** A running helper, whatever spawned it. */
 export interface HelperChannel {
@@ -114,7 +123,9 @@ export const defaultSpawner: HelperSpawner = (helperPath) => {
  */
 export const workerSpawner: HelperSpawner = (helperPath) => {
   // Kept referenced, like the process helper: a script awaiting verify()
-  // must not exit mid-prompt. client.shutdown() terminates it.
+  // must not exit mid-prompt. client.shutdown() terminates it, unless it is
+  // blocked in native code: Node.js cannot interrupt that, and process.exit()
+  // then waits for the thread (ARCHITECTURE.md §7). "process" has no such limit.
   const worker = new Worker(helperPath);
   return {
     send: (message) => worker.postMessage(message),
@@ -136,6 +147,10 @@ interface RunningHelper {
   stopping: boolean;
   /** Ends a start that is still waiting for "ready". Does nothing once started. */
   abandonStart: (failure: DriverFailure) => void;
+  /** Runs while requests are open. */
+  heartbeat: ReturnType<typeof setInterval> | undefined;
+  /** Pings sent since the helper's last message. */
+  unansweredPings: number;
 }
 
 interface Pending {
@@ -149,6 +164,7 @@ export class ProcessDriver implements Driver {
   readonly #logger: SafeLogger;
   readonly #spawner: HelperSpawner;
   readonly #helperPath: string;
+  readonly #heartbeatMs: number;
   #helper: RunningHelper | undefined;
   #ready: Promise<DriverFailure | undefined> | undefined;
   #pending = new Map<number, Pending>();
@@ -163,11 +179,13 @@ export class ProcessDriver implements Driver {
     logger: SafeLogger,
     spawner: HelperSpawner = defaultSpawner,
     helperPath: string = helperScriptPath(),
+    heartbeatMs: number = HEARTBEAT_MS,
   ) {
     this.#config = config;
     this.#logger = logger;
     this.#spawner = spawner;
     this.#helperPath = helperPath;
+    this.#heartbeatMs = heartbeatMs;
   }
 
   /** `helper_failed` for this driver's isolation mode ("process" or "worker"). */
@@ -285,6 +303,7 @@ export class ProcessDriver implements Driver {
     }
     return new Promise((resolve) => {
       this.#pending.set(message.id, { helper, resolve });
+      this.#startHeartbeat(helper);
       try {
         helper.channel.send(message);
       } catch {
@@ -292,6 +311,49 @@ export class ProcessDriver implements Driver {
         resolve({ ok: false, failure: this.#helperError("crashed").toJSON() });
       }
     });
+  }
+
+  /**
+   * Pings `helper` while it has open requests. The start-up watchdog covers only
+   * the start; without this, a helper that hangs later would keep every call
+   * waiting. An open prompt does not block the helper: it still answers.
+   */
+  #startHeartbeat(helper: RunningHelper): void {
+    if (helper.heartbeat !== undefined) return;
+    helper.unansweredPings = 0;
+    helper.heartbeat = setInterval(() => {
+      if (![...this.#pending.values()].some((pending) => pending.helper === helper)) {
+        this.#stopHeartbeat(helper);
+      } else if (helper.unansweredPings >= MAX_UNANSWERED_PINGS) {
+        this.#replaceHung(helper);
+      } else {
+        helper.unansweredPings += 1;
+        try {
+          helper.channel.send({ v: PROTOCOL_VERSION, id: this.#id(), type: "ping" });
+        } catch {
+          // The channel is closed: the exit event fails the open requests.
+        }
+      }
+    }, this.#heartbeatMs);
+    // The helper, not this timer, decides whether the process stays alive.
+    helper.heartbeat.unref();
+  }
+
+  #stopHeartbeat(helper: RunningHelper): void {
+    clearInterval(helper.heartbeat);
+    helper.heartbeat = undefined;
+  }
+
+  /**
+   * Gives up on a helper that no longer answers. Does not wait for its exit: a
+   * worker blocked in native code cannot be stopped.
+   */
+  #replaceHung(helper: RunningHelper): void {
+    this.#stopHeartbeat(helper);
+    this.#logger.error({ event: "helper.unresponsive" });
+    this.#forget(helper);
+    this.#failAll(helper, this.#helperError("unresponsive").toJSON());
+    helper.channel.kill();
   }
 
   /** Starts the helper if needed. Resolves a failure if it cannot run. */
@@ -352,7 +414,13 @@ export class ProcessDriver implements Driver {
         });
         return;
       }
-      const helper: RunningHelper = { channel, stopping: false, abandonStart: finishStart };
+      const helper: RunningHelper = {
+        channel,
+        stopping: false,
+        abandonStart: finishStart,
+        heartbeat: undefined,
+        unansweredPings: 0,
+      };
       this.#helper = helper;
       const startedAt = Date.now();
 
@@ -382,9 +450,11 @@ export class ProcessDriver implements Driver {
       });
 
       channel.onMessage((raw) => {
+        helper.unansweredPings = 0;
         const message = parseHelperMessage(raw);
         if ("invalid" in message) {
           this.#logger.error({ event: "helper.bad_message", problem: message.invalid });
+          this.#failUnreadable(raw, message.invalid);
           return;
         }
         this.#onMessage(message, () => {
@@ -418,8 +488,21 @@ export class ProcessDriver implements Driver {
     this.#ready = undefined;
   }
 
+  /** A reply that cannot be read is still the only reply its request will get. */
+  #failUnreadable(raw: unknown, problem: string): void {
+    const id = messageId(raw);
+    const pending = id === undefined ? undefined : this.#pending.get(id);
+    if (id === undefined || pending === undefined) return;
+    this.#pending.delete(id);
+    const detail = `the helper sent an unreadable reply: ${problem}`;
+    const failure = osError(undefined, detail, this.#config.isolation).toJSON();
+    pending.resolve({ ok: false, failure });
+  }
+
   #onMessage(message: HelperMessage, onReady: () => void): void {
     switch (message.type) {
+      case "pong":
+        return; // any message resets the heartbeat
       case "ready":
         onReady();
         return;

@@ -193,6 +193,14 @@ describe("locks (O4)", () => {
 });
 
 describe("config validation", () => {
+  it("refuses a misspelled option of the call or the config, which would drop a policy", () => {
+    const client = createMockBiometrics({ platform: "darwin" });
+    const typo = { reason: "x", allowDevicePasword: false } as never;
+    invalid(() => client.verify(typo), /unknown option "allowDevicePasword"/);
+    expect(client.calls).toHaveLength(0);
+    invalid(() => normalizeConfig({ lcok: ["reason"] }), /unknown option "lcok"/);
+  });
+
   it("refuses unknown keys, platforms and lock names (typos would be ignored otherwise)", () => {
     invalid(() => normalizeConfig({ defaults: { timeout: 5 } }), /unknown option "timeout"/);
     invalid(() => normalizeConfig({ platforms: { windows: {} } }), /unknown platform "windows"/);

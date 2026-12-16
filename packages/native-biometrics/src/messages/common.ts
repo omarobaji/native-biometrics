@@ -155,4 +155,9 @@ export const HELPER_MESSAGES: Record<HelperReason, MessageEntry> = {
     why: "The OS or a security policy refused to start it (a process or a worker thread), or the helper script is missing from the package.",
     fix: "Check that the app may start child processes or worker threads, and that the package was installed completely.",
   },
+  unresponsive: {
+    message: "The biometrics helper stopped responding.",
+    why: "The native code or the OS blocked the helper, so it was stopped; your app kept running because of isolation.",
+    fix: "The next call starts a new helper (at most 3 restarts per minute, then reload()). If it repeats, send details in a bug report.",
+  },
 };

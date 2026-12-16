@@ -141,17 +141,21 @@ impl Authenticator for WindowsAuthenticator {
             // Ask Windows to cancel anyway (documented contract; ignored today).
             // Runs on the WinRT thread like every WinRT call.
             let _ = run_on_winrt_thread(Box::new(move || {
-                if let Some(op) = running
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .take()
-                {
+                if let Some(op) = take_unlocked(&running) {
                     let _ = op.Cancel();
                 }
             }));
             delivered
         })
     }
+}
+
+/// Takes the value out and releases the lock before returning. `Cancel()` must
+/// not run under the lock: if Windows called the completion handler from inside
+/// it, the handler would wait for that lock forever. (`if let Some(x) =
+/// m.lock()...take()` keeps the lock for its whole body.)
+fn take_unlocked<T>(slot: &Mutex<Option<T>>) -> Option<T> {
+    slot.lock().unwrap_or_else(PoisonError::into_inner).take()
 }
 
 /// Runs `work`; if it panics, answers the caller with an internal error instead
@@ -232,10 +236,7 @@ fn run_verify_job(job: VerifyJob) {
     let on_done = completion.clone();
     let registered = op.when(move |result| {
         os_prompt_closed();
-        running
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take();
+        drop(take_unlocked(&running));
         or_job_failed(&on_done, || {
             // After our own cancel the caller already has `Canceled` (delivered once).
             let delivered = if canceled.load(Ordering::SeqCst) {
@@ -461,6 +462,16 @@ mod tests {
         });
         or_job_failed(&completion, || panic!("a bug in one prompt"));
         assert!(matches!(rx.try_recv(), Ok(Err(CoreError::Internal(_)))));
+    }
+
+    #[test]
+    fn the_running_operation_is_unlocked_while_it_is_canceled() {
+        let running = Mutex::new(Some("operation"));
+        if let Some(op) = take_unlocked(&running) {
+            assert_eq!(op, "operation");
+            assert!(running.try_lock().is_ok(), "the handler would deadlock");
+        }
+        assert_eq!(take_unlocked(&running), None);
     }
 
     #[test]

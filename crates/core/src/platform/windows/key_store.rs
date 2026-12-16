@@ -35,7 +35,7 @@ use zeroize::Zeroize;
 
 use super::hello::{PromptOpen, os_error, reserve_prompt};
 use super::window::prepare_owner_window;
-use super::winrt_thread::run_on_winrt_thread;
+use super::winrt_thread::{Job, run_on_winrt_thread};
 use super::{key_derivation, key_status};
 use crate::authenticator::PendingVerification;
 use crate::completion::Completion;
@@ -89,26 +89,27 @@ impl KeyStore for WindowsKeyStore {
     }
 }
 
-/// Asks Windows to cancel one operation.
-type CancelOperation = Box<dyn FnOnce() + Send>;
-
 /// Lets `cancel()` reach the operation the worker is waiting for.
 #[derive(Default)]
 struct Control {
     canceled: AtomicBool,
-    running: Mutex<Option<CancelOperation>>,
+    /// Asks Windows to cancel the operation.
+    running: Mutex<Option<Job>>,
 }
 
 impl Control {
+    /// Called on the app's thread, so it must not block: Windows is asked on the
+    /// `WinRT` thread, like every `WinRT` call.
     fn cancel(&self) {
         self.canceled.store(true, Ordering::SeqCst);
         let running = self.set_running(None);
         if let Some(cancel_operation) = running {
-            cancel_operation();
+            // Best effort: the caller gets its answer either way.
+            let _ = run_on_winrt_thread(cancel_operation);
         }
     }
 
-    fn set_running(&self, operation: Option<CancelOperation>) -> Option<CancelOperation> {
+    fn set_running(&self, operation: Option<Job>) -> Option<Job> {
         std::mem::replace(
             &mut *self.running.lock().unwrap_or_else(PoisonError::into_inner),
             operation,
@@ -380,6 +381,19 @@ mod tests {
             before_prompt(&request(KeyOperation::Check), &control),
             Err(CoreError::Canceled)
         ));
+    }
+
+    #[test]
+    fn cancel_asks_windows_on_the_winrt_thread_not_the_callers() {
+        let (tx, rx) = mpsc::channel();
+        let control = Control::default();
+        control.set_running(Some(Box::new(move || {
+            tx.send(std::thread::current().name().map(str::to_owned))
+                .unwrap();
+        })));
+        control.cancel();
+        let thread = rx.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert_eq!(thread.as_deref(), Some("native-biometrics-winrt"));
     }
 
     #[test]

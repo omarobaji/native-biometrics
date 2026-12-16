@@ -25,12 +25,22 @@ export type ParentMessage =
       };
     }
   | { v: 1; id: number; type: "cancel"; payload: { verifyId: number } }
-  | { v: 1; id: number; type: "info" };
+  | { v: 1; id: number; type: "info" }
+  /** Is the helper still running its event loop? Answered at once with "pong". */
+  | { v: 1; id: number; type: "ping" };
 
 export type HelperMessage =
   | { v: 1; type: "ready"; payload: { pid: number } }
+  | { v: 1; type: "pong" }
   | { v: 1; id: number; type: "result"; payload: DriverAvailability | DriverVerify | DriverInfo }
   | { v: 1; type: "log"; payload: BiometricsLogEvent };
+
+/** The numeric `id` of a message that may be malformed otherwise. */
+export function messageId(value: unknown): number | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { id } = value as { id?: unknown };
+  return typeof id === "number" ? id : undefined;
+}
 
 /** Validates an incoming helper message; anything unexpected returns a description of what is wrong. */
 export function parseHelperMessage(value: unknown): HelperMessage | { invalid: string } {
@@ -40,6 +50,8 @@ export function parseHelperMessage(value: unknown): HelperMessage | { invalid: s
   if (message["v"] !== PROTOCOL_VERSION)
     return { invalid: `unsupported protocol version ${String(message["v"])}` };
   switch (message["type"]) {
+    case "pong":
+      return message as unknown as HelperMessage;
     case "ready":
     case "log":
       return typeof message["payload"] === "object" && message["payload"] !== null
@@ -64,6 +76,7 @@ export function parseParentMessage(value: unknown): ParentMessage | undefined {
   const payload = message["payload"] as Record<string, unknown> | undefined;
   switch (message["type"]) {
     case "info":
+    case "ping":
       return message as unknown as ParentMessage;
     case "availability":
       return payload !== undefined && isPolicy(payload["policy"])

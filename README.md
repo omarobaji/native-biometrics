@@ -117,7 +117,7 @@ Client config (`createBiometrics`):
 
 | Option | Default | Meaning |
 |---|---|---|
-| `isolation` | `"none"` | `"none"`, `"worker"` (native code in a `worker_thread`: a load that hangs can't stall your main thread) or `"process"` (a helper process: a native crash ends only the helper). See [ARCHITECTURE.md](ARCHITECTURE.md#7-isolation-modes). Does not apply to `native-biometrics/experimental`: protected keys always run in your app's process, so that the key never crosses a pipe. |
+| `isolation` | `"none"` | `"none"`, `"worker"` (native code in a `worker_thread`: a load that hangs can't stall your main thread, but can keep the app from quitting) or `"process"` (a helper process: a native crash ends only the helper). See [ARCHITECTURE.md](ARCHITECTURE.md#7-isolation-modes). Does not apply to `native-biometrics/experimental`: protected keys always run in your app's process, so that the key never crosses a pipe. |
 | `logger` | none | `{ debug, info, warn, error }`. Receives structured events. |
 | `helperStartupTimeoutMs` | `5000` | Isolation `"process"` and `"worker"`: how long the helper may take to start (including loading the binary). |
 | `defaults` | none | Any `verify` option except `window` and `signal`, applied to every call of this client. |
@@ -179,7 +179,7 @@ if (result.ok) console.log("show the secrets");
 
 - `unlock()` returns the same `VerifyResult` as `verify()`; a failed prompt leaves the session locked. `isUnlocked()`, `lock()`, `onLock(cb)` and `dispose()` complete it.
 - A lock, suspend or idle signal cancels an open prompt, and a success that arrives after it is reported as `aborted`: nothing is kept across a lock event.
-- Signals come from `powerEvents`. `electronPowerEvents()` (from `native-biometrics/electron`) is built on Electron's `powerMonitor`; plain Node must pass its own, or only `graceMs` and `lock()` re-lock. Test with `createMockPowerEvents()` from `native-biometrics/testing`.
+- Signals come from `powerEvents`. `electronPowerEvents()` (from `native-biometrics/electron`) is built on Electron's `powerMonitor`; plain Node must pass its own, or only `graceMs` and `lock()` re-lock. A re-lock option whose signal is missing or fails to start throws, so a session never stays unlocked silently. Test with `createMockPowerEvents()` from `native-biometrics/testing`.
 - Like the rest of the package this is a consent check, not a key ([What it protects](#what-it-protects-and-what-it-doesnt)): a session only remembers that the check passed.
 
 ### Logging

@@ -168,7 +168,33 @@ describe("startHelper", () => {
     ]);
   });
 
-  it("onMessage turns a throwing driver into a log message instead of rejecting", async () => {
+  it("a malformed request with an id is refused, so its caller does not wait forever", async () => {
+    const f = fakes();
+    const helper = startHelper(f.env);
+    await helper.handle({ v: 1, id: 3, type: "verify", payload: { owner: 5 } });
+    expect(f.sent[1]).toMatchObject({
+      id: 3,
+      type: "result",
+      payload: { ok: false, failure: { code: "unknown" } },
+    });
+  });
+
+  it("answers a ping at once, also while a prompt is open", async () => {
+    const f = fakes();
+    const helper = startHelper(f.env);
+    const open = helper.handle({
+      v: 1,
+      id: 5,
+      type: "verify",
+      payload: { owner: null, message: "x", ifHidden: "restore", policy: POLICY },
+    });
+    await helper.handle({ v: 1, id: 6, type: "ping" });
+    expect(f.sent.at(-1)).toEqual({ v: 1, type: "pong" });
+    f.answerVerify({ ok: true, outcome: "verified" });
+    await open;
+  });
+
+  it("onMessage answers for a throwing driver and logs it instead of rejecting", async () => {
     const f = fakes();
     f.env.driver.availability = async () => {
       throw new Error("driver exploded");
@@ -176,6 +202,11 @@ describe("startHelper", () => {
     const helper = startHelper(f.env);
     helper.onMessage({ v: 1, id: 1, type: "availability", payload: { policy: POLICY } });
     await new Promise((r) => setTimeout(r, 0));
+    expect(f.sent.at(-2)).toMatchObject({
+      id: 1,
+      type: "result",
+      payload: { ok: false, failure: { code: "unknown" } },
+    });
     expect(f.sent.at(-1)).toEqual({
       v: 1,
       type: "log",

@@ -58,7 +58,7 @@ export type LoadReason =
   | "other";
 
 /** Why the helper failed (`helper_failed`, isolation `"process"` or `"worker"`). */
-export type HelperReason = "start_timeout" | "crashed" | "spawn_failed";
+export type HelperReason = "start_timeout" | "crashed" | "spawn_failed" | "unresponsive";
 
 /** Where native code runs. See ARCHITECTURE.md §7. */
 export type Isolation = "none" | "worker" | "process";
