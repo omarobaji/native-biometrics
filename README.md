@@ -179,7 +179,7 @@ if (result.ok) console.log("show the secrets");
 
 - `unlock()` returns the same `VerifyResult` as `verify()`; a failed prompt leaves the session locked. `isUnlocked()`, `lock()`, `onLock(cb)` and `dispose()` complete it.
 - A lock, suspend or idle signal cancels an open prompt, and a success that arrives after it is reported as `aborted`: nothing is kept across a lock event.
-- Signals come from `powerEvents`. `electronPowerEvents()` (from `native-biometrics/electron`) is built on Electron's `powerMonitor`; plain Node must pass its own, or only `graceMs` and `lock()` re-lock. Test with `createMockPowerEvents()` from `native-biometrics/testing`.
+- Signals come from `powerEvents`. `electronPowerEvents()` (from `native-biometrics/electron`) is built on Electron's `powerMonitor`; plain Node must pass its own, or only `graceMs` and `lock()` re-lock. A re-lock option whose signal is missing or fails to start throws, so a session never stays unlocked silently. Test with `createMockPowerEvents()` from `native-biometrics/testing`.
 - Like the rest of the package this is a consent check, not a key ([What it protects](#what-it-protects-and-what-it-doesnt)): a session only remembers that the check passed.
 
 ### Logging

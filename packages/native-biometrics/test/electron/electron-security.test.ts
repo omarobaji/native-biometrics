@@ -31,7 +31,7 @@ function fake() {
   const sender = Object.assign(new EventEmitter(), { id: 1 });
   const call = (channel: string, event: object, ...args: unknown[]) =>
     handlers.get(`native-biometrics:${channel}`)?.({ sender, ...event }, ...args);
-  return { electron, handlers, call };
+  return { electron, handlers, call, sender };
 }
 
 const main = { url: "app://main/index.html", parent: null };
@@ -106,6 +106,59 @@ describe("Electron helper security (EL3)", () => {
     const result = await f.call("verify", {}, { reason: "x" });
     expect(result).toMatchObject({ ok: false, code: "unknown" });
     expect(JSON.stringify(result)).not.toContain("abc123");
+  });
+
+  it.each([
+    ["the page navigates away", { isMainFrame: true, isSameDocument: false }, false],
+    ["a sub-frame navigates", { isMainFrame: false, isSameDocument: false }, true],
+    ["the page only changes its #fragment", { isMainFrame: true, isSameDocument: true }, true],
+  ])("while the prompt is open, %s", async (_name, navigation, unlocked) => {
+    const f = fake();
+    let verified = 0;
+    registerBiometricsIpc({
+      client: createMockBiometrics({ delayMs: 40 }),
+      isTrustedSender: () => true, // looks at the window only, so it cannot notice
+      onVerified: () => {
+        verified += 1;
+      },
+      electron: f.electron as never,
+    });
+    const pending = f.call("verify", { senderFrame: main }, { reason: "x" });
+    f.sender.emit("did-start-navigation", navigation);
+    await expect(pending).resolves.toMatchObject(
+      unlocked ? { ok: true } : { ok: false, code: "aborted" },
+    );
+    expect(verified).toBe(unlocked ? 1 : 0);
+  });
+
+  it("a sender that is no longer trusted when the prompt ends gets no unlock", async () => {
+    const f = fake();
+    const frame = { ...main };
+    const calls: string[] = [];
+    registerBiometricsIpc({
+      client: createMockBiometrics({ delayMs: 20 }),
+      isTrustedSender: (_wc, sender) => sender?.url.startsWith("app://") === true,
+      onVerified: () => void calls.push("verified"),
+      onFailed: (result) => void calls.push(result.code),
+      electron: f.electron as never,
+    });
+    const pending = f.call("verify", { senderFrame: frame }, { reason: "x" });
+    frame.url = "https://evil.example/";
+    await expect(pending).resolves.toMatchObject({ ok: false, code: "aborted" });
+    expect(calls).toEqual(["aborted"]);
+  });
+
+  it("refuses a misspelled option, which would silently drop a policy", () => {
+    const f = fake();
+    expect(() =>
+      registerBiometricsIpc({
+        client: createMockBiometrics(),
+        isTrustedSender: () => true,
+        resolveOptons: () => ({ allowDevicePassword: false }),
+        electron: f.electron as never,
+      } as never),
+    ).toThrow(/unknown option "resolveOptons"/);
+    expect(f.handlers.size).toBe(0);
   });
 
   it("refuses renderer fields outside the allow-list, such as a window handle, without prompting", async () => {

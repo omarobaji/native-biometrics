@@ -111,23 +111,46 @@ describe("S3 re-lock on lock screen, suspend and idle", () => {
   });
 
   it("without powerEvents only the grace period and lock() apply", async () => {
-    const { session } = setup({}, { powerEvents: undefined });
+    const { session } = setup({}, { powerEvents: undefined, relockOnIdleMs: undefined });
     await go(session);
     expect(session.isUnlocked()).toBe(true);
   });
 
-  it("an event source that throws does not break the session", async () => {
-    const { session } = setup(
-      {},
-      {
-        powerEvents: {
-          onLock() {
-            throw new Error("no powerMonitor");
+  it("a signal that cannot be set up throws, and drops the ones already set up", () => {
+    let lockListeners = 0;
+    const create = () =>
+      setup(
+        {},
+        {
+          relockOnIdleMs: undefined,
+          powerEvents: {
+            onLock() {
+              lockListeners += 1;
+              return () => {
+                lockListeners -= 1;
+              };
+            },
+            onSuspend() {
+              throw new Error("no powerMonitor");
+            },
           },
         },
-      },
-    );
-    expect(await go(session)).toEqual({ ok: true });
+      );
+    expect(create).toThrow(/"powerEvents.onSuspend" failed.*no powerMonitor/);
+    expect(lockListeners).toBe(0);
+  });
+
+  it.each([
+    ["relockOnLock", { relockOnLock: true }],
+    ["relockOnSuspend", { relockOnSuspend: true }],
+    ["relockOnIdleMs", { relockOnIdleMs: 1000 }],
+  ])("%s without its signal is refused instead of ignored", (name, options) => {
+    const client = createMockBiometrics(REASON);
+    for (const powerEvents of [undefined, {}]) {
+      expect(() =>
+        createUnlockSession({ client, graceMs: Infinity, ...options, powerEvents } as never),
+      ).toThrow(new RegExp(`"${name}" needs "powerEvents\\.`));
+    }
   });
 });
 
@@ -273,6 +296,7 @@ describe("S8 arguments", () => {
     [{ graceMs: 10 }],
     [{ client, graceMs: 10, relockOnLock: "yes" }],
     [{ client, graceMs: 10, relockOnIdleMs: 0 }],
+    [{ client, graceMs: 10, relockOnIdelMs: 1000 }], // misspelled
     [{ client, graceMs: 10, powerEvents: { onLock: 1 } }],
     [null],
   ])("rejects %j with invalid_argument", (options) => {
