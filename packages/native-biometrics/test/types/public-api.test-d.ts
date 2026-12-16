@@ -123,7 +123,9 @@ describe("result codes", () => {
       "no_fingerprints" | "no_password" | "keyboard_not_paired" | "keyboard_disconnected" | "no_ui"
     >();
     expectTypeOf<BiometryType>().toEqualTypeOf<"touch_id" | "windows_hello" | "none">();
-    expectTypeOf<HelperReason>().toEqualTypeOf<"start_timeout" | "crashed" | "spawn_failed">();
+    expectTypeOf<HelperReason>().toEqualTypeOf<
+      "start_timeout" | "crashed" | "spawn_failed" | "unresponsive"
+    >();
     expectTypeOf<Isolation>().toEqualTypeOf<"none" | "worker" | "process">();
     expectTypeOf<IfWindowHidden>().toEqualTypeOf<"restore" | "fail" | "unowned">();
   });

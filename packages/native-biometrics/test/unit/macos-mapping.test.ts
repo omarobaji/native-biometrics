@@ -80,7 +80,7 @@ describe("isAvailable() on macOS", () => {
   it("reports Touch ID and that biometrics-only works", async () => {
     await expect(mac().isAvailable()).resolves.toEqual({
       available: true,
-      platform: process.platform,
+      platform: "darwin",
       biometryType: "touch_id",
       biometricsOnly: true,
     });

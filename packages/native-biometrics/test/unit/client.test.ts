@@ -157,7 +157,7 @@ describe("isAvailable()", () => {
     // (macos-mapping.test.ts covers what Windows and macOS add).
     await expect(createMockBiometrics({ platform: "linux" }).isAvailable()).resolves.toEqual({
       available: true,
-      platform: process.platform,
+      platform: "linux",
     });
   });
 

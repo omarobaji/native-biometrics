@@ -90,6 +90,14 @@ function clientWith(spawner: () => HelperChannel) {
   );
 }
 
+/** Same, with a heartbeat fast enough for a test. */
+function heartbeatClient(spawner: () => HelperChannel) {
+  return new Client(
+    config,
+    (c, logger) => new ProcessDriver(c, logger, spawner, "/fake/helper.cjs", 40),
+  );
+}
+
 describe("ProcessDriver", () => {
   it("answers through the helper", async () => {
     const { spawner } = fakeHelper({
@@ -405,6 +413,63 @@ describe("ProcessDriver robustness (TS5)", () => {
     expect(() => driver.cancel(1)).not.toThrow();
   });
 
+  it("an unreadable reply fails its own request instead of leaving it waiting", async () => {
+    const { spawner, helpers } = fakeHelper({
+      onMessage: (m, h) => h.emit({ v: 1, id: m.id, type: "result", payload: null }),
+    });
+    const client = clientWith(spawner);
+    const result = await client.verify({ reason: "x" });
+    expect(result).toMatchObject({ ok: false, code: "unknown" });
+    if (!result.ok) expect(result.error.details.osMessage).toContain("unreadable reply");
+    await expect(client.isAvailable()).resolves.toMatchObject({ reason: "unknown" });
+    expect(helpers).toHaveLength(1);
+    await client.shutdown();
+  });
+
+  it("a helper that hangs after it started is replaced, even if it cannot be killed", async () => {
+    const helpers: FakeHelper[] = [];
+    const client = heartbeatClient(() => {
+      const hung = helpers.length === 0;
+      const helper = new FakeHelper({ onMessage: hung ? () => {} : verified });
+      if (hung) {
+        helper.kill = () => {
+          helper.killed = true; // a worker blocked in native code never exits
+        };
+      }
+      helpers.push(helper);
+      return helper;
+    });
+    const result = await client.verify({ reason: "x" }); // no timeoutMs
+    expect(result).toMatchObject({ ok: false, code: "helper_failed" });
+    if (!result.ok) expect(result.error.details.helperReason).toBe("unresponsive");
+    expect(helpers[0]?.killed).toBe(true);
+    await expect(client.verify({ reason: "x" })).resolves.toEqual({ ok: true });
+    expect(helpers).toHaveLength(2);
+    await client.shutdown();
+  });
+
+  it("a long prompt is left alone while the helper answers pings, which stop with the prompt", async () => {
+    const { spawner, helpers } = fakeHelper({
+      onMessage: (m, h) => m.type === "ping" && h.emit({ v: 1, type: "pong" }),
+    });
+    const client = heartbeatClient(spawner);
+    const pending = client.verify({ reason: "x" });
+    await new Promise((r) => setTimeout(r, 400)); // many heartbeats
+    const helper = helpers[0];
+    const verify = helper?.sent.find((m) => m.type === "verify");
+    if (helper === undefined || verify === undefined) throw new Error("no prompt was sent");
+    expect(helper.killed).toBe(false);
+    verified(verify, helper);
+    await expect(pending).resolves.toEqual({ ok: true });
+    await new Promise((r) => setTimeout(r, 100));
+    const pings = () => helper.sent.filter((m) => m.type === "ping").length;
+    const after = pings();
+    expect(after).toBeGreaterThan(2);
+    await new Promise((r) => setTimeout(r, 150));
+    expect(pings()).toBe(after);
+    await client.shutdown();
+  });
+
   it("garbage of every JSON type, and a 5 MB reply, never break the channel", async () => {
     const huge = "x".repeat(5 * 1024 * 1024);
     const { spawner } = fakeHelper({
@@ -412,7 +477,6 @@ describe("ProcessDriver robustness (TS5)", () => {
         for (const junk of [null, 42, "text", true, [], [1, 2], { v: 1 }, { v: 1, type: "result" }])
           h.emit(junk);
         h.emit({ v: 1, id: "7", type: "result", payload: {} }); // id of the wrong type
-        h.emit({ v: 1, id: m.id, type: "result", payload: null }); // payload of the wrong type
         h.emit({ v: 1, type: "log", payload: { event: "x", filler: huge } });
         if (m.type === "verify")
           h.emit({
@@ -496,6 +560,39 @@ describe.skipIf(!helperBuilt)("real helper process robustness (TS5)", () => {
     );
     const client = clientFor(path);
     await expect(client.verify({ reason: "x" })).resolves.toEqual({ ok: true });
+    await client.shutdown();
+  });
+
+  it("a real process that freezes mid-prompt is killed, and the next prompt works", async () => {
+    const path = script(
+      "freezes.cjs",
+      protocolHelper("if (m.payload.message === 'freeze') for (;;) {}"),
+    );
+    const pids: (number | undefined)[] = [];
+    const client = new Client(
+      { isolation: "process", logger: undefined, helperStartupTimeoutMs: 5_000 },
+      (c, logger) =>
+        new ProcessDriver(
+          c,
+          logger,
+          (helperPath) => {
+            const channel = defaultSpawner(helperPath);
+            channel.onMessage((m) => {
+              const { type, payload } = m as { type: string; payload?: { pid?: number } };
+              if (type === "ready") pids.push(payload?.pid);
+            });
+            return channel;
+          },
+          path,
+          300,
+        ),
+    );
+    const frozen = await client.verify({ reason: "freeze" });
+    expect(frozen).toMatchObject({ ok: false, code: "helper_failed" });
+    if (!frozen.ok) expect(frozen.error.details.helperReason).toBe("unresponsive");
+    await expect(client.verify({ reason: "x" })).resolves.toEqual({ ok: true });
+    expect(pids).toHaveLength(2);
+    expect(() => process.kill(pids[0] as number, 0)).toThrow(); // really gone
     await client.shutdown();
   });
 
