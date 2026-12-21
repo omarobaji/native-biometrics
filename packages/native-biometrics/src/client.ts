@@ -423,7 +423,10 @@ export class Client implements BiometricsClient {
     }
     if (answer.ok && answer.availability !== undefined) {
       if (answer.availability === "available") {
-        const available: Availability = { available: true, platform: process.platform };
+        const available: Availability = {
+          available: true,
+          platform: this.#platform as NodeJS.Platform,
+        };
         const biometry = asBiometryType(answer.biometryType);
         if (biometry !== undefined) available.biometryType = biometry;
         if (answer.biometricsOnlySupported !== undefined)

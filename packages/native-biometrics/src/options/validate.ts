@@ -129,6 +129,16 @@ const LAYER_KEYS: readonly (keyof VerifyDefaults)[] = [
   "fallbackTitle",
   "cancelTitle",
 ];
+const CALL_KEYS = [...LAYER_KEYS, "window", "signal"] as const;
+const CONFIG_KEYS = [
+  "isolation",
+  "logger",
+  "helperStartupTimeoutMs",
+  "defaults",
+  "platforms",
+  "lock",
+  "onUnsupportedOption",
+] as const;
 const PLATFORM_KEYS = ["win32", "darwin", "linux"] as const;
 const REASON_KEYS = ["default", "macos", "windows"] as const;
 /** Longest macOS button title accepted, in characters. */
@@ -136,6 +146,17 @@ export const MAX_TITLE_LENGTH = 64;
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Refuses a key outside `allowed`: ignoring a misspelled option would silently drop a policy. */
+export function refuseUnknownKeys(name: string, value: object, allowed: readonly string[]): void {
+  for (const key of Object.keys(value)) {
+    if (!allowed.includes(key)) {
+      throw invalidArgument(
+        `${name} has an unknown option "${key}". Allowed: ${allowed.join(", ")}.`,
+      );
+    }
+  }
 }
 
 function checkTimeout(name: string, value: unknown): number {
@@ -207,7 +228,8 @@ export function validateCallOptions(options: unknown): ValidatedCall {
     );
   }
   const { window, signal } = options;
-  const layer = validateLayer("verify() options", options, { allowOtherKeys: true });
+  refuseUnknownKeys("The options object", options, CALL_KEYS);
+  const layer = readLayer(options);
   if (window !== undefined && window !== null && !isWindowLike(window)) {
     throw invalidArgument(
       `"window" must be a BrowserWindow, the Buffer from getNativeWindowHandle(), or a bigint window handle, got ${describe(window)}.`,
@@ -279,26 +301,19 @@ function checkTitle(name: string, value: unknown, allowEmpty: boolean): string {
 }
 
 /**
- * Validates a set of verify options (a `defaults` / `platforms.<os>` layer, or a call).
- * Unknown keys are refused in layers (a typo would otherwise be ignored silently).
+ * Validates a `defaults` / `platforms.<os>` layer. Unknown keys are refused (a
+ * typo would otherwise be ignored silently).
  */
-export function validateLayer(
-  name: string,
-  value: unknown,
-  { allowOtherKeys = false }: { allowOtherKeys?: boolean } = {},
-): VerifyLayer {
+export function validateLayer(name: string, value: unknown): VerifyLayer {
   if (!isPlainObject(value)) {
     throw invalidArgument(`"${name}" must be an object, got ${describe(value)}.`);
   }
-  if (!allowOtherKeys) {
-    for (const key of Object.keys(value)) {
-      if (!(LAYER_KEYS as readonly string[]).includes(key)) {
-        throw invalidArgument(
-          `"${name}" has an unknown option "${key}". Allowed: ${LAYER_KEYS.join(", ")}.`,
-        );
-      }
-    }
-  }
+  refuseUnknownKeys(`"${name}"`, value, LAYER_KEYS);
+  return readLayer(value);
+}
+
+/** The verify options of a layer or a call; its keys are already checked. */
+function readLayer(value: Record<string, unknown>): VerifyLayer {
   const { reason, allowDevicePassword, timeoutMs, ifWindowHidden } = value;
   const { fallbackTitle, cancelTitle } = value;
   const layer: VerifyLayer = {};
@@ -371,6 +386,7 @@ export function normalizeConfig(config: unknown): NormalizedConfig {
       `createBiometrics() needs a config object or nothing, got ${describe(config)}.`,
     );
   }
+  refuseUnknownKeys("The createBiometrics() config", config, CONFIG_KEYS);
   const { isolation, logger, helperStartupTimeoutMs, defaults, platforms, lock } = config;
   const { onUnsupportedOption } = config;
   if (isolation !== undefined && !ISOLATIONS.includes(isolation as Isolation)) {

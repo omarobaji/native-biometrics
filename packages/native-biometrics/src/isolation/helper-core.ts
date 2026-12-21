@@ -3,7 +3,8 @@
 // process objects in. A crash or hang in the helper ends only the helper; the
 // app gets `helper_failed` and keeps running.
 import type { DriverInfo, InProcessDriver } from "../driver.js";
-import { type HelperMessage, PROTOCOL_VERSION, parseParentMessage } from "./protocol.js";
+import { osError } from "../make-error.js";
+import { type HelperMessage, messageId, PROTOCOL_VERSION, parseParentMessage } from "./protocol.js";
 
 /** Electron utilityProcess: `process.parentPort`. */
 export interface ParentPort {
@@ -46,16 +47,28 @@ export function startHelper(env: HelperEnvironment): Helper {
     }
   };
 
+  /** Answers a request that could not be handled, so that its caller never waits forever. */
+  const refuse = (raw: unknown, detail: string): void => {
+    const id = messageId(raw);
+    if (id === undefined) return;
+    const failure = osError(undefined, detail, undefined).toJSON();
+    send({ v: PROTOCOL_VERSION, id, type: "result", payload: { ok: false, failure } });
+  };
+
   // Pending native verify ids, by the parent's id for that verify.
   const verifyIds = new Map<number, number>();
 
   async function handle(raw: unknown): Promise<void> {
     const message = parseParentMessage(raw);
     if (message === undefined) {
+      refuse(raw, "the helper could not read the request");
       send({ v: PROTOCOL_VERSION, type: "log", payload: { event: "helper.bad_message" } });
       return;
     }
     switch (message.type) {
+      case "ping":
+        send({ v: PROTOCOL_VERSION, type: "pong" });
+        return;
       case "availability":
         send({
           v: PROTOCOL_VERSION,
@@ -88,6 +101,7 @@ export function startHelper(env: HelperEnvironment): Helper {
 
   function onMessage(raw: unknown): void {
     handle(raw).catch((error: unknown) => {
+      refuse(raw, String(error));
       send({
         v: PROTOCOL_VERSION,
         type: "log",

@@ -192,7 +192,9 @@ Only with `isolation: "process"` or `"worker"`. Read `error.details.helperReason
 
 - **`start_timeout`:** a slow or busy machine, or antivirus delaying the load of
   the native binary. Raise `helperStartupTimeoutMs`. In `"worker"` mode this is
-  also how a load that hangs shows up: the main thread kept running.
+  also how a load that hangs shows up: the main thread kept running. While that
+  load stays blocked, Node.js cannot end the worker, and your app may not be able
+  to quit; use `"process"` if you see this.
 - **`crashed`:** the helper exited unexpectedly. The next call restarts it (at
   most 3 restarts per minute, then `reload()`). Your app was protected by the
   isolation. Killing the helper mid-prompt returned a typed result on device A
@@ -201,6 +203,9 @@ Only with `isolation: "process"` or `"worker"`. Read `error.details.helperReason
 - **`spawn_failed`:** the OS or a policy refused to start the process or worker,
   or the helper script is missing from the package. Check that the app may start child
   processes and that the package was installed completely.
+- **`unresponsive`:** the helper started but then stopped answering for about
+  9 seconds while a call was open. It was stopped, and the next call starts a new
+  one. An open prompt that waits for the user does not cause this.
 
 ### `unknown`
 - **Usual cause:** an OS failure with no named code. The raw HRESULT and OS

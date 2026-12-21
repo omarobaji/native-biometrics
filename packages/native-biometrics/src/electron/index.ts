@@ -3,8 +3,9 @@
  *
  * - Only `webContents` the app marks as trusted may call it.
  * - The calling window owns the dialog; a minimized window is restored first.
- * - A prompt is aborted when its window closes, the app quits, the system
- *   suspends or the screen locks.
+ * - A prompt is aborted when its window closes or leaves the page that asked, the
+ *   app quits, the system suspends or the screen locks. The sender is checked
+ *   again after the prompt, before `onVerified`.
  * - When the app quits, the client is shut down, which also ends prompts the
  *   main process started itself (auto-lock timers) and stops the helper cleanly.
  * - The renderer only receives `{ ok, code, message }`; full error details stay
@@ -20,9 +21,9 @@ import { createRequire } from "node:module";
 import type { BiometricsClient, VerifyResult } from "../client.js";
 import type { FailureCode, UnavailableReason } from "../codes.js";
 import { BiometricError } from "../errors.js";
-import { invalidArgument } from "../make-error.js";
+import { errorFor, invalidArgument } from "../make-error.js";
 import type { VerifyOptions } from "../options/validate.js";
-import { reasonTooLongMessage } from "../options/validate.js";
+import { reasonTooLongMessage, refuseUnknownKeys } from "../options/validate.js";
 import type { PowerEvents } from "../session.js";
 import { CHANNEL_PREFIX, type RendererAvailability, type RendererVerifyResult } from "./shared.js";
 
@@ -32,6 +33,14 @@ export type { RendererAvailability, RendererVerifyResult } from "./shared.js";
 export interface WebContentsLike {
   id: number;
   once(event: "destroyed", listener: () => void): void;
+  /** Present on Electron's `webContents`; optional so that test doubles may leave it out. */
+  on?(event: "did-start-navigation", listener: (details: NavigationLike) => void): unknown;
+}
+/** The part of Electron's `did-start-navigation` event that the helper reads. */
+export interface NavigationLike {
+  isMainFrame: boolean;
+  /** A `#fragment` or `history.pushState()` change: the page stays. */
+  isSameDocument: boolean;
 }
 /** The frame that sent an IPC message (Electron's `event.senderFrame`; null when it has already gone). */
 export interface SenderFrameLike {
@@ -77,6 +86,16 @@ export type RendererOption = "reason" | "timeoutMs";
 export type ResolvedIpcOptions = Omit<VerifyOptions, "window" | "signal">;
 
 const RENDERER_OPTIONS: readonly RendererOption[] = ["reason", "timeoutMs"];
+const IPC_KEYS: readonly (keyof RegisterBiometricsIpcOptions)[] = [
+  "client",
+  "isTrustedSender",
+  "onVerified",
+  "onFailed",
+  "rendererOptions",
+  "resolveOptions",
+  "channelPrefix",
+  "electron",
+];
 
 export interface RegisterBiometricsIpcOptions {
   /** The client to use (e.g. `biometrics`, or one created with `createBiometrics({ isolation: "process" })`). */
@@ -86,6 +105,7 @@ export interface RegisterBiometricsIpcOptions {
    * The second argument is the frame that sent the message (`event.senderFrame`; `undefined`
    * when Electron gives none): check `frame.parent === null` and its `url` when a trusted
    * window can embed other content. A function that throws counts as "not trusted".
+   * Runs again after a successful prompt, so it must have no side effects.
    */
   isTrustedSender: (webContents: WebContentsLike, senderFrame?: SenderFrameLike) => boolean;
   /** Runs in the main process after a successful verification, before the renderer is answered. */
@@ -118,6 +138,7 @@ export interface RegisterBiometricsIpcOptions {
 export function registerBiometricsIpc(options: RegisterBiometricsIpcOptions): () => void {
   if (typeof options !== "object" || options === null)
     throw invalidArgument("registerBiometricsIpc() needs an options object.");
+  refuseUnknownKeys("registerBiometricsIpc()", options, IPC_KEYS);
   const { client, isTrustedSender, onVerified, onFailed, resolveOptions } = options;
   if (typeof client?.verify !== "function")
     throw invalidArgument('"client" must be a native-biometrics client.');
@@ -173,6 +194,10 @@ export function registerBiometricsIpc(options: RegisterBiometricsIpcOptions): ()
       windows = new WeakSet();
       watched.set(sender, windows);
       sender.once("destroyed", abort);
+      // The page that asked is going away: its unlock must not reach the next one.
+      sender.on?.("did-start-navigation", (details) => {
+        if (details.isMainFrame && !details.isSameDocument) abort();
+      });
     }
     if (window !== null && !windows.has(window)) {
       windows.add(window);
@@ -284,6 +309,11 @@ export function registerBiometricsIpc(options: RegisterBiometricsIpcOptions): ()
       controllers.delete(sender.id);
     }
 
+    // The prompt can stay open for minutes. The sender must still be trusted now.
+    if (result.ok && (controller.signal.aborted || !trusted(event))) {
+      const error = errorFor("aborted", { isolation: client.isolation });
+      result = { ok: false, code: "aborted", error };
+    }
     if (result.ok) {
       try {
         await onVerified?.(sender);

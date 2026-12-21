@@ -62,6 +62,7 @@ const DOCUMENTED_FIELDS: Record<string, readonly string[]> = {
   "helper.start_timeout": ["timeoutMs"],
   "helper.spawn_failed": ["message"],
   "helper.bad_message": ["problem"],
+  "helper.unresponsive": [],
   "option.unsupported": ["option", "platform", "message"],
   "option.ignored": ["option", "platform"],
   shutdown: ["isolation"],

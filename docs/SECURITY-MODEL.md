@@ -70,7 +70,7 @@ audit of your app.
 | Property | State |
 |---|---|
 | Channels | Three, namespaced (`native-biometrics:is-available`, `:verify`, `:cancel`), all `ipcMain.handle`; nothing is sent to the renderer unprompted. |
-| Sender | `isTrustedSender(webContents, senderFrame)` runs first on every channel. A callback that throws counts as "not trusted" and the renderer sees only `Request refused.` |
+| Sender | `isTrustedSender(webContents, senderFrame)` runs first on every channel, and again after a successful prompt, before `onVerified`. A prompt is also aborted when the page that asked navigates away, so its unlock never reaches the next page. A callback that throws counts as "not trusted" and the renderer sees only `Request refused.` |
 | Frame | The helper does **not** decide which frames are allowed; it passes Electron's `event.senderFrame` as the second argument (`undefined` when Electron gives none). A window that can show other content should check `frame.parent === null` and the frame's `url` in that callback. |
 | Arguments | A renderer request may carry only the keys in `rendererOptions` (default `reason`, `timeoutMs`); any other key (a window handle, a signal, `allowDevicePassword`) is refused with `invalid_argument` and nothing is prompted. Values are validated in the main process and answered, not thrown. The window always comes from the sender. |
 | Policy | Security options come from the main process: the client's `defaults` / `platforms` and `resolveOptions(webContents, frame)` for a window. The client's `lock` applies to every call, including through IPC (answered `invalid_argument`). A `resolveOptions` that throws refuses the call with a fixed message. |

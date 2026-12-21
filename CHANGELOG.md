@@ -6,7 +6,7 @@ All notable changes to `native-biometrics` and its `@native-biometrics/binding-*
 
 ### Removed
 
-- **`focusAssist`** (breaking). The option never did anything: it was accepted and logged as unavailable. Remove it from `verify()` calls, `defaults`, `platforms` and `lock`; in those last three it now throws `invalid_argument`.
+- **`focusAssist`** (breaking). The option never did anything: it was accepted and logged as unavailable. Remove it from `verify()` calls, `defaults`, `platforms` and `lock`: it now throws `invalid_argument`, like any unknown option.
 
 ### Fixed
 
