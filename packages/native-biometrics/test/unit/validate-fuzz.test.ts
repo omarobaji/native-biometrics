@@ -2,7 +2,7 @@
 // `timeoutMs`, `signal`, options objects and config either throw the documented
 // `invalid_argument` error or are accepted with the documented normal form;
 // nothing else is thrown, nothing crashes or hangs (P3).
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { BiometricError } from "../../src/errors.js";
 import { normalizeVerifyOptions } from "../../src/options/resolve.js";

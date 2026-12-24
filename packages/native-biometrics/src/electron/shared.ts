@@ -16,5 +16,4 @@ export type RendererAvailability =
 
 /** What the renderer receives from `verify()`: the code and a one-line message, never full details. */
 export type RendererVerifyResult =
-  | { ok: true }
-  | { ok: false; code: Exclude<ResultCode, "verified">; message: string };
+  { ok: true } | { ok: false; code: Exclude<ResultCode, "verified">; message: string };

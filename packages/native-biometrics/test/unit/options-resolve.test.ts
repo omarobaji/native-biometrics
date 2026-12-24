@@ -1,7 +1,7 @@
 // Option layers (decision 0022, D-M1/D-M2/D-M5/D-M9/D-M10; feature 0004, scenarios O1–O6):
 // built-in → defaults → platforms[platform] → call, locks, per-platform reason,
 // onUnsupportedOption, client.options.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { createBiometrics } from "../../src/client.js";
 import { BiometricError } from "../../src/errors.js";
