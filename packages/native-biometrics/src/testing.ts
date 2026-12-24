@@ -28,9 +28,7 @@ import type { PowerEvents } from "./session.js";
 
 /** What the OS "answers" to a verify. Client-side codes (timeout, aborted, already_in_progress) come from the client itself. */
 export type MockOutcome =
-  | "verified"
-  | Exclude<FailureCode, "timeout" | "aborted" | "already_in_progress">
-  | MacMockName;
+  "verified" | Exclude<FailureCode, "timeout" | "aborted" | "already_in_progress"> | MacMockName;
 
 /**
  * Touch ID answers with their details (the same names as the native mock):

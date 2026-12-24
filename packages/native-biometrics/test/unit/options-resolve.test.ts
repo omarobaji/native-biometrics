@@ -1,7 +1,7 @@
 // Option layers (decision 0022, D-M1/D-M2/D-M5/D-M9/D-M10; feature 0004, scenarios O1–O6):
 // built-in → defaults → platforms[platform] → call, locks, per-platform reason,
 // onUnsupportedOption, client.options.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { createBiometrics } from "../../src/client.js";
 import { BiometricError } from "../../src/errors.js";
@@ -79,9 +79,9 @@ describe("resolution order (O1–O3)", () => {
     );
   });
 
-  it("a higher layer always wins (fast-check)", () => {
+  it("a higher layer always wins (fast-check)", async () => {
     const value = fc.option(fc.integer({ min: 1, max: 1_000_000 }), { nil: undefined });
-    fc.assert(
+    await fc.assert(
       fc.property(value, value, value, (fromDefaults, fromPlatform, fromCall) => {
         const c = config({
           defaults: { timeoutMs: fromDefaults },

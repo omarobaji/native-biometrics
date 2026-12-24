@@ -3,11 +3,7 @@ import type { UnsupportedOption } from "./options/types.js";
 
 /** macOS: why Touch ID can't be used, more precisely than the result code. */
 export type SubReason =
-  | "no_fingerprints"
-  | "no_password"
-  | "keyboard_not_paired"
-  | "keyboard_disconnected"
-  | "no_ui";
+  "no_fingerprints" | "no_password" | "keyboard_not_paired" | "keyboard_disconnected" | "no_ui";
 
 const DOCS_BASE = "https://github.com/omarobaji/native-biometrics/blob/main/docs/ERRORS.md";
 
