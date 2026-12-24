@@ -13,9 +13,7 @@ import type {
 
 /** Anything that can own the prompt: an Electron `BrowserWindow`, its native handle `Buffer`, or an HWND as `bigint`. */
 export type WindowLike =
-  | { getNativeWindowHandle(): Buffer; isDestroyed?(): boolean }
-  | Uint8Array
-  | bigint;
+  { getNativeWindowHandle(): Buffer; isDestroyed?(): boolean } | Uint8Array | bigint;
 
 export interface VerifyOptions {
   /**
