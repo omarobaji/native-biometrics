@@ -79,9 +79,9 @@ describe("resolution order (O1–O3)", () => {
     );
   });
 
-  it("a higher layer always wins (fast-check)", () => {
+  it("a higher layer always wins (fast-check)", async () => {
     const value = fc.option(fc.integer({ min: 1, max: 1_000_000 }), { nil: undefined });
-    fc.assert(
+    await fc.assert(
       fc.property(value, value, value, (fromDefaults, fromPlatform, fromCall) => {
         const c = config({
           defaults: { timeoutMs: fromDefaults },

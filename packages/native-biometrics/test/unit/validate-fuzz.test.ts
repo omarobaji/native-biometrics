@@ -97,8 +97,8 @@ function expectInvalidArgument(error: unknown): void {
 }
 
 describe("argument validation fuzz (TS7)", () => {
-  it("normalizeVerifyOptions: invalid_argument or a normalized object, nothing else", () => {
-    fc.assert(
+  it("normalizeVerifyOptions: invalid_argument or a normalized object, nothing else", async () => {
+    await fc.assert(
       fc.property(verifyOptions, (options) => {
         let normalized: ReturnType<typeof normalizeVerifyOptions>;
         try {
@@ -128,8 +128,8 @@ describe("argument validation fuzz (TS7)", () => {
     );
   });
 
-  it("normalizeVerifyOptions never throws a non-BiometricError for any `reason`", () => {
-    fc.assert(
+  it("normalizeVerifyOptions never throws a non-BiometricError for any `reason`", async () => {
+    await fc.assert(
       fc.property(odd, (reason) => {
         try {
           normalizeVerifyOptions({ reason });
@@ -141,8 +141,8 @@ describe("argument validation fuzz (TS7)", () => {
     );
   });
 
-  it("timeoutMs is accepted exactly when it is unset or a finite number in 1..2^31-1 (then floored)", () => {
-    fc.assert(
+  it("timeoutMs is accepted exactly when it is unset or a finite number in 1..2^31-1 (then floored)", async () => {
+    await fc.assert(
       fc.property(fc.oneof(oddNumber, odd), (timeoutMs) => {
         const valid =
           timeoutMs === undefined ||
@@ -165,8 +165,8 @@ describe("argument validation fuzz (TS7)", () => {
     );
   });
 
-  it("toOwnerHandle (given anything isWindowLike accepts): invalid_argument or a handle string / destroyed", () => {
-    fc.assert(
+  it("toOwnerHandle (given anything isWindowLike accepts): invalid_argument or a handle string / destroyed", async () => {
+    await fc.assert(
       fc.property(windowLike.filter(isWindowLike), (window) => {
         try {
           const owner = toOwnerHandle(window as never);
@@ -183,7 +183,7 @@ describe("argument validation fuzz (TS7)", () => {
     );
   });
 
-  it("normalizeConfig: invalid_argument or a normalized config", () => {
+  it("normalizeConfig: invalid_argument or a normalized config", async () => {
     const config = fc.oneof(
       odd,
       fc.record(
@@ -198,7 +198,7 @@ describe("argument validation fuzz (TS7)", () => {
         { requiredKeys: [] },
       ),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(config, (value) => {
         try {
           const normalized = normalizeConfig(value);
