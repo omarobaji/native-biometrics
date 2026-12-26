@@ -65,3 +65,13 @@ Full history before the 2026-12-12 cleanup: `git show 133512c:docs/overnight/JOU
 - Done: KB0 closed as superseded by #35 (all three documents exist, device questions are in the checklist); docs only.
 - Changed: BACKLOG only.
 - Needs owner: no (B-13 still open).
+
+### 2026-12-25 · run 61
+- Done: PR #46 was red only on a cancelled macOS job (no runner, B-14); re-ran it, passed; CI green (22 checks) on `4bab325`. macOS queued again on the docs commit, B-14 reopened.
+- Changed: docs only (BLOCKED, JOURNAL).
+- Needs owner: no (B-13 still open).
+
+### 2026-12-26 · run 62
+- Done: no backlog task doable; CI green (22 checks, incl. both macOS jobs) on `0d69b4a`, but the macOS fixtures job queued again on the docs commit; B-14 stays open.
+- Changed: docs only (BLOCKED, JOURNAL).
+- Needs owner: no (B-13 still open).

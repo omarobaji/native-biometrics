@@ -1,11 +1,13 @@
-# Weekly, grouped dependency updates (PLAN.md §0.6). One PR per ecosystem per week.
+# Monthly, grouped dependency updates with a cooldown (docs/DEPENDENCIES.md).
+# Security advisories are NOT delayed: Dependabot security updates ignore both
+# the schedule and the cooldown. The cooldown only keeps us from taking a
+# release in its first days, when most compromised packages are caught.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     open-pull-requests-limit: 5
     ignore:
       # Types stay on the oldest supported Node major (engines: >=22), so using a
@@ -17,29 +19,35 @@ updates:
       npm-dev:
         dependency-type: development
         patterns: ["*"]
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
     commit-message:
       prefix: "deps(npm)"
 
   - package-ecosystem: cargo
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     open-pull-requests-limit: 5
     groups:
       cargo:
         patterns: ["*"]
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
     commit-message:
       prefix: "deps(cargo)"
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     groups:
       actions:
         patterns: ["*"]
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: "deps(actions)"
 
@@ -47,11 +55,13 @@ updates:
   - package-ecosystem: npm
     directory: /fixtures/packaged
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     open-pull-requests-limit: 2
     groups:
       fixtures:
         patterns: ["*"]
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
     commit-message:
       prefix: "deps(fixtures)"

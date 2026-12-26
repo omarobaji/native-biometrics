@@ -12,3 +12,7 @@ Open items only. Delete an item when it is resolved. Format is in
 - What failed: WebFetch of URLs not returned by a search needs a permission prompt nobody answers in a scheduled run (`PROVENANCE_REQUIRED`); the sandbox cannot reach other sites, and GitHub search is limited to this repo. No Stack Overflow question or app with stars/usage could be verified, so the Check (10 verified links) cannot be met.
 - What I need from the owner: run GR2 in a live session (fetches can be approved), or accept a candidates list with only the links you confirm. Never post anything.
 
+### B-14 · macOS CI jobs wait for a runner (`macos-26`) · 2026-12-25
+- What I tried: PR #46. Passed on `0d69b4a`; on `08a452e` (docs only) "Fixtures · packaged Electron apps (macOS)" stayed queued 12+ min (2026-12-26). The other 22 checks are green.
+- What failed: infrastructure (runner queue), not code.
+- What I need from the owner: re-run the macOS jobs later; if `macos-26` stays unavailable, decide whether to change the label (I may not).
