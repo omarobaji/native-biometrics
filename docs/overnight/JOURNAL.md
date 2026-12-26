@@ -72,6 +72,6 @@ Full history before the 2026-12-12 cleanup: `git show 133512c:docs/overnight/JOU
 - Needs owner: no (B-13 still open).
 
 ### 2026-12-26 · run 62
-- Done: no backlog task doable; CI green (22 checks, incl. both macOS jobs) on `0d69b4a`, so B-14 (macOS runner queue) is closed.
+- Done: no backlog task doable; CI green (22 checks, incl. both macOS jobs) on `0d69b4a`, but the macOS fixtures job queued again on the docs commit; B-14 stays open.
 - Changed: docs only (BLOCKED, JOURNAL).
 - Needs owner: no (B-13 still open).
